@@ -49,12 +49,17 @@ language is C++17 unless the Teacher picks another when creating the Classroom, 
 submit in that language only. It may have several Exams, or none when the work is lab only. _Avoid_: Course, class,
 subject
 
-**ClassroomTeacher**: A Teacher who runs one Classroom. A Classroom always has at least one, and a Teacher who is not
-one cannot see that Classroom. _Avoid_: Instructor, co-teacher, staff
+**ClassroomTeacher**: A Teacher who runs one Classroom. Apart from what only the Classroom owner may do, every
+ClassroomTeacher of a Classroom may do the same things in it. A Teacher who is not one cannot see that Classroom.
+_Avoid_: Instructor, co-teacher, staff
 
-**Closed classroom**: A Classroom a ClassroomTeacher has closed. Its ClassroomTeachers and Students can still read it,
-but nobody can join it or submit to it until a ClassroomTeacher reopens it. A Classroom has no end date. _Avoid_:
-Archived, ended, expired
+**Classroom owner**: The one ClassroomTeacher of a Classroom who may add and remove other ClassroomTeachers, delete the
+Classroom, and hand ownership to another ClassroomTeacher. The Classroom owner cannot be removed or leave. Students are
+not shown who it is. _Avoid_: Creator, admin, head teacher
+
+**Closed classroom**: A Classroom a ClassroomTeacher has closed. Its ClassroomTeachers keep full control. Its Students
+are read-only: they can still read everything they could before, but cannot do anything that creates data (join, submit,
+chat, sit an Exam) until a ClassroomTeacher reopens it. A Classroom has no end date. _Avoid_: Archived, ended, expired
 
 **Exam**: One sitting of a Classroom, held separately from its other sittings. It has no late penalty: before it opens
 the Examinee does not see its Problems, and after it closes no further Submission is allowed. _Avoid_: Test, quiz
@@ -108,9 +113,9 @@ removed, and removing it does not change the other numbers. _Avoid_: Group, coho
 several. The listing only tells people who teaches whom; every ClassroomTeacher can still manage every Section. _Avoid_:
 Section owner, instructor
 
-**Join code**: The five-character code of a Section, unique across all Classrooms. A Student enters it to enroll in that
-one Section. A ClassroomTeacher can replace it, after which the old code no longer works, or close joining for that
-Section. _Avoid_: Password, PIN
+**Join code**: The five-character code of a Section, unique across all Sections of every Classroom. A Student enters it
+to enroll in that one Section. A ClassroomTeacher can replace it, after which the old code no longer works, or close
+joining for that Section. _Avoid_: Password, PIN
 
 **Section assignment**: A lab Problem given to one Section, with no cap on Submissions. Before its open time Users in
 that Section do not see it; after the close time they still see it and cannot submit unless the Teacher allows
