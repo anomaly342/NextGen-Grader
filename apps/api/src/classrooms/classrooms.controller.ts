@@ -11,6 +11,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -25,12 +26,15 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
 import { ClassroomsService } from './classrooms.service';
+import { ClassroomTeacherUserDto } from './dto/classroom-teacher-user.dto';
 import { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import { CreateClassroomDto } from './dto/create-classroom.dto';
 import { CreatedClassroomDto } from './dto/created-classroom.dto';
+import { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
+import { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import { UpdateClassroomDto } from './dto/update-classroom.dto';
 
-/** Classrooms: create, open, edit, close, reopen and delete. Every route needs a signed-in User who finished Credential setup. */
+/** Classrooms: create, open, edit, close, reopen and delete, and their ClassroomTeachers. Every route needs a signed-in User who finished Credential setup. */
 @ApiTags('Classrooms')
 @ApiResponse({
   status: 401,
@@ -201,5 +205,167 @@ export class ClassroomsController {
     @Param('id', ParseIntPipe) classroomId: number,
   ): Promise<void> {
     return this.classroomsService.deleteClassroom(sessionUser.id, classroomId);
+  }
+
+  /** The Classroom owner searches for Teachers to add. */
+  @Get(':id/teacher-candidates')
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Search Teachers to add',
+    description:
+      'The Classroom owner only. Teachers whose email or Display name contains `searchInput`, leaving out current ClassroomTeachers.',
+  })
+  @ApiOkResponse({ type: TeacherCandidatesPageDto })
+  @ApiResponse({ status: 400, description: 'Query fails validation.' })
+  @ApiResponse({
+    status: 403,
+    description:
+      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
+    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  searchTeacherCandidates(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParseIntPipe) classroomId: number,
+    @Query() query: SearchTeacherCandidatesDto,
+  ): Promise<TeacherCandidatesPageDto> {
+    return this.classroomsService.searchTeacherCandidates(
+      sessionUser.id,
+      classroomId,
+      query,
+    );
+  }
+
+  /** The Classroom owner adds a Teacher as a ClassroomTeacher. */
+  @Post(':id/teachers')
+  @HttpCode(200)
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Add a ClassroomTeacher',
+    description: 'The Classroom owner only. The User must be a Teacher.',
+  })
+  @ApiOkResponse()
+  @ApiResponse({ status: 400, description: 'Body fails validation.' })
+  @ApiResponse({
+    status: 403,
+    description:
+      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
+    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The Teacher is already a ClassroomTeacher here.',
+    schema: errorSchema(API_ERROR_CODE.ALREADY_CLASSROOM_TEACHER),
+  })
+  @ApiResponse({
+    status: 422,
+    description: 'The User is not a Teacher, or does not exist.',
+    schema: errorSchema(API_ERROR_CODE.NOT_A_TEACHER),
+  })
+  addClassroomTeacher(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParseIntPipe) classroomId: number,
+    @Body() { userId }: ClassroomTeacherUserDto,
+  ): Promise<void> {
+    return this.classroomsService.addClassroomTeacher(
+      sessionUser.id,
+      classroomId,
+      userId,
+    );
+  }
+
+  /** The Classroom owner removes a ClassroomTeacher, or a ClassroomTeacher leaves. */
+  @Delete(':id/teachers/:userId')
+  @HttpCode(204)
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Remove a ClassroomTeacher, or leave',
+    description:
+      'The Classroom owner removes anyone but themselves; another ClassroomTeacher removes only themselves.',
+  })
+  @ApiNoContentResponse()
+  @ApiResponse({
+    status: 403,
+    description:
+      '`FORBIDDEN` for a Student or a ClassroomTeacher removing someone else without being the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
+    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 409,
+    description: '`userId` is the Classroom owner, whoever asks.',
+    schema: errorSchema(API_ERROR_CODE.OWNER_CANNOT_BE_REMOVED),
+  })
+  @ApiResponse({
+    status: 422,
+    description: '`userId` is not a ClassroomTeacher of this Classroom.',
+    schema: errorSchema(API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER),
+  })
+  removeClassroomTeacher(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('userId', ParseIntPipe) userId: number,
+  ): Promise<void> {
+    return this.classroomsService.removeClassroomTeacher(
+      sessionUser.id,
+      classroomId,
+      userId,
+    );
+  }
+
+  /** The Classroom owner hands ownership to another ClassroomTeacher. */
+  @Post(':id/owner')
+  @HttpCode(200)
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Hand over ownership',
+    description:
+      'The Classroom owner only, to a current ClassroomTeacher. The previous owner stays a ClassroomTeacher and may then leave.',
+  })
+  @ApiOkResponse()
+  @ApiResponse({ status: 400, description: 'Body fails validation.' })
+  @ApiResponse({
+    status: 403,
+    description:
+      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
+    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 422,
+    description: 'The User is not a ClassroomTeacher of this Classroom.',
+    schema: errorSchema(API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER),
+  })
+  transferOwner(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParseIntPipe) classroomId: number,
+    @Body() { userId }: ClassroomTeacherUserDto,
+  ): Promise<void> {
+    return this.classroomsService.transferOwner(
+      sessionUser.id,
+      classroomId,
+      userId,
+    );
   }
 }

@@ -19,8 +19,16 @@ export const ACADEMIC_YEAR_MAX = 9999;
 /** Every grading amount (Mandatory points, Optional points, Optional target) is above 0. */
 export const GRADING_POINTS_MIN = 1;
 
-/** Largest value a Postgres `int4` column holds; caps the grading points. */
+/** Largest value a Postgres `int4` column holds; caps the grading points, ids and page numbers. */
 export const PG_INT4_MAX = 2_147_483_647;
+
+/** The unique constraint that makes a User a ClassroomTeacher of a Classroom at most once. */
+export const CLASSROOM_TEACHER_UNIQUE_CONSTRAINT =
+  'ClassroomTeacher_classroomId_userId_key';
+
+/** How many items a page of a paginated list holds. */
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 100;
 
 /** Mandatory points of a Classroom created without them (the column's default). */
 export const DEFAULT_MANDATORY_POINTS = 15;

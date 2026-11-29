@@ -83,18 +83,24 @@ describe('Classrooms (e2e)', () => {
     return device;
   }
 
+  /** The User id behind a signed-in device. */
+  async function getUserId(inputDevice: TestAgent): Promise<number> {
+    const { body: user } = (await inputDevice
+      .get('/api/auth/me')
+      .expect(200)) as { body: { id: number } };
+    return user.id;
+  }
+
   /** A signed-in Teacher device added to the Classroom through Prisma as a ClassroomTeacher who is not the owner. */
   async function signInClassroomTeacher(
     email: string,
     classroomId: number,
   ): Promise<TestAgent> {
     const device = await signInTeacher(email);
-    const { body: user } = (await device.get('/api/auth/me').expect(200)) as {
-      body: { id: number };
-    };
-    await e2e.app
-      .get(PrismaService)
-      .ClassroomTeacher.create({ classroomId, userId: user.id });
+    await e2e.app.get(PrismaService).ClassroomTeacher.create({
+      classroomId,
+      userId: await getUserId(device),
+    });
     return device;
   }
 
@@ -796,6 +802,522 @@ describe('Classrooms (e2e)', () => {
       expect(actualClassroom).toMatchObject({ id: inputId });
     });
   });
+
+  describe('GET /classrooms/:id/teacher-candidates', () => {
+    /** Emails found by the owner's search, in the order returned. */
+    async function searchEmails(
+      inputOwner: TestAgent,
+      classroomId: number,
+      inputQuery: object,
+    ): Promise<string[]> {
+      const { body } = (await inputOwner
+        .get(`/api/classrooms/${classroomId}/teacher-candidates`)
+        .query(inputQuery)
+        .expect(200)) as { body: { items: { email: string }[] } };
+      return body.items.map(({ email }) => email);
+    }
+
+    it('shows id, Display name, email and avatar of matching Teachers with the page', async () => {
+      // Given an owner and another Teacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL, 'Somsak T.');
+      const inputId = await createClassroom(inputOwner);
+      const inputCandidate = await signInTeacher(
+        'wanida.p@kmutnb.ac.th',
+        'Wanida P.',
+      );
+      const inputCandidateId = await getUserId(inputCandidate);
+      // When the owner searches part of the Display name in another case
+      const { body: actualBody } = (await inputOwner
+        .get(`/api/classrooms/${inputId}/teacher-candidates`)
+        .query({ searchInput: 'NIDA' })
+        .expect(200)) as { body: unknown };
+      // Then the page holds exactly those fields, with the default page size
+      expect(actualBody).toEqual({
+        items: [
+          {
+            id: inputCandidateId,
+            name: 'Wanida P.',
+            email: 'wanida.p@kmutnb.ac.th',
+            avatarUrl: 'https://example.com/avatar.png',
+          },
+        ],
+        page: 1,
+        pageSize: 20,
+        total: 1,
+      });
+    });
+
+    it('matches part of the email, and leaves out Students and current ClassroomTeachers', async () => {
+      // Given a Classroom with a second ClassroomTeacher, an outside Teacher and a Student, all with matching emails
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await signInClassroomTeacher('match.in@kmutnb.ac.th', inputId);
+      await signInTeacher('match.out@kmutnb.ac.th');
+      await signInStudent('match.student@kmutnb.ac.th');
+      // When the owner searches part of those emails in another case
+      // Then only the outside Teacher is found
+      expect(
+        await searchEmails(inputOwner, inputId, { searchInput: 'MATCH.' }),
+      ).toEqual(['match.out@kmutnb.ac.th']);
+    });
+
+    it.each(['%', '_', '\\'])(
+      'takes %s literally, not as a wildcard',
+      async (inputCharacter) => {
+        // Given one Teacher whose Display name has the character and one without
+        const inputOwner = await signInTeacher(TEACHER_EMAIL);
+        const inputId = await createClassroom(inputOwner);
+        await signInTeacher('with.t@kmutnb.ac.th', `A${inputCharacter}B`);
+        await signInTeacher('without.t@kmutnb.ac.th', 'AxB');
+        // When the owner searches for it
+        // Then only the first is found
+        expect(
+          await searchEmails(inputOwner, inputId, {
+            searchInput: `a${inputCharacter}b`,
+          }),
+        ).toEqual(['with.t@kmutnb.ac.th']);
+      },
+    );
+
+    it('returns one page in Display name order, with the total of every match', async () => {
+      // Given three candidates created out of Display name order
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await signInTeacher('charlie.t@kmutnb.ac.th', 'Match C');
+      await signInTeacher('alpha.t@kmutnb.ac.th', 'Match A');
+      await signInTeacher('bravo.t@kmutnb.ac.th', 'Match B');
+      // When the owner asks for the second page of two
+      const { body: actualBody } = (await inputOwner
+        .get(`/api/classrooms/${inputId}/teacher-candidates`)
+        .query({ searchInput: 'match', page: 2, pageSize: 2 })
+        .expect(200)) as { body: unknown };
+      // Then it holds the last one
+      expect(actualBody).toMatchObject({
+        items: [{ name: 'Match C' }],
+        page: 2,
+        pageSize: 2,
+        total: 3,
+      });
+    });
+
+    it.each([
+      ['page 0', { searchInput: 'a', page: 0 }],
+      ['page abc', { searchInput: 'a', page: 'abc' }],
+      ['a page too large', { searchInput: 'a', page: 2_147_483_648 }],
+      ['pageSize 0', { searchInput: 'a', pageSize: 0 }],
+      ['pageSize 101', { searchInput: 'a', pageSize: 101 }],
+      ['no searchInput', {}],
+      ['an unknown parameter', { searchInput: 'a', sort: 'name' }],
+    ])('refuses %s', async (_label, inputQuery) => {
+      // Given a Classroom
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      // When the owner searches with it
+      // Then it is refused
+      await inputOwner
+        .get(`/api/classrooms/${inputId}/teacher-candidates`)
+        .query(inputQuery)
+        .expect(400);
+    });
+  });
+
+  describe('POST /classrooms/:id/teachers', () => {
+    it('the owner adds a Teacher, who can then open the Classroom', async () => {
+      // Given a Classroom and a Teacher outside it
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputTeacher = await signInTeacher('other.t@kmutnb.ac.th');
+      // When the owner adds them
+      const actualResponse = await inputOwner
+        .post(`/api/classrooms/${inputId}/teachers`)
+        .send({ userId: await getUserId(inputTeacher) })
+        .expect(200);
+      // Then the answer has no body and they can open the Classroom
+      expect(actualResponse.text).toBe('');
+      await inputTeacher.get(`/api/classrooms/${inputId}`).expect(200);
+    });
+
+    it('refuses a Student and a User that does not exist with NOT_A_TEACHER', async () => {
+      // Given a Classroom and a Student
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputStudent = await signInStudent(
+        's6601012345678@email.kmutnb.ac.th',
+      );
+      // When the owner adds the Student, or an id no User has
+      // Then both are refused
+      for (const inputUserId of [await getUserId(inputStudent), 999]) {
+        await expectErrorCode(
+          inputOwner
+            .post(`/api/classrooms/${inputId}/teachers`)
+            .send({ userId: inputUserId }),
+          422,
+          'NOT_A_TEACHER',
+        );
+      }
+    });
+
+    it('of several adds of one Teacher at once, one succeeds and the rest get ALREADY_CLASSROOM_TEACHER', async () => {
+      // Given a Classroom and a Teacher outside it
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputTeacher = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputUserId = await getUserId(inputTeacher);
+      // When the owner adds them four times at the same moment
+      const actualResponses = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          inputOwner
+            .post(`/api/classrooms/${inputId}/teachers`)
+            .send({ userId: inputUserId }),
+        ),
+      );
+      // Then only one adds them
+      const actualStatuses = actualResponses.map(({ status }) => status);
+      expect(actualStatuses.sort()).toEqual([200, 409, 409, 409]);
+      // And adding them once more is refused too
+      await expectErrorCode(
+        inputOwner
+          .post(`/api/classrooms/${inputId}/teachers`)
+          .send({ userId: inputUserId }),
+        409,
+        'ALREADY_CLASSROOM_TEACHER',
+      );
+    });
+
+    it('refuses adding the owner with ALREADY_CLASSROOM_TEACHER', async () => {
+      // Given a Classroom
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      // When the owner adds themselves
+      // Then it is refused
+      await expectErrorCode(
+        inputOwner
+          .post(`/api/classrooms/${inputId}/teachers`)
+          .send({ userId: await getUserId(inputOwner) }),
+        409,
+        'ALREADY_CLASSROOM_TEACHER',
+      );
+    });
+  });
+
+  describe('DELETE /classrooms/:id/teachers/:userId', () => {
+    it('the owner removes a ClassroomTeacher, who then gets 404', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      const inputUserId = await getUserId(inputColleague);
+      // When the owner removes them
+      const actualResponse = await inputOwner
+        .delete(`/api/classrooms/${inputId}/teachers/${inputUserId}`)
+        .expect(204);
+      // Then the Classroom looks like it does not exist to them, and the owner keeps it
+      expect(actualResponse.text).toBe('');
+      await expectErrorCode(
+        inputColleague.get(`/api/classrooms/${inputId}`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+      await inputOwner.get(`/api/classrooms/${inputId}`).expect(200);
+      // And removing them again is refused
+      await expectErrorCode(
+        inputOwner.delete(`/api/classrooms/${inputId}/teachers/${inputUserId}`),
+        422,
+        'NOT_A_CLASSROOM_TEACHER',
+      );
+    });
+
+    it('a ClassroomTeacher who is not the owner leaves', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      // When they remove themselves
+      await inputColleague
+        .delete(
+          `/api/classrooms/${inputId}/teachers/${await getUserId(inputColleague)}`,
+        )
+        .expect(204);
+      // Then they no longer see the Classroom
+      await expectErrorCode(
+        inputColleague.get(`/api/classrooms/${inputId}`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+    });
+
+    it('a ClassroomTeacher who is not the owner cannot remove a third one', async () => {
+      // Given a Classroom with three ClassroomTeachers
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'second.t@kmutnb.ac.th',
+        inputId,
+      );
+      const inputThird = await signInClassroomTeacher(
+        'third.t@kmutnb.ac.th',
+        inputId,
+      );
+      // When the second removes the third
+      // Then it is refused and the third still sees the Classroom
+      await expectErrorCode(
+        inputColleague.delete(
+          `/api/classrooms/${inputId}/teachers/${await getUserId(inputThird)}`,
+        ),
+        403,
+        'FORBIDDEN',
+      );
+      await inputThird.get(`/api/classrooms/${inputId}`).expect(200);
+    });
+
+    it('nobody removes the owner, the owner included', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      const inputOwnerId = await getUserId(inputOwner);
+      // When the owner leaves, or the other removes the owner
+      // Then both are refused and the owner still sees the Classroom
+      for (const inputTeacher of [inputOwner, inputColleague]) {
+        await expectErrorCode(
+          inputTeacher.delete(
+            `/api/classrooms/${inputId}/teachers/${inputOwnerId}`,
+          ),
+          409,
+          'OWNER_CANNOT_BE_REMOVED',
+        );
+      }
+      await inputOwner.get(`/api/classrooms/${inputId}`).expect(200);
+    });
+  });
+
+  describe('POST /classrooms/:id/owner', () => {
+    it('hands ownership over; the previous owner stays a ClassroomTeacher and can leave', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      const inputOwnerId = await getUserId(inputOwner);
+      const inputColleagueId = await getUserId(inputColleague);
+      // When the owner hands ownership to them
+      const actualResponse = await inputOwner
+        .post(`/api/classrooms/${inputId}/owner`)
+        .send({ userId: inputColleagueId })
+        .expect(200);
+      // Then the previous owner still opens it and sees the new owner
+      expect(actualResponse.text).toBe('');
+      const { body: actualClassroom } = (await inputOwner
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({ ownerId: inputColleagueId });
+      // And the owner's powers moved
+      await expectErrorCode(
+        inputOwner
+          .post(`/api/classrooms/${inputId}/owner`)
+          .send({ userId: inputOwnerId }),
+        403,
+        'FORBIDDEN',
+      );
+      await inputColleague
+        .get(`/api/classrooms/${inputId}/teacher-candidates`)
+        .query({ searchInput: '' })
+        .expect(200);
+      // And the previous owner can leave
+      await inputOwner
+        .delete(`/api/classrooms/${inputId}/teachers/${inputOwnerId}`)
+        .expect(204);
+      await expectErrorCode(
+        inputOwner.get(`/api/classrooms/${inputId}`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+    });
+
+    it('keeps the recorded creator', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      // When the owner hands ownership to them
+      await inputOwner
+        .post(`/api/classrooms/${inputId}/owner`)
+        .send({ userId: await getUserId(inputColleague) })
+        .expect(200);
+      // Then the creator is still the first owner (no response shows it, so it is read through Prisma)
+      const actualClassroom = await e2e.app
+        .get(PrismaService)
+        .Classroom.where({ id: inputId })
+        .select('createdById')
+        .first();
+      expect(actualClassroom).toEqual({
+        createdById: await getUserId(inputOwner),
+      });
+    });
+
+    it('refuses a Teacher who is not a ClassroomTeacher, and the owner stays', async () => {
+      // Given a Classroom and a Teacher outside it
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      // When the owner hands ownership to them
+      // Then it is refused
+      await expectErrorCode(
+        inputOwner
+          .post(`/api/classrooms/${inputId}/owner`)
+          .send({ userId: await getUserId(inputOutsider) }),
+        422,
+        'NOT_A_CLASSROOM_TEACHER',
+      );
+      const { body: actualClassroom } = (await inputOwner
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({
+        ownerId: await getUserId(inputOwner),
+      });
+    });
+
+    it('handing over to a ClassroomTeacher who is leaving never leaves an outsider as the owner', async () => {
+      // Given a Classroom
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputColleague = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputColleagueId = await getUserId(inputColleague);
+      for (let i = 0; i < 10; i++) {
+        const inputId = await createClassroom(inputOwner);
+        await inputOwner
+          .post(`/api/classrooms/${inputId}/teachers`)
+          .send({ userId: inputColleagueId })
+          .expect(200);
+        // When the hand-over and the leave are sent at the same moment
+        const [actualHandOver, actualLeave] = await Promise.all([
+          inputOwner
+            .post(`/api/classrooms/${inputId}/owner`)
+            .send({ userId: inputColleagueId }),
+          inputColleague.delete(
+            `/api/classrooms/${inputId}/teachers/${inputColleagueId}`,
+          ),
+        ]);
+        // Then exactly one of them goes through
+        expect([
+          [200, 409],
+          [422, 204],
+        ]).toContainEqual([actualHandOver.status, actualLeave.status]);
+      }
+    });
+  });
+
+  describe('managing ClassroomTeachers: access', () => {
+    const actions: [
+      string,
+      (device: TestAgent, classroomId: number, userId: number) => Test,
+    ][] = [
+      [
+        'searching',
+        (device, classroomId) =>
+          device
+            .get(`/api/classrooms/${classroomId}/teacher-candidates`)
+            .query({ searchInput: '' }),
+      ],
+      [
+        'adding',
+        (device, classroomId, userId) =>
+          device
+            .post(`/api/classrooms/${classroomId}/teachers`)
+            .send({ userId }),
+      ],
+      [
+        'removing',
+        (device, classroomId, userId) =>
+          device.delete(`/api/classrooms/${classroomId}/teachers/${userId}`),
+      ],
+      [
+        'handing over',
+        (device, classroomId, userId) =>
+          device.post(`/api/classrooms/${classroomId}/owner`).send({ userId }),
+      ],
+    ];
+
+    it.each(actions)(
+      '%s: another ClassroomTeacher gets 403, an outsider Teacher 404, a Student 403',
+      async (_label, sendRequest) => {
+        // Given a Classroom with two more ClassroomTeachers, an outsider Teacher and a Student
+        const inputOwner = await signInTeacher(TEACHER_EMAIL);
+        const inputId = await createClassroom(inputOwner);
+        const inputColleague = await signInClassroomTeacher(
+          'second.t@kmutnb.ac.th',
+          inputId,
+        );
+        const inputThird = await signInClassroomTeacher(
+          'third.t@kmutnb.ac.th',
+          inputId,
+        );
+        const inputUserId = await getUserId(inputThird);
+        const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+        const inputStudent = await signInStudent(
+          's6601012345678@email.kmutnb.ac.th',
+        );
+        // When each calls it
+        // Then only membership decides between 403 and 404, and the Role comes first
+        await expectErrorCode(
+          sendRequest(inputColleague, inputId, inputUserId),
+          403,
+          'FORBIDDEN',
+        );
+        await expectErrorCode(
+          sendRequest(inputOutsider, inputId, inputUserId),
+          404,
+          'CLASSROOM_NOT_FOUND',
+        );
+        await expectErrorCode(
+          sendRequest(inputOwner, 999, inputUserId),
+          404,
+          'CLASSROOM_NOT_FOUND',
+        );
+        await expectErrorCode(
+          sendRequest(inputStudent, inputId, inputUserId),
+          403,
+          'FORBIDDEN',
+        );
+      },
+    );
+  });
+
+  it.each(['teachers', 'owner'])(
+    'POST /classrooms/:id/%s refuses a body without a valid userId',
+    async (inputPath) => {
+      // Given a Classroom
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      // When the owner sends a missing, malformed or out-of-range id
+      // Then each is refused
+      for (const inputBody of [
+        {},
+        { userId: null },
+        { userId: '1' },
+        { userId: 0 },
+        { userId: 2_147_483_648 },
+      ]) {
+        await inputOwner
+          .post(`/api/classrooms/${inputId}/${inputPath}`)
+          .send(inputBody)
+          .expect(400);
+      }
+    },
+  );
 
   it.each([
     [

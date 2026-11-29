@@ -1,17 +1,25 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
-import { db, GradingMode, type ModelRow } from '@repo/prisma';
+import { db, GradingMode, Role, type ModelRow } from '@repo/prisma';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
-import { DEFAULT_GRADING_MODE } from './classrooms.constants';
+import {
+  CLASSROOM_TEACHER_UNIQUE_CONSTRAINT,
+  DEFAULT_GRADING_MODE,
+} from './classrooms.constants';
 import { ClockService } from '@/clock/clock.service';
+import { isUniqueViolation } from '@/common/utils/is-unique-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import type { CreateClassroomDto } from './dto/create-classroom.dto';
 import type { CreatedClassroomDto } from './dto/created-classroom.dto';
+import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
+import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import type { UpdateClassroomDto } from './dto/update-classroom.dto';
 
 /**
@@ -262,6 +270,240 @@ export class ClassroomsService {
           message: 'Classroom not found',
         });
       }
+    });
+  }
+
+  /**
+   * One page of the Teachers whose email or Display name contains `searchInput`
+   * and who are not ClassroomTeachers yet. Owner only: 403 FORBIDDEN for another
+   * ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   */
+  async searchTeacherCandidates(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+    { searchInput, page, pageSize }: SearchTeacherCandidatesDto,
+  ): Promise<TeacherCandidatesPageDto> {
+    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('classroom', (classroom) =>
+        classroom
+          .select('ownerId')
+          .include('teachers', (teachers) => teachers.select('userId')),
+      )
+      .first();
+    // `classroom` is never null (`classroomId` is a required foreign key); the ORM types every N:1 include as nullable.
+    const classroom = classroomTeacher?.classroom;
+    if (!classroom) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    if (classroom.ownerId !== userId) {
+      throw new ForbiddenException({
+        code: API_ERROR_CODE.FORBIDDEN,
+        message: 'Only the Classroom owner may do this',
+      });
+    }
+    const currentTeacherIds = classroom.teachers.map(
+      (teacher) => teacher.userId,
+    );
+    // `%`, `_` and `\` are LIKE syntax; escaped, they match themselves.
+    const pattern = `%${searchInput.replace(/[\\%_]/g, '\\$&')}%`;
+    // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
+    const candidatesQuery = this.prismaService.User.where({
+      role: Role.TEACHER,
+    })
+      .where((user) => user.id.notIn(currentTeacherIds))
+      .where((user, { fns }) =>
+        fns.or(user.email.ilike(pattern), user.name.ilike(pattern)),
+      );
+    const [items, { total }] = await Promise.all([
+      candidatesQuery
+        .select('id', 'name', 'email', 'avatarUrl')
+        .orderBy([(user) => user.name.asc(), (user) => user.id.asc()])
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .all(),
+      candidatesQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
+    return { items, page, pageSize, total };
+  }
+
+  /**
+   * Makes a Teacher a ClassroomTeacher. Owner only: 403 FORBIDDEN for another
+   * ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * 422 NOT_A_TEACHER when the User is not a Teacher or does not exist.
+   * 409 ALREADY_CLASSROOM_TEACHER when they already are one here.
+   */
+  async addClassroomTeacher(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+    addedUserId: ModelRow<'User'>['id'],
+  ): Promise<void> {
+    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('classroom', (classroom) => classroom.select('ownerId'))
+      .first();
+    if (!classroomTeacher) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    if (classroomTeacher.classroom?.ownerId !== userId) {
+      throw new ForbiddenException({
+        code: API_ERROR_CODE.FORBIDDEN,
+        message: 'Only the Classroom owner may do this',
+      });
+    }
+    const teacher = await this.prismaService.User.where({
+      id: addedUserId,
+      role: Role.TEACHER,
+    })
+      .select('id')
+      .first();
+    if (!teacher) {
+      throw new UnprocessableEntityException({
+        code: API_ERROR_CODE.NOT_A_TEACHER,
+        message: 'Only a Teacher can be added',
+      });
+    }
+    try {
+      await this.prismaService.ClassroomTeacher.create({
+        classroomId,
+        userId: addedUserId,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, CLASSROOM_TEACHER_UNIQUE_CONSTRAINT)) {
+        throw new ConflictException({
+          code: API_ERROR_CODE.ALREADY_CLASSROOM_TEACHER,
+          message: 'Already a ClassroomTeacher of this Classroom',
+        });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Removes a ClassroomTeacher: anyone but the owner by the owner, or themselves.
+   * 409 OWNER_CANNOT_BE_REMOVED when `removedUserId` is the owner, whoever asks.
+   * 403 FORBIDDEN for a ClassroomTeacher removing another one, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * 422 NOT_A_CLASSROOM_TEACHER when there is no such ClassroomTeacher here.
+   */
+  async removeClassroomTeacher(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+    removedUserId: ModelRow<'User'>['id'],
+  ): Promise<void> {
+    await db.transaction(async (tx) => {
+      // Locked so a concurrent hand-over cannot make the removed ClassroomTeacher the owner.
+      const classroom = await tx.orm.public.Classroom.where({ id: classroomId })
+        .where((classroom) =>
+          classroom.teachers.some((teacher) => teacher.userId.eq(userId)),
+        )
+        .select('ownerId')
+        .forNoKeyUpdate()
+        .first();
+      if (!classroom) {
+        throw new NotFoundException({
+          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+          message: 'Classroom not found',
+        });
+      }
+      if (removedUserId === classroom.ownerId) {
+        throw new ConflictException({
+          code: API_ERROR_CODE.OWNER_CANNOT_BE_REMOVED,
+          message: 'The Classroom owner cannot be removed or leave',
+        });
+      }
+      if (userId !== classroom.ownerId && userId !== removedUserId) {
+        throw new ForbiddenException({
+          code: API_ERROR_CODE.FORBIDDEN,
+          message: 'Only the Classroom owner may do this',
+        });
+      }
+      const removedCount = await tx.orm.public.ClassroomTeacher.where({
+        classroomId,
+        userId: removedUserId,
+      }).deleteAndCount();
+      if (!removedCount) {
+        throw new UnprocessableEntityException({
+          code: API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER,
+          message: 'Not a ClassroomTeacher of this Classroom',
+        });
+      }
+    });
+  }
+
+  /**
+   * Makes another ClassroomTeacher the Classroom owner; the previous owner
+   * stays a ClassroomTeacher and the recorded creator does not change.
+   * Owner only: 403 FORBIDDEN for another ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * 422 NOT_A_CLASSROOM_TEACHER when the new owner is not a ClassroomTeacher here.
+   */
+  async transferOwner(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+    newOwnerId: ModelRow<'User'>['id'],
+  ): Promise<void> {
+    await db.transaction(async (tx) => {
+      const classroomTeacher = await tx.orm.public.ClassroomTeacher.where({
+        classroomId,
+        userId,
+      })
+        .select('id')
+        .include('classroom', (classroom) => classroom.select('ownerId'))
+        .first();
+      if (!classroomTeacher) {
+        throw new NotFoundException({
+          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+          message: 'Classroom not found',
+        });
+      }
+      if (classroomTeacher.classroom?.ownerId !== userId) {
+        throw new ForbiddenException({
+          code: API_ERROR_CODE.FORBIDDEN,
+          message: 'Only the Classroom owner may do this',
+        });
+      }
+      // Locked so the new owner cannot be removed between their check and the write.
+      const lockedClassroom = await tx.orm.public.Classroom.where({
+        id: classroomId,
+        ownerId: userId,
+      })
+        .select('id')
+        .forNoKeyUpdate()
+        .first();
+      // Another request deleted it, or handed it over, after the check.
+      if (!lockedClassroom) {
+        throw new NotFoundException({
+          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+          message: 'Classroom not found',
+        });
+      }
+      const newOwner = await tx.orm.public.ClassroomTeacher.where({
+        classroomId,
+        userId: newOwnerId,
+      })
+        .select('id')
+        .first();
+      if (!newOwner) {
+        throw new UnprocessableEntityException({
+          code: API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER,
+          message: 'Not a ClassroomTeacher of this Classroom',
+        });
+      }
+      await tx.orm.public.Classroom.where({
+        id: classroomId,
+        ownerId: userId,
+      }).update({ ownerId: newOwnerId });
     });
   }
 

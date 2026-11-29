@@ -54,6 +54,5 @@ export const BASE_COOKIE_OPTIONS: CookieOptions = {
 /** How long after a Google sign-in a forgotten-password reset is allowed. */
 export const PASSWORD_RESET_WINDOW_MS = 10 * 60 * 1000;
 
-/** Postgres error for a unique-constraint violation, and the constraint on User.username. */
-export const PG_UNIQUE_VIOLATION = '23505';
+/** The unique constraint on User.username. */
 export const USERNAME_UNIQUE_CONSTRAINT = 'User_username_key';
