@@ -208,23 +208,19 @@ export class ClassroomsService {
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
-    await db.transaction(async (tx) => {
-      const classroomTeacher = await tx.orm.public.ClassroomTeacher.where({
-        classroomId,
-        userId,
-      })
-        .select('id')
-        .first();
-      if (!classroomTeacher) {
-        throw new NotFoundException({
-          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-          message: 'Classroom not found',
-        });
-      }
-      await tx.orm.public.Classroom.where({
-        id: classroomId,
-      }).updateAndCount({ closedAt: null });
-    });
+    const reopenedCount = await this.prismaService.Classroom.where({
+      id: classroomId,
+    })
+      .where((classroom) =>
+        classroom.teachers.some((teacher) => teacher.userId.eq(userId)),
+      )
+      .updateAndCount({ closedAt: null });
+    if (!reopenedCount) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
   }
 
   /**
@@ -236,17 +232,12 @@ export class ClassroomsService {
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
     await db.transaction(async (tx) => {
-      const deletedCount = await tx.orm.public.Classroom.where({
-        id: classroomId,
-        ownerId: userId,
-      }).deleteAndCount();
-      if (deletedCount) return;
-      // Nothing deleted: 404 for an outsider, 403 for a ClassroomTeacher who is not the owner.
       const classroomTeacher = await tx.orm.public.ClassroomTeacher.where({
         classroomId,
         userId,
       })
         .select('id')
+        .include('classroom', (classroom) => classroom.select('ownerId'))
         .first();
       if (!classroomTeacher) {
         throw new NotFoundException({
@@ -254,10 +245,23 @@ export class ClassroomsService {
           message: 'Classroom not found',
         });
       }
-      throw new ForbiddenException({
-        code: API_ERROR_CODE.FORBIDDEN,
-        message: 'Only the Classroom owner may do this',
-      });
+      if (classroomTeacher.classroom?.ownerId !== userId) {
+        throw new ForbiddenException({
+          code: API_ERROR_CODE.FORBIDDEN,
+          message: 'Only the Classroom owner may do this',
+        });
+      }
+      const deletedCount = await tx.orm.public.Classroom.where({
+        id: classroomId,
+        ownerId: userId,
+      }).deleteAndCount();
+      // Another request deleted it, or handed it over, after the check.
+      if (!deletedCount) {
+        throw new NotFoundException({
+          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+          message: 'Classroom not found',
+        });
+      }
     });
   }
 

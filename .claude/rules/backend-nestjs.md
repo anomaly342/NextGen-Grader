@@ -22,6 +22,9 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   (`LoginDto`), responses and their row shapes too. A DB-derived type both apps use (`User`) comes from `@repo/prisma`
   (see `prisma-db.md`); never redefine it in an app.
 - Every other data type, `type` aliases included, goes in `interfaces/` as `.interface.ts` _(checked)_.
+- A PATCH DTO built from a create DTO passes `{ skipNullProperties: false }` to `PartialType`. Its default skips every
+  validator on `null`, so a `null` for a required column reaches the database as a 500 instead of a 400. Fields that
+  `null` clears carry `@IsOptional()` in the create DTO.
 - One export per file; only `.constants.ts` may export several _(checked)_.
 - `src/common/` holds shared code, one folder per kind: `guards/`, `decorators/`, `middleware/`, `swagger/`, `utils/`.
   **Every** guard, decorator and middleware lives there, even one only a single module uses today; such a guard may
@@ -42,7 +45,22 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 ## Access
 
 - `@Roles` goes on each route handler, never on a controller _(checked)_. `RolesGuard` reads only the handler, so a new
-  route never inherits access from its class.
+  route never inherits access from its class. It lists exactly the Roles that may do the action; the error a refused
+  Role gets follows from that.
+- Membership is part of the one query that does the work (`classroom.teachers.some(…)`): no row is 404. Use a separate
+  select first only when "no row" can also mean something else (close: the Classroom is already closed).
+- Owner-only routes check first, then write: select the caller's `ClassroomTeacher` with the Classroom's `ownerId` (no
+  row is 404, another owner is 403), then write with `ownerId` in the `where` when the write is to `Classroom`.
+- Write the 404 and 403 throws out in full in each method.
+- Membership checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
+  when a write depends on stored values that must fit together (grading settings).
+
+## Responses
+
+- An edit or action returns no body (200; a delete 204). A create returns only the new id, except creating a Section,
+  which returns the Section because the server generates its number and Join code.
+- Return ids and let the client derive flags (`ownerId`, not `isOwner`). Leave an id out of a view whose reader must not
+  learn it (`ownerId` in the Student view).
 
 ## Tests
 
