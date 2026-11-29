@@ -19,6 +19,7 @@ const KINDS = [
   'constants',
   'util',
   'setup',
+  'schema',
 ];
 const NAME_PATTERN = new RegExp(
   `^[a-z0-9]+(-[a-z0-9]+)*\\.(${KINDS.join('|')})(\\.(e2e-)?spec)?\\.ts$|^[a-z0-9]+(-[a-z0-9]+)*\\.e2e-spec\\.ts$`,
@@ -54,6 +55,8 @@ function findNameProblem(path) {
     return `${path}: expected <kebab-name>.<kind>.ts`;
   if (/\.dto\.ts$/.test(name) && !path.includes('/dto/'))
     return `${path}: .dto.ts belongs in dto/`;
+  if (/\.schema\.ts$/.test(name) && !path.includes('/common/swagger/schemas/'))
+    return `${path}: .schema.ts belongs in common/swagger/schemas/`;
   if (/\.interface\.ts$/.test(name) && !path.includes('/interfaces/')) {
     return `${path}: .interface.ts belongs in interfaces/`;
   }

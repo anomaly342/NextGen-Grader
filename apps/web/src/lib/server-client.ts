@@ -1,5 +1,5 @@
 import { ApiError } from '@repo/lib/api/api-error';
-import { parseUser } from '@repo/lib/api/parse-user';
+import { parseUser } from '@/lib/parse-user';
 import type { User } from '@repo/prisma';
 
 /**

@@ -1,0 +1,548 @@
+[
+  {
+    "id": "table.Classroom",
+    "label": "Create table \"Classroom\"",
+    "summary": "Creates table \"Classroom\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Classroom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Classroom\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Classroom\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Classroom\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Classroom\"",
+        "sql": "CREATE TABLE \"public\".\"Classroom\" (\n  \"academicYear\" int4 NOT NULL,\n  \"closedAt\" timestamptz(3),\n  \"courseCode\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" int4,\n  \"description\" text,\n  \"gradingMode\" text DEFAULT 'ALL_MANDATORY' NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"language\" text DEFAULT 'CPP17' NOT NULL,\n  \"mandatoryPoints\" int4 DEFAULT 15 NOT NULL,\n  \"name\" text NOT NULL,\n  \"optionalPoints\" int4,\n  \"optionalTarget\" int4,\n  \"ownerId\" int4 NOT NULL,\n  \"semester\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Classroom_gradingMode_check_37ad2211\" CHECK (\"gradingMode\" IN ('ALL_MANDATORY', 'MANDATORY_AND_OPTIONAL', 'MANDATORY_AND_BONUS')),\n  CONSTRAINT \"Classroom_language_check_80afbf67\" CHECK (\"language\" IN ('C11', 'CPP17', 'JAVA', 'PYTHON3')),\n  CONSTRAINT \"Classroom_semester_check_e3c603ad\" CHECK (\"semester\" IN ('FIRST', 'SECOND', 'SUMMER'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Classroom\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Classroom\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Classroom\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ClassroomTeacher",
+    "label": "Create table \"ClassroomTeacher\"",
+    "summary": "Creates table \"ClassroomTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ClassroomTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ClassroomTeacher\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ClassroomTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ClassroomTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ClassroomTeacher\"",
+        "sql": "CREATE TABLE \"public\".\"ClassroomTeacher\" (\n  \"classroomId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ClassroomTeacher\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ClassroomTeacher\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ClassroomTeacher\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.ClassroomTeacher.ClassroomTeacher_classroomId_userId_key",
+    "label": "Add unique constraint on \"ClassroomTeacher\" (classroomId, userId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "ClassroomTeacher_classroomId_userId_key",
+        "table": "ClassroomTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ClassroomTeacher_classroomId_userId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ClassroomTeacher_classroomId_userId_key",
+          "public",
+          "\"public\".\"ClassroomTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ClassroomTeacher_classroomId_userId_key\" on \"ClassroomTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"ClassroomTeacher_classroomId_userId_key\"",
+        "sql": "ALTER TABLE \"public\".\"ClassroomTeacher\" ADD CONSTRAINT \"ClassroomTeacher_classroomId_userId_key\" UNIQUE (\"classroomId\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"ClassroomTeacher_classroomId_userId_key\" exists on (classroomId, userId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "ClassroomTeacher_classroomId_userId_key",
+          "public",
+          "\"public\".\"ClassroomTeacher\"",
+          "u",
+          "[\"classroomId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Classroom.Classroom_createdById_idx_8bf640ed",
+    "label": "Create index \"Classroom_createdById_idx_8bf640ed\" on \"Classroom\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Classroom_createdById_idx_8bf640ed",
+        "table": "Classroom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Classroom_createdById_idx_8bf640ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Classroom_createdById_idx_8bf640ed\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Classroom_createdById_idx_8bf640ed\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Classroom_createdById_idx_8bf640ed\"",
+        "sql": "CREATE INDEX \"Classroom_createdById_idx_8bf640ed\" ON \"public\".\"Classroom\" (\"createdById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Classroom_createdById_idx_8bf640ed\" exists on \"Classroom\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Classroom_createdById_idx_8bf640ed\"",
+          "i",
+          "I",
+          "\"public\".\"Classroom\"",
+          "btree",
+          "[\"createdById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Classroom.Classroom_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"Classroom_ownerId_idx_e2d0c1ef\" on \"Classroom\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Classroom_ownerId_idx_e2d0c1ef",
+        "table": "Classroom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Classroom_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Classroom_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Classroom_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Classroom_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"Classroom_ownerId_idx_e2d0c1ef\" ON \"public\".\"Classroom\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Classroom_ownerId_idx_e2d0c1ef\" exists on \"Classroom\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Classroom_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"public\".\"Classroom\"",
+          "btree",
+          "[\"ownerId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ClassroomTeacher.ClassroomTeacher_classroomId_idx_e4a392d3",
+    "label": "Create index \"ClassroomTeacher_classroomId_idx_e4a392d3\" on \"ClassroomTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ClassroomTeacher_classroomId_idx_e4a392d3",
+        "table": "ClassroomTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ClassroomTeacher_classroomId_idx_e4a392d3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ClassroomTeacher_classroomId_idx_e4a392d3\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ClassroomTeacher_classroomId_idx_e4a392d3\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ClassroomTeacher_classroomId_idx_e4a392d3\"",
+        "sql": "CREATE INDEX \"ClassroomTeacher_classroomId_idx_e4a392d3\" ON \"public\".\"ClassroomTeacher\" (\"classroomId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ClassroomTeacher_classroomId_idx_e4a392d3\" exists on \"ClassroomTeacher\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ClassroomTeacher_classroomId_idx_e4a392d3\"",
+          "i",
+          "I",
+          "\"public\".\"ClassroomTeacher\"",
+          "btree",
+          "[\"classroomId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ClassroomTeacher.ClassroomTeacher_userId_idx_a489d58a",
+    "label": "Create index \"ClassroomTeacher_userId_idx_a489d58a\" on \"ClassroomTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ClassroomTeacher_userId_idx_a489d58a",
+        "table": "ClassroomTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ClassroomTeacher_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ClassroomTeacher_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ClassroomTeacher_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ClassroomTeacher_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"ClassroomTeacher_userId_idx_a489d58a\" ON \"public\".\"ClassroomTeacher\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ClassroomTeacher_userId_idx_a489d58a\" exists on \"ClassroomTeacher\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ClassroomTeacher_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"ClassroomTeacher\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Classroom.Classroom_ownerId_fkey",
+    "label": "Add foreign key \"Classroom_ownerId_fkey\" on \"Classroom\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Classroom_ownerId_fkey",
+        "table": "Classroom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Classroom_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Classroom_ownerId_fkey",
+          "public",
+          "\"public\".\"Classroom\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Classroom_ownerId_fkey\" on \"Classroom\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Classroom_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Classroom\"\nADD CONSTRAINT \"Classroom_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Classroom_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Classroom_ownerId_fkey",
+          "public",
+          "\"public\".\"Classroom\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Classroom.Classroom_createdById_fkey",
+    "label": "Add foreign key \"Classroom_createdById_fkey\" on \"Classroom\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Classroom_createdById_fkey",
+        "table": "Classroom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Classroom_createdById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Classroom_createdById_fkey",
+          "public",
+          "\"public\".\"Classroom\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Classroom_createdById_fkey\" on \"Classroom\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Classroom_createdById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Classroom\"\nADD CONSTRAINT \"Classroom_createdById_fkey\"\nFOREIGN KEY (\"createdById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Classroom_createdById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Classroom_createdById_fkey",
+          "public",
+          "\"public\".\"Classroom\"",
+          "f",
+          "[\"createdById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ClassroomTeacher.ClassroomTeacher_classroomId_fkey",
+    "label": "Add foreign key \"ClassroomTeacher_classroomId_fkey\" on \"ClassroomTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ClassroomTeacher_classroomId_fkey",
+        "table": "ClassroomTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ClassroomTeacher_classroomId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ClassroomTeacher_classroomId_fkey",
+          "public",
+          "\"public\".\"ClassroomTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ClassroomTeacher_classroomId_fkey\" on \"ClassroomTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ClassroomTeacher_classroomId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ClassroomTeacher\"\nADD CONSTRAINT \"ClassroomTeacher_classroomId_fkey\"\nFOREIGN KEY (\"classroomId\")\nREFERENCES \"public\".\"Classroom\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ClassroomTeacher_classroomId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ClassroomTeacher_classroomId_fkey",
+          "public",
+          "\"public\".\"ClassroomTeacher\"",
+          "f",
+          "[\"classroomId\"]",
+          "\"public\".\"Classroom\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ClassroomTeacher.ClassroomTeacher_userId_fkey",
+    "label": "Add foreign key \"ClassroomTeacher_userId_fkey\" on \"ClassroomTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ClassroomTeacher_userId_fkey",
+        "table": "ClassroomTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ClassroomTeacher_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ClassroomTeacher_userId_fkey",
+          "public",
+          "\"public\".\"ClassroomTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ClassroomTeacher_userId_fkey\" on \"ClassroomTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ClassroomTeacher_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ClassroomTeacher\"\nADD CONSTRAINT \"ClassroomTeacher_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ClassroomTeacher_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ClassroomTeacher_userId_fkey",
+          "public",
+          "\"public\".\"ClassroomTeacher\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

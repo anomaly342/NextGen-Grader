@@ -14,10 +14,13 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   singular when uncountable or infrastructure (`auth`, `redis`, `prisma`). Types for one item stay singular
   (`SessionUser`).
 - File names are `<kebab-name>.<kind>.ts` _(checked)_. Kinds: `module`, `controller`, `service`, `guard`, `interceptor`,
-  `decorator`, `filter`, `pipe`, `middleware`, `dto`, `interface`, `constants`, `util`, `setup`, plus `.spec.ts` next to
-  the file it tests and `.e2e-spec.ts` in `test/`.
+  `decorator`, `filter`, `pipe`, `middleware`, `dto`, `interface`, `constants`, `util`, `setup`, `schema`, plus
+  `.spec.ts` next to the file it tests and `.e2e-spec.ts` in `test/`.
+- An OpenAPI schema written by hand (for a shape Swagger cannot read from a class, such as the `User` type) is a
+  `.schema.ts` in `common/swagger/schemas/` _(checked)_. It is neither a DTO nor a constant.
 - Every type named `…Dto` goes in `dto/` as `.dto.ts` _(checked)_: request bodies are class-validator classes
-  (`LoginDto`), responses and their row shapes too. A shape that both apps use (`User`) lives in `@repo/prisma` instead.
+  (`LoginDto`), responses and their row shapes too. A DB-derived type both apps use (`User`) comes from `@repo/prisma`
+  (see `prisma-db.md`); never redefine it in an app.
 - Every other data type, `type` aliases included, goes in `interfaces/` as `.interface.ts` _(checked)_.
 - One export per file; only `.constants.ts` may export several _(checked)_.
 - `src/common/` holds shared code, one folder per kind: `guards/`, `decorators/`, `middleware/`, `swagger/`, `utils/`.
@@ -33,7 +36,13 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   same folder. Inside `test/`, `../` between test files is fine; reach `src/` through `@/`.
 - Name an injected dependency after its type in camelCase, never shortened: `prismaService: PrismaService`,
   `redisService: Redis`, `jwtService: JwtService` _(checked for those three)_.
-- Persist through `PrismaService` (models come from the `@repo/prisma` contract); no entity classes.
+- Persist through `PrismaService` (models come from the `@repo/prisma` contract); no entity classes. Transactions call
+  `db.transaction` from `@repo/prisma` directly; `PrismaService` does not re-expose it.
+
+## Access
+
+- `@Roles` goes on each route handler, never on a controller _(checked)_. `RolesGuard` reads only the handler, so a new
+  route never inherits access from its class.
 
 ## Tests
 

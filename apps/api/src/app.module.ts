@@ -1,7 +1,9 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { CredentialSetupGuard } from '@/common/guards/credential-setup.guard';
+import { RolesGuard } from '@/common/guards/roles.guard';
 import { SessionMiddleware } from '@/common/middleware/session.middleware';
+import { ClassroomsModule } from '@/classrooms/classrooms.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -12,11 +14,21 @@ import { ClockModule } from './clock/clock.module';
 
 /** Root NestJS module; registers app-wide session middleware and guards. */
 @Module({
-  imports: [ClockModule, PrismaModule, RedisModule, SessionsModule, AuthModule],
+  imports: [
+    ClockModule,
+    PrismaModule,
+    RedisModule,
+    SessionsModule,
+    AuthModule,
+    ClassroomsModule,
+  ],
   controllers: [AppController],
   providers: [
     AppService,
+    // Registration order is run order: a User still in Credential setup gets
+    // CREDENTIAL_SETUP_REQUIRED before any Role check.
     { provide: APP_GUARD, useClass: CredentialSetupGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule implements NestModule {

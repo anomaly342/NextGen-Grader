@@ -5,6 +5,25 @@ enum Role {
   TEACHER
 }
 
+enum Language {
+  C11
+  CPP17
+  JAVA
+  PYTHON3
+}
+
+enum GradingMode {
+  ALL_MANDATORY
+  MANDATORY_AND_OPTIONAL
+  MANDATORY_AND_BONUS
+}
+
+enum Semester {
+  FIRST
+  SECOND
+  SUMMER
+}
+
 model User {
   id               Int       @id @default(autoincrement())
   email            String    @unique
@@ -19,4 +38,41 @@ model User {
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now())
+}
+
+model Classroom {
+  id              Int         @id @default(autoincrement())
+  courseCode      String // trimmed and uppercase, 1–20 characters; not unique per term
+  name            String
+  description     String?
+  academicYear    Int // Buddhist Era, e.g. 2569
+  semester        Semester
+  language        Language    @default(CPP17) // fixed at creation
+  gradingMode     GradingMode @default(ALL_MANDATORY)
+  mandatoryPoints Int         @default(15)
+  optionalPoints  Int? // null in ALL_MANDATORY
+  optionalTarget  Int? // point total that fills optionalPoints; null in ALL_MANDATORY
+  closedAt        DateTime? // null = open
+  ownerId         Int // the Classroom owner (ADR 0005); hand ownership over before deleting this User
+  owner           User        @relation(name: "ClassroomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdById     Int? // who created it; a record only, grants nothing
+  createdBy       User?       @relation(name: "ClassroomCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  teachers        ClassroomTeacher[]
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now())
+}
+
+model ClassroomTeacher {
+  id          Int       @id @default(autoincrement())
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now()) // doubles as the date this Teacher joined the Classroom
+
+  @@unique([classroomId, userId])
+  @@index([userId])
 }

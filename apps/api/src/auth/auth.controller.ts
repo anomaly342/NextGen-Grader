@@ -44,7 +44,7 @@ import {
   NEXT_PATH_MAX_LENGTH,
   getSameSitePath,
 } from '@repo/lib/auth/next-path';
-import { USER_RESPONSE_SCHEMA } from '@/common/swagger/swagger.constants';
+import { USER_RESPONSE_SCHEMA } from '@/common/swagger/schemas/user.schema';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import { AuthService } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';

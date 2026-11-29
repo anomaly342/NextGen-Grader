@@ -21,7 +21,11 @@ paths:
 - Pick `onDelete` on purpose: `Cascade` for owned children (sections, testcases, results), `SetNull` for "who did it"
   links (`assignedById`, `createdById`). Never cascade-delete submissions from a user deletion without asking.
 - Index foreign keys that are filtered on (`@@index([classroomId])`, `@@index([examId, problemId])`).
-- Keep enum values UPPER_SNAKE. Enum names (Role exists; use these names for the rest): Role, GradingMode, ProblemKind,
-  Difficulty, Language, RecommendationReason, ChatRole, Verdict, CheckStatus, SubmissionStatus.
+- Keep enum values UPPER_SNAKE. Enum names (Role exists; use these names for the rest): Role, GradingMode, Semester,
+  ProblemKind, Difficulty, Language, RecommendationReason, ChatRole, Verdict, CheckStatus, SubmissionStatus.
+- `src/index.ts` exports only DB-derived types: `ModelRow`, `ModelCreateInput`, each enum (value and type), and, for a
+  model with server-only columns (a hash, an id from another service), one type of the columns safe to send to a client,
+  named after the model and picked, not omitted (`User`; next `Examinee`). Every other model is used as `ModelRow<'X'>`,
+  or a `Pick` of it, directly. Apps do not redefine these types.
 - `fsobjects` is the CMS-compatible file table (`digest` = SHA-1 hex, `loid` = Postgres large object). Do not rename it.
 - Change shared databases only through migrations.

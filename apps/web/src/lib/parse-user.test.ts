@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseUser } from './parse-user.ts';
+import { parseUser } from './parse-user';
 
 describe('parseUser', () => {
   test('turns an ISO credentialsSetAt into a date and keeps the other fields', () => {

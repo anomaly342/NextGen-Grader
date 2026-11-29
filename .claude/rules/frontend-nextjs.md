@@ -28,9 +28,10 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 
 - Shared UI is `packages/ui`. Components take props. They do not fetch. shadcn lives under `packages/ui`. Area
   components are grouped by area (`dashboard/dashboard-list.tsx`).
-- `packages/lib` holds pure helpers, the API client, and the socket. Clients use relative URLs. They do not know the
-  Nest host. Each app's `next.config` rewrites `/api` to Nest `/api/v1` and proxies the socket. No `app/api` proxy route
-  handlers. The apps do not import each other.
+- `packages/lib` holds pure helpers, the API client, and the socket. It is not a type exporter: DB-derived types
+  (`User`) come from `@repo/prisma`, and app-only helpers live in the app that uses them (`parseUser` in
+  `apps/web/src/lib/`). Clients use relative URLs. They do not know the Nest host. Each app's `next.config` rewrites
+  `/api` to Nest `/api/v1` and proxies the socket. No `app/api` proxy route handlers. The apps do not import each other.
 - Middleware and server components use the app's server-only client (`apps/web/src/lib/server-client.ts`). It reads
   `API_INTERNAL_URL` and forwards the request's cookies. Server components fetch and pass props.
 - In client components, server state goes through TanStack Query via the browser client. No `fetch` in components.

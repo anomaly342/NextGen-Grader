@@ -50,6 +50,12 @@ export default tseslint.config(
         'error',
         ERROR_CODE_COMPARISON,
         ERROR_CODE_PROPERTY,
+        {
+          selector:
+            "ClassDeclaration > Decorator > CallExpression[callee.name='Roles']",
+          message:
+            'Put @Roles on each route, not on the controller: a new route must never inherit access by accident.',
+        },
       ],
     },
   },
