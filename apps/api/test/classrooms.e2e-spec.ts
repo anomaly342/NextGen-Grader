@@ -16,6 +16,15 @@ const MINIMAL_CLASSROOM = {
   semester: 'FIRST',
 } as const;
 
+/** A Classroom body whose grading mode uses every grading setting. */
+const BONUS_CLASSROOM = {
+  ...MINIMAL_CLASSROOM,
+  gradingMode: 'MANDATORY_AND_BONUS',
+  mandatoryPoints: 20,
+  optionalPoints: 5,
+  optionalTarget: 300,
+} as const;
+
 describe('Classrooms (e2e)', () => {
   let e2e: E2eApp;
 
@@ -74,6 +83,21 @@ describe('Classrooms (e2e)', () => {
     return device;
   }
 
+  /** A signed-in Teacher device added to the Classroom through Prisma as a ClassroomTeacher who is not the owner. */
+  async function signInClassroomTeacher(
+    email: string,
+    classroomId: number,
+  ): Promise<TestAgent> {
+    const device = await signInTeacher(email);
+    const { body: user } = (await device.get('/api/auth/me').expect(200)) as {
+      body: { id: number };
+    };
+    await e2e.app
+      .get(PrismaService)
+      .ClassroomTeacher.create({ classroomId, userId: user.id });
+    return device;
+  }
+
   /** Creates a Classroom as `inputDevice` and returns its id. */
   async function createClassroom(
     inputDevice: TestAgent,
@@ -121,8 +145,12 @@ describe('Classrooms (e2e)', () => {
       const { body: actualClassroom } = (await inputTeacher
         .get(`/api/classrooms/${actualId}`)
         .expect(200)) as { body: unknown };
+      const { body: actualUser } = (await inputTeacher
+        .get('/api/auth/me')
+        .expect(200)) as { body: { id: number } };
       expect(actualClassroom).toMatchObject({
         id: actualId,
+        ownerId: actualUser.id,
         courseCode: '010123120',
         name: 'Programming Fundamentals',
         description: 'Intro to C++',
@@ -136,10 +164,10 @@ describe('Classrooms (e2e)', () => {
         closedAt: null,
         classroomTeachers: [
           {
+            userId: actualUser.id,
             name: 'Somsak T.',
             email: TEACHER_EMAIL,
             avatarUrl: 'https://example.com/avatar.png',
-            isOwner: true,
           },
         ],
       });
@@ -276,6 +304,523 @@ describe('Classrooms (e2e)', () => {
       await inputTeacher.get(`/api/classrooms/${actualFirstId}`).expect(200);
       await inputTeacher.get(`/api/classrooms/${actualSecondId}`).expect(200);
     });
+  });
+
+  describe('PATCH /classrooms/:id', () => {
+    it('a ClassroomTeacher edits the fields they send and the rest stay unchanged', async () => {
+      // Given a Classroom with a description
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher, {
+        ...MINIMAL_CLASSROOM,
+        description: 'Intro to C++',
+      });
+      // When its ClassroomTeacher edits only the course code and semester
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ courseCode: ' cs101 ', semester: 'SECOND' })
+        .expect(200);
+      // Then only those changed, the course code trimmed and uppercase
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({
+        courseCode: 'CS101',
+        name: 'Programming Fundamentals',
+        description: 'Intro to C++',
+        academicYear: 2569,
+        semester: 'SECOND',
+        language: 'CPP17',
+        gradingMode: 'ALL_MANDATORY',
+        mandatoryPoints: 15,
+      });
+    });
+
+    it('edits every editable field at once', async () => {
+      // Given an All-mandatory Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher changes every field
+      const inputEdit = {
+        courseCode: 'CS102',
+        name: 'Data Structures',
+        description: 'Lists and trees',
+        academicYear: 2570,
+        semester: 'SUMMER',
+        gradingMode: 'MANDATORY_AND_OPTIONAL',
+        mandatoryPoints: 20,
+        optionalPoints: 10,
+        optionalTarget: 500,
+      };
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send(inputEdit)
+        .expect(200);
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then they all changed
+      expect(actualClassroom).toMatchObject(inputEdit);
+    });
+
+    it('changes nothing when sent without a body', async () => {
+      // Given a Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher sends an edit with no body
+      await inputTeacher.patch(`/api/classrooms/${inputId}`).expect(200);
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then the Classroom is unchanged
+      expect(actualClassroom).toMatchObject(MINIMAL_CLASSROOM);
+    });
+
+    it('null clears the description', async () => {
+      // Given a Classroom with a description
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher, {
+        ...MINIMAL_CLASSROOM,
+        description: 'Intro to C++',
+      });
+      // When its ClassroomTeacher sends null for it
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ description: null })
+        .expect(200);
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then the description is gone
+      expect(actualClassroom).toMatchObject({ description: null });
+    });
+
+    it.each([
+      'courseCode',
+      'name',
+      'academicYear',
+      'semester',
+      'gradingMode',
+      'mandatoryPoints',
+    ])('refuses null for %s', async (inputField) => {
+      // Given a Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher sends null for a required field
+      // Then it is refused
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ [inputField]: null })
+        .expect(400);
+    });
+
+    it('refuses the language and keeps the one it was created with', async () => {
+      // Given a C++17 Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher sends a language
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ name: 'Renamed', language: 'PYTHON3' })
+        .expect(400);
+      // Then nothing changed
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({
+        name: 'Programming Fundamentals',
+        language: 'CPP17',
+      });
+    });
+
+    it.each([
+      ['only an Optional target', { optionalTarget: 300 }],
+      ['only Optional points', { optionalPoints: 5 }],
+      [
+        'a switch to Mandatory-and-optional without the Optional target',
+        { gradingMode: 'MANDATORY_AND_OPTIONAL', optionalPoints: 5 },
+      ],
+    ])(
+      'refuses %s on an All-mandatory Classroom and changes nothing',
+      async (_label, inputSettings) => {
+        // Given an All-mandatory Classroom
+        const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+        const inputId = await createClassroom(inputTeacher);
+        // When its ClassroomTeacher sends settings that do not fit once merged
+        await expectErrorCode(
+          inputTeacher
+            .patch(`/api/classrooms/${inputId}`)
+            .send({ name: 'Renamed', ...inputSettings }),
+          400,
+          'GRADING_SETTINGS_INVALID',
+        );
+        // Then nothing changed
+        const { body: actualClassroom } = (await inputTeacher
+          .get(`/api/classrooms/${inputId}`)
+          .expect(200)) as { body: unknown };
+        expect(actualClassroom).toMatchObject({
+          name: 'Programming Fundamentals',
+          gradingMode: 'ALL_MANDATORY',
+          optionalPoints: null,
+          optionalTarget: null,
+        });
+      },
+    );
+
+    it('merges one grading setting with the current ones', async () => {
+      // Given a Mandatory-and-bonus Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher, BONUS_CLASSROOM);
+      // When its ClassroomTeacher changes only the Optional target
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ optionalTarget: 400 })
+        .expect(200);
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then the other settings stay
+      expect(actualClassroom).toMatchObject({
+        gradingMode: 'MANDATORY_AND_BONUS',
+        mandatoryPoints: 20,
+        optionalPoints: 5,
+        optionalTarget: 400,
+      });
+    });
+
+    it('switching to All-mandatory needs the optional fields cleared', async () => {
+      // Given a Mandatory-and-bonus Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher, BONUS_CLASSROOM);
+      // When its ClassroomTeacher switches only the mode
+      // Then it is refused
+      await expectErrorCode(
+        inputTeacher
+          .patch(`/api/classrooms/${inputId}`)
+          .send({ gradingMode: 'ALL_MANDATORY' }),
+        400,
+        'GRADING_SETTINGS_INVALID',
+      );
+      // When they also clear the optional fields
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({
+          gradingMode: 'ALL_MANDATORY',
+          optionalPoints: null,
+          optionalTarget: null,
+        })
+        .expect(200);
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then it is accepted
+      expect(actualClassroom).toMatchObject({
+        gradingMode: 'ALL_MANDATORY',
+        mandatoryPoints: 20,
+        optionalPoints: null,
+        optionalTarget: null,
+      });
+    });
+
+    it('two concurrent edits cannot combine into settings that do not fit', async () => {
+      // Given a Mandatory-and-bonus Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher, BONUS_CLASSROOM);
+      // When one edit switches to All-mandatory while others set Optional points
+      await Promise.all([
+        ...[6, 7, 8, 9].map((optionalPoints) =>
+          inputTeacher
+            .patch(`/api/classrooms/${inputId}`)
+            .send({ optionalPoints }),
+        ),
+        inputTeacher.patch(`/api/classrooms/${inputId}`).send({
+          gradingMode: 'ALL_MANDATORY',
+          optionalPoints: null,
+          optionalTarget: null,
+        }),
+        ...[10, 11, 12, 13].map((optionalPoints) =>
+          inputTeacher
+            .patch(`/api/classrooms/${inputId}`)
+            .send({ optionalPoints }),
+        ),
+      ]);
+      // Then the Classroom is All-mandatory with no optional fields
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({
+        gradingMode: 'ALL_MANDATORY',
+        optionalPoints: null,
+        optionalTarget: null,
+      });
+    });
+
+    it('editing: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {
+      // Given a Classroom, a Teacher who is not its ClassroomTeacher and a Student
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputStudent = await signInStudent(
+        's6601012345678@email.kmutnb.ac.th',
+      );
+      // When each calls it
+      // Then the Teacher gets the same 404 as for a missing Classroom
+      await expectErrorCode(
+        inputOutsider
+          .patch(`/api/classrooms/${inputId}`)
+          .send({ name: 'Taken over' }),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+      // And the Student is refused by Role
+      await expectErrorCode(
+        inputStudent
+          .patch(`/api/classrooms/${inputId}`)
+          .send({ name: 'Taken over' }),
+        403,
+        'FORBIDDEN',
+      );
+      // And nothing changed
+      const { body: actualClassroom } = (await inputOwner
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({
+        name: 'Programming Fundamentals',
+      });
+    });
+  });
+
+  describe('POST /classrooms/:id/close and /reopen', () => {
+    it('closes at the server time, and closing again keeps that time', async () => {
+      // Given a Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher closes it, and again an hour later
+      await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
+      const { body: actualClosed } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      e2e.clock.advance(60 * 60 * 1000);
+      await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
+      // Then it shows as closed since the first time
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      const expectedClosed = { closedAt: '2026-11-01T09:00:00.000Z' };
+      expect(actualClosed).toMatchObject(expectedClosed);
+      expect(actualClassroom).toMatchObject(expectedClosed);
+    });
+
+    it('reopens, and reopening again is harmless', async () => {
+      // Given a closed Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
+      // When its ClassroomTeacher reopens it twice
+      await inputTeacher.post(`/api/classrooms/${inputId}/reopen`).expect(200);
+      const { body: actualFirst } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      await inputTeacher.post(`/api/classrooms/${inputId}/reopen`).expect(200);
+      const { body: actualSecond } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then it is open
+      expect(actualFirst).toMatchObject({ closedAt: null });
+      expect(actualSecond).toMatchObject({ closedAt: null });
+    });
+
+    it('a closed Classroom can still be edited and stays closed', async () => {
+      // Given a closed Classroom
+      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
+      // When its ClassroomTeacher edits it
+      await inputTeacher
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ name: 'Renamed' })
+        .expect(200);
+      const { body: actualClassroom } = (await inputTeacher
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      // Then the edit is saved and it is still closed
+      expect(actualClassroom).toMatchObject({
+        name: 'Renamed',
+        closedAt: '2026-11-01T09:00:00.000Z',
+      });
+    });
+
+    it('closing or reopening: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {
+      // Given a Classroom, a Teacher who is not its ClassroomTeacher and a Student
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputStudent = await signInStudent(
+        's6601012345678@email.kmutnb.ac.th',
+      );
+      // When each calls it
+      // Then the Teacher gets the same 404 as for a missing Classroom
+      await expectErrorCode(
+        inputOutsider.post(`/api/classrooms/${inputId}/close`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+      await expectErrorCode(
+        inputOutsider.post(`/api/classrooms/${inputId}/reopen`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+      // And the Student is refused by Role
+      await expectErrorCode(
+        inputStudent.post(`/api/classrooms/${inputId}/close`),
+        403,
+        'FORBIDDEN',
+      );
+      await expectErrorCode(
+        inputStudent.post(`/api/classrooms/${inputId}/reopen`),
+        403,
+        'FORBIDDEN',
+      );
+      // And nothing changed
+      const { body: actualClassroom } = (await inputOwner
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({ closedAt: null });
+    });
+  });
+
+  describe('DELETE /classrooms/:id', () => {
+    it('the Classroom owner deletes it, and it is 404 for every ClassroomTeacher', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      // When the owner deletes it
+      await inputOwner.delete(`/api/classrooms/${inputId}`).expect(204);
+      // Then it is gone for both
+      for (const inputTeacher of [inputOwner, inputColleague]) {
+        await expectErrorCode(
+          inputTeacher.get(`/api/classrooms/${inputId}`),
+          404,
+          'CLASSROOM_NOT_FOUND',
+        );
+      }
+      // And deleting it again is the same 404
+      await expectErrorCode(
+        inputOwner.delete(`/api/classrooms/${inputId}`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+    });
+
+    it('a ClassroomTeacher who is not the owner gets 403 FORBIDDEN, yet may edit, close and reopen', async () => {
+      // Given a Classroom with a second ClassroomTeacher
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputColleague = await signInClassroomTeacher(
+        'other.t@kmutnb.ac.th',
+        inputId,
+      );
+      // When the second ClassroomTeacher deletes it
+      // Then it is refused
+      await expectErrorCode(
+        inputColleague.delete(`/api/classrooms/${inputId}`),
+        403,
+        'FORBIDDEN',
+      );
+      // And every other action works for them
+      await inputColleague
+        .patch(`/api/classrooms/${inputId}`)
+        .send({ name: 'Renamed' })
+        .expect(200);
+      await inputColleague.post(`/api/classrooms/${inputId}/close`).expect(200);
+      await inputColleague
+        .post(`/api/classrooms/${inputId}/reopen`)
+        .expect(200);
+      // And the Classroom is still there
+      await inputOwner.get(`/api/classrooms/${inputId}`).expect(200);
+    });
+
+    it('of several owner deletes at once, one succeeds and the rest get 404', async () => {
+      // Given a Classroom
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      // When the owner sends six deletes at the same moment
+      const actualResponses = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          inputOwner.delete(`/api/classrooms/${inputId}`),
+        ),
+      );
+      // Then only one deletes it and none is told they are not the owner
+      const actualStatuses = actualResponses.map(({ status }) => status);
+      expect(actualStatuses.sort()).toEqual([204, 404, 404, 404, 404, 404]);
+    });
+
+    it('the owner deletes a closed Classroom', async () => {
+      // Given a closed Classroom
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await inputOwner.post(`/api/classrooms/${inputId}/close`).expect(200);
+      // When the owner deletes it
+      // Then it is allowed
+      await inputOwner.delete(`/api/classrooms/${inputId}`).expect(204);
+    });
+
+    it('deleting: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {
+      // Given a Classroom, a Teacher who is not its ClassroomTeacher and a Student
+      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputStudent = await signInStudent(
+        's6601012345678@email.kmutnb.ac.th',
+      );
+      // When each calls it
+      // Then the Teacher gets the same 404 as for a missing Classroom
+      await expectErrorCode(
+        inputOutsider.delete(`/api/classrooms/${inputId}`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+      // And the Student is refused by Role
+      await expectErrorCode(
+        inputStudent.delete(`/api/classrooms/${inputId}`),
+        403,
+        'FORBIDDEN',
+      );
+      // And nothing changed
+      const { body: actualClassroom } = (await inputOwner
+        .get(`/api/classrooms/${inputId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({ id: inputId });
+    });
+  });
+
+  it.each([
+    [
+      'edit',
+      (device: TestAgent, id: number): Test =>
+        device.patch(`/api/classrooms/${id}`).send({ name: 'Renamed' }),
+    ],
+    [
+      'close',
+      (device: TestAgent, id: number): Test =>
+        device.post(`/api/classrooms/${id}/close`),
+    ],
+    [
+      'reopen',
+      (device: TestAgent, id: number): Test =>
+        device.post(`/api/classrooms/${id}/reopen`),
+    ],
+  ])('%s answers 200 with no body', async (_label, sendRequest) => {
+    // Given a Classroom
+    const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+    const inputId = await createClassroom(inputTeacher);
+    // When its ClassroomTeacher calls it
+    const actualResponse = await sendRequest(inputTeacher, inputId).expect(200);
+    // Then the answer has no body
+    expect(actualResponse.text).toBe('');
   });
 
   describe('access', () => {

@@ -18,6 +18,7 @@ export class ClassroomTeacherViewDto implements Pick<
   | 'optionalTarget'
   | 'closedAt'
   | 'createdAt'
+  | 'ownerId'
 > {
   @ApiProperty({ type: 'integer', example: 1 })
   readonly id!: number;
@@ -62,6 +63,13 @@ export class ClassroomTeacherViewDto implements Pick<
 
   @ApiProperty({ type: String, format: 'date-time' })
   readonly createdAt!: Date;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 3,
+    description: 'The `userId` of the Classroom owner.',
+  })
+  readonly ownerId!: number;
 
   @ApiProperty({
     type: [ClassroomTeacherDto],
