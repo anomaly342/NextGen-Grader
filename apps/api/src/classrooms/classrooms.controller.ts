@@ -82,7 +82,7 @@ export class ClassroomsController {
   @ApiOperation({
     summary: 'Open a Classroom',
     description:
-      'For a ClassroomTeacher: every field, the ClassroomTeachers and the Sections; `ownerId` is the owner. ' +
+      'For a ClassroomTeacher: every field, the ClassroomTeachers and the id and number of each Section; `ownerId` is the owner. ' +
       'Anyone else gets the same 404 as for a Classroom that does not exist.',
   })
   @ApiOkResponse({ type: ClassroomTeacherViewDto })

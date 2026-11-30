@@ -5,8 +5,11 @@ import { ClassroomTeacherDto } from './classroom-teacher.dto';
 /** One Section as a ClassroomTeacher sees it. */
 export class SectionDto implements Pick<
   ModelRow<'Section'>,
-  'number' | 'joinCode' | 'joiningOpen'
+  'id' | 'number' | 'joinCode' | 'joiningOpen'
 > {
+  @ApiProperty({ type: 'integer', example: 1 })
+  readonly id!: number;
+
   @ApiProperty({ type: 'integer', example: 1 })
   readonly number!: number;
 
@@ -22,6 +25,9 @@ export class SectionDto implements Pick<
   @ApiProperty({ type: 'integer', example: 0 })
   readonly studentCount!: number;
 
-  @ApiProperty({ type: [ClassroomTeacherDto] })
+  @ApiProperty({
+    type: [ClassroomTeacherDto],
+    description: 'In the order they were added.',
+  })
   readonly sectionTeachers!: readonly ClassroomTeacherDto[];
 }

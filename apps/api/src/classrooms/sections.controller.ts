@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   Param,
   Patch,
@@ -23,11 +24,12 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
+import { ClassroomTeacherUserDto } from './dto/classroom-teacher-user.dto';
 import { SectionDto } from './dto/section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { SectionsService } from './sections.service';
 
-/** The Sections of a Classroom: create, close joining, regenerate the Join code and remove. Every route needs a signed-in User who finished Credential setup. */
+/** The Sections of a Classroom: create, open, close joining, regenerate the Join code, list Section teachers and remove. Every route needs a signed-in User who finished Credential setup. */
 @ApiTags('Sections')
 @ApiResponse({
   status: 401,
@@ -66,6 +68,32 @@ export class SectionsController {
     return this.sectionsService.createSection(sessionUser.id, classroomId);
   }
 
+  /** A ClassroomTeacher opens one Section. */
+  @Get(':sectionNumber')
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Open a Section',
+    description: 'ClassroomTeachers only, open or closed.',
+  })
+  @ApiOkResponse({ type: SectionDto })
+  @ApiResponse({
+    status: 404,
+    description:
+      '`SECTION_NOT_FOUND` when the Classroom has no Section with that number, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
+  })
+  getSection(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+    @Param('sectionNumber', ParsePositiveIntPipe) sectionNumber: number,
+  ): Promise<SectionDto> {
+    return this.sectionsService.getSection(
+      sessionUser.id,
+      classroomId,
+      sectionNumber,
+    );
+  }
+
   /** A ClassroomTeacher closes or reopens joining for a Section. */
   @Patch(':sectionNumber')
   @Roles([Role.TEACHER])
@@ -102,7 +130,7 @@ export class SectionsController {
   @ApiOperation({
     summary: 'Regenerate the Join code',
     description:
-      'ClassroomTeachers only, open or closed. The old code stops working at once; read the new one from the Classroom.',
+      'ClassroomTeachers only, open or closed. The old code stops working at once; read the new one from the Section.',
   })
   @ApiOkResponse()
   @ApiResponse({
@@ -120,6 +148,77 @@ export class SectionsController {
       sessionUser.id,
       classroomId,
       sectionNumber,
+    );
+  }
+
+  /** A ClassroomTeacher lists a ClassroomTeacher as a Section teacher. */
+  @Post(':sectionNumber/teachers')
+  @HttpCode(200)
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Add a Section teacher',
+    description:
+      'ClassroomTeachers only, open or closed. A label for display: it grants nothing. Adding someone already listed changes nothing.',
+  })
+  @ApiOkResponse()
+  @ApiResponse({ status: 400, description: 'Body fails validation.' })
+  @ApiResponse({
+    status: 404,
+    description:
+      '`SECTION_NOT_FOUND` when the Classroom has no Section with that number, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 422,
+    description: 'The User is not a ClassroomTeacher of this Classroom.',
+    schema: errorSchema(API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER),
+  })
+  addSectionTeacher(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+    @Param('sectionNumber', ParsePositiveIntPipe) sectionNumber: number,
+    @Body() { userId }: ClassroomTeacherUserDto,
+  ): Promise<void> {
+    return this.sectionsService.addSectionTeacher(
+      sessionUser.id,
+      classroomId,
+      sectionNumber,
+      userId,
+    );
+  }
+
+  /** A ClassroomTeacher takes a ClassroomTeacher off a Section's teacher list. */
+  @Delete(':sectionNumber/teachers/:userId')
+  @HttpCode(204)
+  @Roles([Role.TEACHER])
+  @ApiOperation({
+    summary: 'Remove a Section teacher',
+    description:
+      'ClassroomTeachers only, open or closed. Takes them off this Section’s teacher list only; they stay a ClassroomTeacher. Removing someone not listed changes nothing.',
+  })
+  @ApiNoContentResponse()
+  @ApiResponse({
+    status: 404,
+    description:
+      '`SECTION_NOT_FOUND` when the Classroom has no Section with that number, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not one of its ClassroomTeachers.',
+    schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 422,
+    description: 'The User is not a ClassroomTeacher of this Classroom.',
+    schema: errorSchema(API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER),
+  })
+  removeSectionTeacher(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+    @Param('sectionNumber', ParsePositiveIntPipe) sectionNumber: number,
+    @Param('userId', ParsePositiveIntPipe) removedUserId: number,
+  ): Promise<void> {
+    return this.sectionsService.removeSectionTeacher(
+      sessionUser.id,
+      classroomId,
+      sectionNumber,
+      removedUserId,
     );
   }
 

@@ -1,7 +1,7 @@
 import { GradingMode, Language, Semester, type ModelRow } from '@repo/prisma';
 import { ApiProperty } from '@nestjs/swagger';
 import { ClassroomTeacherDto } from './classroom-teacher.dto';
-import { SectionDto } from './section.dto';
+import { SectionSummaryDto } from './section-summary.dto';
 
 /** Response of GET /classrooms/:id for a ClassroomTeacher: every Classroom field, the ClassroomTeachers and the Sections. */
 export class ClassroomTeacherViewDto implements Pick<
@@ -78,6 +78,6 @@ export class ClassroomTeacherViewDto implements Pick<
   })
   readonly classroomTeachers!: readonly ClassroomTeacherDto[];
 
-  @ApiProperty({ type: [SectionDto], description: 'By Section number.' })
-  readonly sections!: readonly SectionDto[];
+  @ApiProperty({ type: [SectionSummaryDto], description: 'By Section number.' })
+  readonly sections!: readonly SectionSummaryDto[];
 }

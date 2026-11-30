@@ -6,7 +6,9 @@ import { createClassroom } from './support/create-classroom.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
+import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';
 import { signInWithGoogle } from './support/sign-in-with-google.util';
@@ -27,27 +29,6 @@ describe('Classrooms (e2e)', () => {
 
   /** A browser: keeps its own cookies. */
   const createDevice = (): TestAgent => request.agent(e2e.webHost);
-
-  /** The User id behind a signed-in device. */
-  async function getUserId(inputDevice: TestAgent): Promise<number> {
-    const { body: user } = (await inputDevice
-      .get('/api/auth/me')
-      .expect(200)) as { body: { id: number } };
-    return user.id;
-  }
-
-  /** A signed-in Teacher device added to the Classroom through Prisma as a ClassroomTeacher who is not the owner. */
-  async function signInClassroomTeacher(
-    email: string,
-    classroomId: number,
-  ): Promise<TestAgent> {
-    const device = await signInTeacher(e2e, email);
-    await e2e.app.get(PrismaService).ClassroomTeacher.create({
-      classroomId,
-      userId: await getUserId(device),
-    });
-    return device;
-  }
 
   beforeAll(async () => {
     e2e = await createE2eApp();
@@ -625,6 +606,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -651,6 +633,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -778,7 +761,7 @@ describe('Classrooms (e2e)', () => {
       // Given a Classroom with a second ClassroomTeacher, an outside Teacher and a Student, all with matching emails
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      await signInClassroomTeacher('match.in@kmutnb.ac.th', inputId);
+      await signInClassroomTeacher(e2e, 'match.in@kmutnb.ac.th', inputId);
       await signInTeacher(e2e, 'match.out@kmutnb.ac.th');
       await signInStudent(e2e, 'match.student@kmutnb.ac.th');
       // When the owner searches part of those emails in another case
@@ -934,6 +917,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -963,6 +947,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -985,10 +970,12 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'second.t@kmutnb.ac.th',
         inputId,
       );
       const inputThird = await signInClassroomTeacher(
+        e2e,
         'third.t@kmutnb.ac.th',
         inputId,
       );
@@ -1009,6 +996,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -1034,6 +1022,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -1078,6 +1067,7 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
+        e2e,
         'other.t@kmutnb.ac.th',
         inputId,
       );
@@ -1186,10 +1176,12 @@ describe('Classrooms (e2e)', () => {
         const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
         const inputColleague = await signInClassroomTeacher(
+          e2e,
           'second.t@kmutnb.ac.th',
           inputId,
         );
         const inputThird = await signInClassroomTeacher(
+          e2e,
           'third.t@kmutnb.ac.th',
           inputId,
         );

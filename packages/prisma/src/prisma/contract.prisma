@@ -70,6 +70,7 @@ model ClassroomTeacher {
   classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   userId      Int
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sections    SectionTeacher[] // the Section teacher lists this ClassroomTeacher is on
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now()) // doubles as the date this Teacher joined the Classroom
@@ -85,9 +86,25 @@ model Section {
   number      Int // Section number in its Classroom: 1, 2, 3, …
   joinCode    String    @unique // five characters, unique across every Section
   joiningOpen Boolean   @default(true)
+  teachers    SectionTeacher[]
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now())
 
   @@unique([classroomId, number])
+}
+
+// One ClassroomTeacher listed on one Section as teaching it; display only, never access (ADR 0005).
+model SectionTeacher {
+  id                 Int              @id @default(autoincrement())
+  sectionId          Int
+  section            Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  classroomTeacherId Int // the ClassroomTeacher row, not the User: leaving the Classroom unlists them
+  classroomTeacher   ClassroomTeacher @relation(fields: [classroomTeacherId], references: [id], onDelete: Cascade)
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([sectionId, classroomTeacherId])
+  @@index([classroomTeacherId])
 }

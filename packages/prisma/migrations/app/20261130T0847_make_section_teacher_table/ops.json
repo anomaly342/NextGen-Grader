@@ -1,0 +1,299 @@
+[
+  {
+    "id": "table.SectionTeacher",
+    "label": "Create table \"SectionTeacher\"",
+    "summary": "Creates table \"SectionTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "SectionTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"SectionTeacher\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SectionTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"SectionTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"SectionTeacher\"",
+        "sql": "CREATE TABLE \"public\".\"SectionTeacher\" (\n  \"classroomTeacherId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"sectionId\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"SectionTeacher\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"SectionTeacher\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"SectionTeacher\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.SectionTeacher.SectionTeacher_sectionId_classroomTeacherId_key",
+    "label": "Add unique constraint on \"SectionTeacher\" (sectionId, classroomTeacherId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "SectionTeacher_sectionId_classroomTeacherId_key",
+        "table": "SectionTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"SectionTeacher_sectionId_classroomTeacherId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SectionTeacher_sectionId_classroomTeacherId_key",
+          "public",
+          "\"public\".\"SectionTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"SectionTeacher_sectionId_classroomTeacherId_key\" on \"SectionTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"SectionTeacher_sectionId_classroomTeacherId_key\"",
+        "sql": "ALTER TABLE \"public\".\"SectionTeacher\" ADD CONSTRAINT \"SectionTeacher_sectionId_classroomTeacherId_key\" UNIQUE (\"sectionId\", \"classroomTeacherId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"SectionTeacher_sectionId_classroomTeacherId_key\" exists on (sectionId, classroomTeacherId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "SectionTeacher_sectionId_classroomTeacherId_key",
+          "public",
+          "\"public\".\"SectionTeacher\"",
+          "u",
+          "[\"sectionId\",\"classroomTeacherId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SectionTeacher.SectionTeacher_classroomTeacherId_idx_e5428bf2",
+    "label": "Create index \"SectionTeacher_classroomTeacherId_idx_e5428bf2\" on \"SectionTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "SectionTeacher_classroomTeacherId_idx_e5428bf2",
+        "table": "SectionTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SectionTeacher_classroomTeacherId_idx_e5428bf2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SectionTeacher_classroomTeacherId_idx_e5428bf2\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SectionTeacher_classroomTeacherId_idx_e5428bf2\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SectionTeacher_classroomTeacherId_idx_e5428bf2\"",
+        "sql": "CREATE INDEX \"SectionTeacher_classroomTeacherId_idx_e5428bf2\" ON \"public\".\"SectionTeacher\" (\"classroomTeacherId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SectionTeacher_classroomTeacherId_idx_e5428bf2\" exists on \"SectionTeacher\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"SectionTeacher_classroomTeacherId_idx_e5428bf2\"",
+          "i",
+          "I",
+          "\"public\".\"SectionTeacher\"",
+          "btree",
+          "[\"classroomTeacherId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SectionTeacher.SectionTeacher_sectionId_idx_5d1ea56b",
+    "label": "Create index \"SectionTeacher_sectionId_idx_5d1ea56b\" on \"SectionTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "SectionTeacher_sectionId_idx_5d1ea56b",
+        "table": "SectionTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SectionTeacher_sectionId_idx_5d1ea56b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SectionTeacher_sectionId_idx_5d1ea56b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SectionTeacher_sectionId_idx_5d1ea56b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SectionTeacher_sectionId_idx_5d1ea56b\"",
+        "sql": "CREATE INDEX \"SectionTeacher_sectionId_idx_5d1ea56b\" ON \"public\".\"SectionTeacher\" (\"sectionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SectionTeacher_sectionId_idx_5d1ea56b\" exists on \"SectionTeacher\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"SectionTeacher_sectionId_idx_5d1ea56b\"",
+          "i",
+          "I",
+          "\"public\".\"SectionTeacher\"",
+          "btree",
+          "[\"sectionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.SectionTeacher.SectionTeacher_sectionId_fkey",
+    "label": "Add foreign key \"SectionTeacher_sectionId_fkey\" on \"SectionTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "SectionTeacher_sectionId_fkey",
+        "table": "SectionTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"SectionTeacher_sectionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SectionTeacher_sectionId_fkey",
+          "public",
+          "\"public\".\"SectionTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"SectionTeacher_sectionId_fkey\" on \"SectionTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"SectionTeacher_sectionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"SectionTeacher\"\nADD CONSTRAINT \"SectionTeacher_sectionId_fkey\"\nFOREIGN KEY (\"sectionId\")\nREFERENCES \"public\".\"Section\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"SectionTeacher_sectionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "SectionTeacher_sectionId_fkey",
+          "public",
+          "\"public\".\"SectionTeacher\"",
+          "f",
+          "[\"sectionId\"]",
+          "\"public\".\"Section\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.SectionTeacher.SectionTeacher_classroomTeacherId_fkey",
+    "label": "Add foreign key \"SectionTeacher_classroomTeacherId_fkey\" on \"SectionTeacher\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "SectionTeacher_classroomTeacherId_fkey",
+        "table": "SectionTeacher"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"SectionTeacher_classroomTeacherId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SectionTeacher_classroomTeacherId_fkey",
+          "public",
+          "\"public\".\"SectionTeacher\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"SectionTeacher_classroomTeacherId_fkey\" on \"SectionTeacher\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"SectionTeacher_classroomTeacherId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"SectionTeacher\"\nADD CONSTRAINT \"SectionTeacher_classroomTeacherId_fkey\"\nFOREIGN KEY (\"classroomTeacherId\")\nREFERENCES \"public\".\"ClassroomTeacher\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"SectionTeacher_classroomTeacherId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "SectionTeacher_classroomTeacherId_fkey",
+          "public",
+          "\"public\".\"SectionTeacher\"",
+          "f",
+          "[\"classroomTeacherId\"]",
+          "\"public\".\"ClassroomTeacher\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

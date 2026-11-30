@@ -1,16 +1,20 @@
 import type { Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import type { SectionDto } from '@/classrooms/dto/section.dto';
+import type { SectionSummaryDto } from '@/classrooms/dto/section-summary.dto';
 import { SectionsService } from '@/classrooms/sections.service';
 import { createClassroom } from './support/create-classroom.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { expectErrorCode } from './support/expect-error-code.util';
+import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';
 
 const TEACHER_EMAIL = 'somsak.t@kmutnb.ac.th';
 const OUTSIDER_EMAIL = 'other.t@kmutnb.ac.th';
+const COLLEAGUE_EMAIL = 'second.t@kmutnb.ac.th';
 const STUDENT_EMAIL = 's6601012345678@email.kmutnb.ac.th';
 
 /** Five characters without the look-alikes 0, O, 1, I and L. */
@@ -30,15 +34,30 @@ describe('Sections (e2e)', () => {
     return body;
   }
 
-  /** Every Section in the ClassroomTeacher view. */
+  /** Every Section the ClassroomTeacher view lists. */
+  async function listSections(
+    inputDevice: TestAgent,
+    classroomId: number,
+  ): Promise<readonly SectionSummaryDto[]> {
+    const { body } = (await inputDevice
+      .get(`/api/classrooms/${classroomId}`)
+      .expect(200)) as { body: { sections: readonly SectionSummaryDto[] } };
+    return body.sections;
+  }
+
+  /** Every Section the ClassroomTeacher view lists, each opened on its own route. */
   async function getSections(
     inputDevice: TestAgent,
     classroomId: number,
   ): Promise<readonly SectionDto[]> {
-    const { body } = (await inputDevice
-      .get(`/api/classrooms/${classroomId}`)
-      .expect(200)) as { body: { sections: readonly SectionDto[] } };
-    return body.sections;
+    const sections: SectionDto[] = [];
+    for (const { number } of await listSections(inputDevice, classroomId)) {
+      const { body } = (await inputDevice
+        .get(`/api/classrooms/${classroomId}/sections/${number}`)
+        .expect(200)) as { body: SectionDto };
+      sections.push(body);
+    }
+    return sections;
   }
 
   /**
@@ -80,6 +99,7 @@ describe('Sections (e2e)', () => {
       // Then each has the next number, its own Join code, and nobody in it
       expect(actualSections).toEqual(
         [1, 2, 3].map((number) => ({
+          id: expect.any(Number) as unknown,
           number,
           joinCode: expect.stringMatching(JOIN_CODE_PATTERN) as unknown,
           joiningOpen: true,
@@ -90,8 +110,22 @@ describe('Sections (e2e)', () => {
       expect(new Set(actualSections.map(({ joinCode }) => joinCode)).size).toBe(
         3,
       );
-      // And the ClassroomTeacher view lists the same Sections
+      // And opening each answers the same Section
       expect(await getSections(inputTeacher, inputId)).toEqual(actualSections);
+    });
+
+    it('the ClassroomTeacher view lists only each Section’s id and number', async () => {
+      // Given a Classroom with two Sections
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputFirst = await createSection(inputTeacher, inputId);
+      const inputSecond = await createSection(inputTeacher, inputId);
+      // When the Classroom is opened
+      // Then its Sections come by number, without their details
+      expect(await listSections(inputTeacher, inputId)).toEqual([
+        { id: inputFirst.id, number: 1 },
+        { id: inputSecond.id, number: 2 },
+      ]);
     });
 
     it('starts at 1 in every Classroom', async () => {
@@ -282,6 +316,340 @@ describe('Sections (e2e)', () => {
     });
   });
 
+  describe('POST /classrooms/:id/sections/:sectionNumber/teachers', () => {
+    it('lists several ClassroomTeachers on that Section only, in the order they were added', async () => {
+      // Given a Classroom with two Sections and two ClassroomTeachers
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL, 'Somsak T.');
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      await createSection(inputOwner, inputId);
+      const inputColleague = await signInClassroomTeacher(
+        e2e,
+        COLLEAGUE_EMAIL,
+        inputId,
+      );
+      const inputOwnerId = await getUserId(inputOwner);
+      const inputColleagueId = await getUserId(inputColleague);
+      // When both are listed on Section 2, the colleague first
+      const actualResponse = await inputOwner
+        .post(`/api/classrooms/${inputId}/sections/2/teachers`)
+        .send({ userId: inputColleagueId })
+        .expect(200);
+      await inputOwner
+        .post(`/api/classrooms/${inputId}/sections/2/teachers`)
+        .send({ userId: inputOwnerId })
+        .expect(200);
+      // Then opening that Section shows them there, and the answer has no body
+      expect(actualResponse.text).toBe('');
+      const [actualFirst, actualSecond] = await getSections(
+        inputOwner,
+        inputId,
+      );
+      expect(actualFirst?.sectionTeachers).toEqual([]);
+      expect(actualSecond?.sectionTeachers).toEqual([
+        {
+          userId: inputColleagueId,
+          name: expect.any(String) as unknown,
+          email: COLLEAGUE_EMAIL,
+          avatarUrl: expect.any(String) as unknown,
+        },
+        {
+          userId: inputOwnerId,
+          name: 'Somsak T.',
+          email: TEACHER_EMAIL,
+          avatarUrl: expect.any(String) as unknown,
+        },
+      ]);
+    });
+
+    it('refuses a Teacher of another Classroom, a Student and a missing User with NOT_A_CLASSROOM_TEACHER', async () => {
+      // Given a Section, a ClassroomTeacher of another Classroom only, and a Student
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      const inputOutsider = await signInTeacher(e2e, OUTSIDER_EMAIL);
+      await createClassroom(inputOutsider);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      const inputUserIds = [
+        await getUserId(inputOutsider),
+        await getUserId(inputStudent),
+        999,
+      ];
+      // When each is listed on the Section
+      // Then it is refused, and nobody is listed
+      for (const userId of inputUserIds) {
+        await expectErrorCode(
+          inputOwner
+            .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+            .send({ userId }),
+          422,
+          'NOT_A_CLASSROOM_TEACHER',
+        );
+      }
+      expect(await getSections(inputOwner, inputId)).toMatchObject([
+        { sectionTeachers: [] },
+      ]);
+    });
+
+    it('answers SECTION_NOT_FOUND before NOT_A_CLASSROOM_TEACHER', async () => {
+      // Given a Classroom with no Section
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      // When a missing User is listed on a missing Section
+      // Then the Section is what is not found
+      await expectErrorCode(
+        inputOwner
+          .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+          .send({ userId: 999 }),
+        404,
+        'SECTION_NOT_FOUND',
+      );
+    });
+
+    it.each([
+      ['no body', undefined],
+      ['no userId', {}],
+      ['a string', { userId: '1' }],
+      ['a userId above int4', { userId: 2_147_483_648 }],
+    ])('refuses %s', async (_label, inputBody) => {
+      // Given a Section
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      // When someone is listed with that body
+      // Then it is refused
+      await inputOwner
+        .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+        .send(inputBody)
+        .expect(400);
+    });
+
+    it('listing someone again, even at the same moment, changes nothing', async () => {
+      // Given a Section
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      const inputOwnerId = await getUserId(inputOwner);
+      // When the owner lists themselves five times at once, then once more
+      const addOwner = (): Test =>
+        inputOwner
+          .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+          .send({ userId: inputOwnerId });
+      await Promise.all(
+        Array.from({ length: 5 }, () => addOwner().expect(200)),
+      );
+      await addOwner().expect(200);
+      // Then they are listed once
+      const [actualSection] = await getSections(inputOwner, inputId);
+      expect(actualSection?.sectionTeachers).toHaveLength(1);
+    });
+
+    it('listing someone who is leaving, on a Section being removed, works or is refused', async () => {
+      // Given a Classroom and a colleague
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputColleague = await signInTeacher(e2e, COLLEAGUE_EMAIL);
+      const inputColleagueId = await getUserId(inputColleague);
+      for (let i = 0; i < 10; i++) {
+        const inputId = await createClassroom(inputOwner);
+        await createSection(inputOwner, inputId);
+        await createSection(inputOwner, inputId);
+        await inputOwner
+          .post(`/api/classrooms/${inputId}/teachers`)
+          .send({ userId: inputColleagueId })
+          .expect(200);
+        const addColleague = (sectionNumber: number): Test =>
+          inputOwner
+            .post(
+              `/api/classrooms/${inputId}/sections/${sectionNumber}/teachers`,
+            )
+            .send({ userId: inputColleagueId });
+        // When they are listed while they leave and one Section is removed
+        const [actualKept, actualRemoved] = await Promise.all([
+          addColleague(1),
+          addColleague(2),
+          inputColleague
+            .delete(`/api/classrooms/${inputId}/teachers/${inputColleagueId}`)
+            .expect(204),
+          inputOwner
+            .delete(`/api/classrooms/${inputId}/sections/2`)
+            .expect(204),
+        ]);
+        // Then each add works or is refused, and nobody is left listed
+        expect([200, 422]).toContain(actualKept.status);
+        expect([200, 404, 422]).toContain(actualRemoved.status);
+        expect(await getSections(inputOwner, inputId)).toMatchObject([
+          { number: 1, sectionTeachers: [] },
+        ]);
+      }
+    });
+  });
+
+  it('listing someone while the Classroom is deleted works or is refused', async () => {
+    // Given a Teacher
+    const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+    const inputOwnerId = await getUserId(inputOwner);
+    for (let i = 0; i < 30; i++) {
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      // When they list themselves several times while deleting the Classroom
+      const [actualDelete, ...actualAdds] = await Promise.all([
+        inputOwner.delete(`/api/classrooms/${inputId}`),
+        ...Array.from({ length: 8 }, () =>
+          inputOwner
+            .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+            .send({ userId: inputOwnerId }),
+        ),
+      ]);
+      // Then the delete works, and each add works or is refused
+      expect(actualDelete?.status).toBe(204);
+      for (const { status } of actualAdds) {
+        expect([200, 404, 422]).toContain(status);
+      }
+    }
+  });
+
+  describe('DELETE /classrooms/:id/sections/:sectionNumber/teachers/:userId', () => {
+    it('takes one ClassroomTeacher off that Section only, and again is harmless', async () => {
+      // Given two ClassroomTeachers listed on Section 1, one of them on Section 2 too
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      await createSection(inputOwner, inputId);
+      const inputColleague = await signInClassroomTeacher(
+        e2e,
+        COLLEAGUE_EMAIL,
+        inputId,
+      );
+      const inputOwnerId = await getUserId(inputOwner);
+      const inputColleagueId = await getUserId(inputColleague);
+      for (const [sectionNumber, userId] of [
+        [1, inputOwnerId],
+        [1, inputColleagueId],
+        [2, inputColleagueId],
+      ]) {
+        await inputOwner
+          .post(`/api/classrooms/${inputId}/sections/${sectionNumber}/teachers`)
+          .send({ userId })
+          .expect(200);
+      }
+      // When the colleague is removed from Section 1, twice
+      for (let i = 0; i < 2; i++) {
+        await inputOwner
+          .delete(
+            `/api/classrooms/${inputId}/sections/1/teachers/${inputColleagueId}`,
+          )
+          .expect(204);
+      }
+      // Then only that listing is gone
+      expect(await getSections(inputOwner, inputId)).toMatchObject([
+        { number: 1, sectionTeachers: [{ userId: inputOwnerId }] },
+        { number: 2, sectionTeachers: [{ userId: inputColleagueId }] },
+      ]);
+    });
+
+    it('refuses a Teacher of another Classroom, a Student and a missing User', async () => {
+      // Given a Section, a ClassroomTeacher of another Classroom only, and a Student
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      const inputOutsider = await signInTeacher(e2e, OUTSIDER_EMAIL);
+      await createClassroom(inputOutsider);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      const inputUserIds = [
+        await getUserId(inputOutsider),
+        await getUserId(inputStudent),
+        999,
+      ];
+      // When each is removed from the Section's teacher list
+      // Then it is refused
+      for (const userId of inputUserIds) {
+        await expectErrorCode(
+          inputOwner.delete(
+            `/api/classrooms/${inputId}/sections/1/teachers/${userId}`,
+          ),
+          422,
+          'NOT_A_CLASSROOM_TEACHER',
+        );
+      }
+    });
+
+    it('refuses a userId above int4', async () => {
+      // Given a Section
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      // When a userId no row can have is removed from its teacher list
+      // Then it is refused
+      await inputOwner
+        .delete(`/api/classrooms/${inputId}/sections/1/teachers/2147483648`)
+        .expect(400);
+    });
+  });
+
+  it.each([
+    ['removed by the owner', TEACHER_EMAIL],
+    ['leaving', COLLEAGUE_EMAIL],
+  ])(
+    'a ClassroomTeacher disappears from every Section teacher list of that Classroom only: %s',
+    async (_label, inputRemoverEmail) => {
+      // Given a colleague listed on both Sections of one Classroom and on a Section of another
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputOwner);
+      const inputOtherId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      await createSection(inputOwner, inputId);
+      await createSection(inputOwner, inputOtherId);
+      const inputColleague = await signInClassroomTeacher(
+        e2e,
+        COLLEAGUE_EMAIL,
+        inputId,
+      );
+      const inputColleagueId = await getUserId(inputColleague);
+      const inputOwnerId = await getUserId(inputOwner);
+      await inputOwner
+        .post(`/api/classrooms/${inputOtherId}/teachers`)
+        .send({ userId: inputColleagueId })
+        .expect(200);
+      for (const [classroomId, sectionNumber, userId] of [
+        [inputId, 1, inputOwnerId],
+        [inputId, 1, inputColleagueId],
+        [inputId, 2, inputColleagueId],
+        [inputOtherId, 1, inputColleagueId],
+      ]) {
+        await inputOwner
+          .post(
+            `/api/classrooms/${classroomId}/sections/${sectionNumber}/teachers`,
+          )
+          .send({ userId })
+          .expect(200);
+      }
+      // When they leave the first Classroom or are removed from it
+      const inputDevice =
+        inputRemoverEmail === TEACHER_EMAIL ? inputOwner : inputColleague;
+      await inputDevice
+        .delete(`/api/classrooms/${inputId}/teachers/${inputColleagueId}`)
+        .expect(204);
+      // Then no Section there lists them, and the other Classroom still does
+      expect(await getSections(inputOwner, inputId)).toMatchObject([
+        { number: 1, sectionTeachers: [{ userId: inputOwnerId }] },
+        { number: 2, sectionTeachers: [] },
+      ]);
+      expect(await getSections(inputOwner, inputOtherId)).toMatchObject([
+        { sectionTeachers: [{ userId: inputColleagueId }] },
+      ]);
+      // When they are added to the first Classroom again
+      await inputOwner
+        .post(`/api/classrooms/${inputId}/teachers`)
+        .send({ userId: inputColleagueId })
+        .expect(200);
+      // Then their old listings do not come back
+      expect(await getSections(inputOwner, inputId)).toMatchObject([
+        { number: 1, sectionTeachers: [{ userId: inputOwnerId }] },
+        { number: 2, sectionTeachers: [] },
+      ]);
+    },
+  );
+
   it('deleting a Classroom frees its Sections’ Join codes', async () => {
     // Given a Classroom with a Section
     const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
@@ -298,6 +666,8 @@ describe('Sections (e2e)', () => {
   });
 
   describe('every Section action', () => {
+    /** The User who signs in first in each test, the Classroom owner: ids restart at 1 in `resetState`. */
+    const FIRST_USER_ID = 1;
     const sectionActions: [
       string,
       number,
@@ -310,6 +680,14 @@ describe('Sections (e2e)', () => {
           device
             .patch(`/api/classrooms/${classroomId}/sections/${sectionNumber}`)
             .send({ joiningOpen: false }),
+      ],
+      [
+        'opening',
+        200,
+        (device, classroomId, sectionNumber) =>
+          device.get(
+            `/api/classrooms/${classroomId}/sections/${sectionNumber}`,
+          ),
       ],
       [
         'regenerating',
@@ -325,6 +703,24 @@ describe('Sections (e2e)', () => {
         (device, classroomId, sectionNumber) =>
           device.delete(
             `/api/classrooms/${classroomId}/sections/${sectionNumber}`,
+          ),
+      ],
+      [
+        'adding a Section teacher',
+        200,
+        (device, classroomId, sectionNumber) =>
+          device
+            .post(
+              `/api/classrooms/${classroomId}/sections/${sectionNumber}/teachers`,
+            )
+            .send({ userId: FIRST_USER_ID }),
+      ],
+      [
+        'removing a Section teacher',
+        204,
+        (device, classroomId, sectionNumber) =>
+          device.delete(
+            `/api/classrooms/${classroomId}/sections/${sectionNumber}/teachers/${FIRST_USER_ID}`,
           ),
       ],
     ];
@@ -368,19 +764,20 @@ describe('Sections (e2e)', () => {
     );
 
     it.each(actions)(
-      '%s: a ClassroomTeacher who is not the owner may, while the Classroom is closed',
+      '%s: a ClassroomTeacher who is neither the owner nor listed may, while the Classroom is closed',
       async (_label, expectedStatus, sendRequest) => {
-        // Given a closed Classroom with a Section and a second ClassroomTeacher
+        // Given a closed Classroom whose Section lists only its owner, and a second ClassroomTeacher
         const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
         await createSection(inputOwner, inputId);
-        const inputColleague = await signInTeacher(e2e, OUTSIDER_EMAIL);
-        const { body: colleague } = (await inputColleague
-          .get('/api/auth/me')
-          .expect(200)) as { body: { id: number } };
+        const inputColleague = await signInClassroomTeacher(
+          e2e,
+          COLLEAGUE_EMAIL,
+          inputId,
+        );
         await inputOwner
-          .post(`/api/classrooms/${inputId}/teachers`)
-          .send({ userId: colleague.id })
+          .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+          .send({ userId: FIRST_USER_ID })
           .expect(200);
         await inputOwner.post(`/api/classrooms/${inputId}/close`).expect(200);
         // When the second ClassroomTeacher calls it
@@ -392,10 +789,15 @@ describe('Sections (e2e)', () => {
     it.each(actions)(
       '%s: an outsider Teacher gets 404, a Student 403, and nothing changes',
       async (_label, _status, sendRequest) => {
-        // Given a Classroom with a Section, an outsider Teacher and a Student
+        // Given a Classroom whose Section lists its owner, an outsider Teacher and a Student
         const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
-        const expectedSection = await createSection(inputOwner, inputId);
+        await createSection(inputOwner, inputId);
+        await inputOwner
+          .post(`/api/classrooms/${inputId}/sections/1/teachers`)
+          .send({ userId: FIRST_USER_ID })
+          .expect(200);
+        const expectedSections = await getSections(inputOwner, inputId);
         const inputOutsider = await signInTeacher(e2e, OUTSIDER_EMAIL);
         const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
         // When each calls it, on a Section that exists and on one that does not
@@ -418,9 +820,9 @@ describe('Sections (e2e)', () => {
           'FORBIDDEN',
         );
         // And the Section is as it was
-        expect(await getSections(inputOwner, inputId)).toEqual([
-          expectedSection,
-        ]);
+        expect(await getSections(inputOwner, inputId)).toEqual(
+          expectedSections,
+        );
       },
     );
   });

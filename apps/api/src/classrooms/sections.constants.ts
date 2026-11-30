@@ -13,3 +13,11 @@ export const SECTION_NUMBER_UNIQUE_CONSTRAINT =
 
 /** The unique constraint that keeps a Join code unique across every Section. */
 export const JOIN_CODE_UNIQUE_CONSTRAINT = 'Section_joinCode_key';
+
+/** The foreign key from a Section teacher listing to its Section. */
+export const SECTION_TEACHER_SECTION_FOREIGN_KEY =
+  'SectionTeacher_sectionId_fkey';
+
+/** The foreign key from a Section teacher listing to the ClassroomTeacher it names. */
+export const SECTION_TEACHER_TEACHER_FOREIGN_KEY =
+  'SectionTeacher_classroomTeacherId_fkey';
