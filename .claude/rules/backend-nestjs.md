@@ -48,22 +48,26 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 - ORM queries (filters, pagination, locks, aggregates):
   `packages/prisma/.claude/skills/prisma-8/references/queries-postgres.md`. It is long: grep its `##` headings and read
   only the section for the query at hand. It imports `or` / `and` / `not`, which `apps/api` cannot; `fns` covers the
-  first two: `.where((user, { fns }) => fns.or(user.email.ilike(p), user.name.ilike(p)))`.
+  first two: `.where((user, { fns }) => fns.or(user.email.ilike(p), user.name.ilike(p)))`. It leaves out that `upsert`
+  compares the primary key unless `conflictOn` names the unique columns, and that `update: {}` keeps the existing row.
 
 ## Access
 
 - `@Roles` goes on each route handler, never on a controller _(checked)_. `RolesGuard` reads only the handler, so a new
   route never inherits access from its class. It lists exactly the Roles that may do the action; the error a refused
   Role gets follows from that.
-- Check membership from `ClassroomTeacher.where({ classroomId, userId })`: no row is 404. A read `include`s the
-  Classroom data it needs in that same query. A query that writes or locks the `Classroom` row itself puts membership in
-  its `where` instead (`classroom.teachers.some(…)`), unless "no row" can also mean something else (close: the Classroom
-  is already closed): then select first, as a write to another model always does.
+- Check membership from `ClassroomTeacher.where({ classroomId, userId })`: no row is 404. A read of the Classroom
+  `include`s what it needs in that query. A read of a child (a Section) checks membership first, then queries the child
+  model, so the two 404s stay apart. A query that writes or locks the `Classroom` row itself puts membership in its
+  `where` instead (`classroom.teachers.some(…)`), unless "no row" can also mean something else (close: the Classroom is
+  already closed): then select first, as a write to another model always does.
 - Owner-only routes check first, then write: select the caller's `ClassroomTeacher` with the Classroom's `ownerId` (no
   row is 404, another owner is 403), then write with `ownerId` in the `where` when the write is to `Classroom`.
 - Write the 404 and 403 throws out in full in each method.
 - Membership checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
-  when a write depends on stored values that must fit together (grading settings).
+  when a write depends on stored values that must fit together (grading settings). When a row that a write refers to may
+  be deleted meanwhile, write without a lock and map the foreign-key violation (`isConstraintViolation`) to the error
+  the check gives.
 
 ## Responses
 

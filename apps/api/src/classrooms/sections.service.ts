@@ -7,7 +7,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { isUniqueViolation } from '@/common/utils/is-unique-violation.util';
+import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { SectionDto } from './dto/section.dto';
 import type { UpdateSectionDto } from './dto/update-section.dto';
@@ -20,9 +20,6 @@ import {
   SECTION_TEACHER_TEACHER_FOREIGN_KEY,
   SECTION_WRITE_MAX_ATTEMPTS,
 } from './sections.constants';
-
-/** Postgres error for a foreign-key violation. */
-const PG_FOREIGN_KEY_VIOLATION = '23503';
 
 /**
  * The Sections of a Classroom, their Join codes and Section teachers, open or closed. Every
@@ -75,8 +72,8 @@ export class SectionsService {
       } catch (error) {
         // Another request took the number or the code: try again with new ones.
         const isTaken =
-          isUniqueViolation(error, SECTION_NUMBER_UNIQUE_CONSTRAINT) ||
-          isUniqueViolation(error, JOIN_CODE_UNIQUE_CONSTRAINT);
+          isConstraintViolation(error, SECTION_NUMBER_UNIQUE_CONSTRAINT) ||
+          isConstraintViolation(error, JOIN_CODE_UNIQUE_CONSTRAINT);
         if (!isTaken) throw error;
       }
     }
@@ -196,13 +193,6 @@ export class SectionsService {
       userId,
     })
       .select('id')
-      .include('classroom', (classroom) =>
-        classroom
-          .select('id')
-          .include('sections', (sections) =>
-            sections.where({ number: sectionNumber }).select('id', 'joinCode'),
-          ),
-      )
       .first();
     if (!classroomTeacher) {
       throw new NotFoundException({
@@ -210,7 +200,12 @@ export class SectionsService {
         message: 'Classroom not found',
       });
     }
-    const section = classroomTeacher.classroom?.sections[0];
+    const section = await this.prismaService.Section.where({
+      classroomId,
+      number: sectionNumber,
+    })
+      .select('id', 'joinCode')
+      .first();
     if (!section) {
       throw new NotFoundException({
         code: API_ERROR_CODE.SECTION_NOT_FOUND,
@@ -235,7 +230,8 @@ export class SectionsService {
         return;
       } catch (error) {
         // The code belongs to another Section: try again with a new one.
-        if (!isUniqueViolation(error, JOIN_CODE_UNIQUE_CONSTRAINT)) throw error;
+        if (!isConstraintViolation(error, JOIN_CODE_UNIQUE_CONSTRAINT))
+          throw error;
       }
     }
     throw new InternalServerErrorException('No free Join code found');
@@ -259,16 +255,6 @@ export class SectionsService {
       userId,
     })
       .select('id')
-      .include('classroom', (classroom) =>
-        classroom
-          .select('id')
-          .include('sections', (sections) =>
-            sections.where({ number: sectionNumber }).select('id'),
-          )
-          .include('teachers', (teachers) =>
-            teachers.where({ userId: addedUserId }).select('id'),
-          ),
-      )
       .first();
     if (!classroomTeacher) {
       throw new NotFoundException({
@@ -276,14 +262,24 @@ export class SectionsService {
         message: 'Classroom not found',
       });
     }
-    const section = classroomTeacher.classroom?.sections[0];
+    const section = await this.prismaService.Section.where({
+      classroomId,
+      number: sectionNumber,
+    })
+      .select('id')
+      .first();
     if (!section) {
       throw new NotFoundException({
         code: API_ERROR_CODE.SECTION_NOT_FOUND,
         message: 'Section not found',
       });
     }
-    const addedTeacher = classroomTeacher.classroom?.teachers[0];
+    const addedTeacher = await this.prismaService.ClassroomTeacher.where({
+      classroomId,
+      userId: addedUserId,
+    })
+      .select('id')
+      .first();
     if (!addedTeacher) {
       throw new UnprocessableEntityException({
         code: API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER,
@@ -299,17 +295,13 @@ export class SectionsService {
       });
     } catch (error) {
       // Another request removed the Section or the ClassroomTeacher after the check.
-      if (
-        this.isForeignKeyViolation(error, SECTION_TEACHER_SECTION_FOREIGN_KEY)
-      ) {
+      if (isConstraintViolation(error, SECTION_TEACHER_SECTION_FOREIGN_KEY)) {
         throw new NotFoundException({
           code: API_ERROR_CODE.SECTION_NOT_FOUND,
           message: 'Section not found',
         });
       }
-      if (
-        this.isForeignKeyViolation(error, SECTION_TEACHER_TEACHER_FOREIGN_KEY)
-      ) {
+      if (isConstraintViolation(error, SECTION_TEACHER_TEACHER_FOREIGN_KEY)) {
         throw new UnprocessableEntityException({
           code: API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER,
           message: 'Not a ClassroomTeacher of this Classroom',
@@ -337,16 +329,6 @@ export class SectionsService {
       userId,
     })
       .select('id')
-      .include('classroom', (classroom) =>
-        classroom
-          .select('id')
-          .include('sections', (sections) =>
-            sections.where({ number: sectionNumber }).select('id'),
-          )
-          .include('teachers', (teachers) =>
-            teachers.where({ userId: removedUserId }).select('id'),
-          ),
-      )
       .first();
     if (!classroomTeacher) {
       throw new NotFoundException({
@@ -354,14 +336,24 @@ export class SectionsService {
         message: 'Classroom not found',
       });
     }
-    const section = classroomTeacher.classroom?.sections[0];
+    const section = await this.prismaService.Section.where({
+      classroomId,
+      number: sectionNumber,
+    })
+      .select('id')
+      .first();
     if (!section) {
       throw new NotFoundException({
         code: API_ERROR_CODE.SECTION_NOT_FOUND,
         message: 'Section not found',
       });
     }
-    const removedTeacher = classroomTeacher.classroom?.teachers[0];
+    const removedTeacher = await this.prismaService.ClassroomTeacher.where({
+      classroomId,
+      userId: removedUserId,
+    })
+      .select('id')
+      .first();
     if (!removedTeacher) {
       throw new UnprocessableEntityException({
         code: API_ERROR_CODE.NOT_A_CLASSROOM_TEACHER,
@@ -406,17 +398,6 @@ export class SectionsService {
         message: 'Section not found',
       });
     }
-  }
-
-  /** True if `error` is Postgres refusing a row because the one it refers to under `constraintName` is gone. */
-  private isForeignKeyViolation(
-    error: unknown,
-    constraintName: string,
-  ): boolean {
-    const { sqlState, constraint } = (error ?? {}) as Record<string, unknown>;
-    return (
-      sqlState === PG_FOREIGN_KEY_VIOLATION && constraint === constraintName
-    );
   }
 
   /** A random Join code. It may already be used: callers write it under the unique constraint and retry. */

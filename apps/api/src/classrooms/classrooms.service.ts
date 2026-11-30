@@ -13,7 +13,7 @@ import {
   DEFAULT_GRADING_MODE,
 } from './classrooms.constants';
 import { ClockService } from '@/clock/clock.service';
-import { isUniqueViolation } from '@/common/utils/is-unique-violation.util';
+import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import type { CreateClassroomDto } from './dto/create-classroom.dto';
@@ -386,7 +386,7 @@ export class ClassroomsService {
         userId: addedUserId,
       });
     } catch (error) {
-      if (isUniqueViolation(error, CLASSROOM_TEACHER_UNIQUE_CONSTRAINT)) {
+      if (isConstraintViolation(error, CLASSROOM_TEACHER_UNIQUE_CONSTRAINT)) {
         throw new ConflictException({
           code: API_ERROR_CODE.ALREADY_CLASSROOM_TEACHER,
           message: 'Already a ClassroomTeacher of this Classroom',

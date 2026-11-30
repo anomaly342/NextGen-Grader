@@ -24,6 +24,7 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - A Prisma enum is used by its name from `@repo/prisma`, as a type (`role: Role`) and as values (`Role.TEACHER`,
   `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). A new enum in the contract gets both
   exports there.
+- A back-relation in the contract is named after what it holds (`sectionTeachers SectionTeacher[]`).
 - Mark data that doesn't change `readonly`, and literal tables `as const`.
 - Numbers with meaning are named constants (limits, windows, lengths). Tests may pin literal values on purpose: flag
   only a test literal that silently duplicates a constant the test is about.

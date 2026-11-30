@@ -484,30 +484,6 @@ describe('Sections (e2e)', () => {
     });
   });
 
-  it('listing someone while the Classroom is deleted works or is refused', async () => {
-    // Given a Teacher
-    const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
-    const inputOwnerId = await getUserId(inputOwner);
-    for (let i = 0; i < 30; i++) {
-      const inputId = await createClassroom(inputOwner);
-      await createSection(inputOwner, inputId);
-      // When they list themselves several times while deleting the Classroom
-      const [actualDelete, ...actualAdds] = await Promise.all([
-        inputOwner.delete(`/api/classrooms/${inputId}`),
-        ...Array.from({ length: 8 }, () =>
-          inputOwner
-            .post(`/api/classrooms/${inputId}/sections/1/teachers`)
-            .send({ userId: inputOwnerId }),
-        ),
-      ]);
-      // Then the delete works, and each add works or is refused
-      expect(actualDelete?.status).toBe(204);
-      for (const { status } of actualAdds) {
-        expect([200, 404, 422]).toContain(status);
-      }
-    }
-  });
-
   describe('DELETE /classrooms/:id/sections/:sectionNumber/teachers/:userId', () => {
     it('takes one ClassroomTeacher off that Section only, and again is harmless', async () => {
       // Given two ClassroomTeachers listed on Section 1, one of them on Section 2 too

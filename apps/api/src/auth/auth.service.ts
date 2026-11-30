@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { OAuth2Client as GoogleOAuthService } from 'google-auth-library';
 import { ClockService } from '@/clock/clock.service';
-import { isUniqueViolation } from '@/common/utils/is-unique-violation.util';
+import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { HashingService } from '@/hashing/hashing.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
@@ -171,7 +171,7 @@ export class AuthService {
         .select('username', 'credentialsSetAt')
         .update({ username });
     } catch (error) {
-      if (isUniqueViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
+      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
         throw this.createUsernameTakenError();
       }
       throw error;
@@ -272,7 +272,7 @@ export class AuthService {
           credentialsSetAt: this.clockService.now(),
         });
     } catch (error) {
-      if (isUniqueViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
+      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
         throw this.createUsernameTakenError();
       }
       throw error;
