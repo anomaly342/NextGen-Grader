@@ -1,7 +1,7 @@
 import { GradingMode, Language, Semester, type ModelRow } from '@repo/prisma';
 import { ApiProperty } from '@nestjs/swagger';
+import { SectionSummaryDto } from '@/classrooms/sections/dto/section-summary.dto';
 import { ClassroomTeacherDto } from './classroom-teacher.dto';
-import { SectionSummaryDto } from './section-summary.dto';
 
 /** Response of GET /classrooms/:id for a ClassroomTeacher: every Classroom field, the ClassroomTeachers and the Sections. */
 export class ClassroomTeacherViewDto implements Pick<

@@ -1,6 +1,6 @@
 import type { ModelRow } from '@repo/prisma';
 import { ApiProperty } from '@nestjs/swagger';
-import { ClassroomTeacherDto } from './classroom-teacher.dto';
+import { ClassroomTeacherDto } from '@/classrooms/classrooms/dto/classroom-teacher.dto';
 
 /** One Section as a ClassroomTeacher sees it. */
 export class SectionDto implements Pick<

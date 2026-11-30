@@ -72,7 +72,8 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 ## Responses
 
 - An edit or action returns no body (200; a delete 204). A create returns only the new id, except creating a Section,
-  which returns the Section because the server generates its number and Join code.
+  which returns the Section because the server generates its number and Join code, and joining, which returns the
+  Classroom id and Section number because the Student knows only the Join code.
 - Return ids and let the client derive flags (`ownerId`, not `isOwner`). Leave an id out of a view whose reader must not
   learn it (`ownerId` in the Student view).
 

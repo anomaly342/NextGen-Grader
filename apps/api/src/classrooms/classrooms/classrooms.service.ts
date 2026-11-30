@@ -12,6 +12,10 @@ import {
   CLASSROOM_TEACHER_UNIQUE_CONSTRAINT,
   DEFAULT_GRADING_MODE,
 } from './classrooms.constants';
+import {
+  ENROLLMENT_CLASSROOM_FOREIGN_KEY,
+  ENROLLMENT_SECTION_FOREIGN_KEY,
+} from '@/classrooms/enrollments/enrollments.constants';
 import { ClockService } from '@/clock/clock.service';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
@@ -19,6 +23,7 @@ import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import type { CreateClassroomDto } from './dto/create-classroom.dto';
 import type { CreatedClassroomDto } from './dto/created-classroom.dto';
 import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
+import type { StudentViewDto } from './dto/student-view.dto';
 import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import type { UpdateClassroomDto } from './dto/update-classroom.dto';
 
@@ -69,13 +74,14 @@ export class ClassroomsService {
   }
 
   /**
-   * The Classroom as a ClassroomTeacher sees it. 404 CLASSROOM_NOT_FOUND when
-   * it does not exist or `userId` is not one of its ClassroomTeachers.
+   * The Classroom as its ClassroomTeacher or its enrolled Student sees it, open
+   * or closed. Someone who is both gets the ClassroomTeacher view.
+   * 404 CLASSROOM_NOT_FOUND when it does not exist or `userId` is neither.
    */
   async getClassroom(
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
-  ): Promise<ClassroomTeacherViewDto> {
+  ): Promise<ClassroomTeacherViewDto | StudentViewDto> {
     const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
       classroomId,
       userId,
@@ -119,12 +125,7 @@ export class ClassroomsService {
       .first();
     // `classroom` is never null (`classroomId` is a required foreign key); the ORM types every N:1 include as nullable.
     const classroom = classroomTeacher?.classroom;
-    if (!classroom) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
+    if (!classroom) return this.getStudentView(userId, classroomId);
     const { teachers, ...fields } = classroom;
     return {
       ...fields,
@@ -238,7 +239,8 @@ export class ClassroomsService {
 
   /**
    * Deletes the Classroom; only its Classroom owner may. 403 FORBIDDEN for
-   * another ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * another ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else,
+   * 409 CLASSROOM_NOT_EMPTY when it has Enrollments.
    */
   async deleteClassroom(
     userId: ModelRow<'User'>['id'],
@@ -264,15 +266,27 @@ export class ClassroomsService {
           message: 'Only the Classroom owner may do this',
         });
       }
-      const deletedCount = await tx.orm.public.Classroom.where({
-        id: classroomId,
-        ownerId: userId,
-      }).deleteAndCount();
-      // Another request deleted it, or handed it over, after the check.
-      if (!deletedCount) {
-        throw new NotFoundException({
-          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-          message: 'Classroom not found',
+      try {
+        const deletedCount = await tx.orm.public.Classroom.where({
+          id: classroomId,
+          ownerId: userId,
+        }).deleteAndCount();
+        // Another request deleted it, or handed it over, after the check.
+        if (!deletedCount) {
+          throw new NotFoundException({
+            code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+            message: 'Classroom not found',
+          });
+        }
+      } catch (error) {
+        // The delete cascades to the Sections, so either foreign key may refuse it first.
+        const isNotEmpty =
+          isConstraintViolation(error, ENROLLMENT_CLASSROOM_FOREIGN_KEY) ||
+          isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY);
+        if (!isNotEmpty) throw error;
+        throw new ConflictException({
+          code: API_ERROR_CODE.CLASSROOM_NOT_EMPTY,
+          message: 'The Classroom has Students',
         });
       }
     });
@@ -510,6 +524,80 @@ export class ClassroomsService {
         ownerId: userId,
       }).update({ ownerId: newOwnerId });
     });
+  }
+
+  /**
+   * The Classroom as an enrolled Student sees it. 404 CLASSROOM_NOT_FOUND when
+   * it does not exist or `userId` has no Enrollment in it.
+   */
+  private async getStudentView(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<StudentViewDto> {
+    const enrollment = await this.prismaService.Enrollment.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('classroom', (classroom) =>
+        classroom
+          .select(
+            'id',
+            'courseCode',
+            'name',
+            'description',
+            'academicYear',
+            'semester',
+            'language',
+            'closedAt',
+          )
+          .include('teachers', (teachers) =>
+            teachers
+              .select('id')
+              .include('user', (user) =>
+                user.select('name', 'email', 'avatarUrl'),
+              )
+              .orderBy([
+                (teacher) => teacher.createdAt.asc(),
+                (teacher) => teacher.id.asc(),
+              ]),
+          ),
+      )
+      .include('section', (section) =>
+        section.select('number').include('teachers', (sectionTeachers) =>
+          sectionTeachers
+            .select('id')
+            .include('classroomTeacher', (teacher) =>
+              teacher
+                .select('id')
+                .include('user', (user) =>
+                  user.select('name', 'email', 'avatarUrl'),
+                ),
+            )
+            .orderBy([
+              (sectionTeacher) => sectionTeacher.createdAt.asc(),
+              (sectionTeacher) => sectionTeacher.id.asc(),
+            ]),
+        ),
+      )
+      .first();
+    if (!enrollment) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    // Every `!` below is a required foreign key; the ORM types every N:1 include as nullable.
+    const { teachers, ...fields } = enrollment.classroom!;
+    const section = enrollment.section!;
+    return {
+      ...fields,
+      sectionNumber: section.number,
+      classroomTeachers: teachers.map(({ user }) => user!),
+      sectionTeachers: section.teachers.map(
+        ({ classroomTeacher }) => classroomTeacher!.user!,
+      ),
+    };
   }
 
   /**

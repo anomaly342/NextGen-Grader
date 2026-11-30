@@ -59,6 +59,7 @@ model Classroom {
   createdBy       User?       @relation(name: "ClassroomCreator", fields: [createdById], references: [id], onDelete: SetNull)
   teachers        ClassroomTeacher[]
   sections        Section[]
+  enrollments     Enrollment[]
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now())
@@ -87,11 +88,13 @@ model Section {
   joinCode    String    @unique // five characters, unique across every Section
   joiningOpen Boolean   @default(true)
   teachers    SectionTeacher[]
+  enrollments Enrollment[]
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now())
 
   @@unique([classroomId, number])
+  @@unique([id, classroomId]) // target of Enrollment's composite relation
 }
 
 // One ClassroomTeacher listed on one Section as teaching it; display only, never access (ADR 0005).
@@ -107,4 +110,21 @@ model SectionTeacher {
 
   @@unique([sectionId, classroomTeacherId])
   @@index([classroomTeacherId])
+}
+
+// One Student in one Section, at most one per Classroom (ADR 0006).
+model Enrollment {
+  id          Int       @id @default(autoincrement())
+  classroomId Int // always the Section's Classroom: the composite relation holds them together
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  sectionId   Int
+  section     Section   @relation(fields: [sectionId, classroomId], references: [id, classroomId], onDelete: Restrict)
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict) // the Submissions spec decides what deleting a User does
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now()) // doubles as the date this Student joined the Classroom
+
+  @@unique([classroomId, userId])
+  @@index([userId])
 }

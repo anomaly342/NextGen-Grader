@@ -19,12 +19,12 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { ClassroomTeacherUserDto } from '@/classrooms/classrooms/dto/classroom-teacher-user.dto';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
-import { ClassroomTeacherUserDto } from './dto/classroom-teacher-user.dto';
 import { SectionDto } from './dto/section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { SectionsService } from './sections.service';
@@ -237,6 +237,11 @@ export class SectionsController {
     description:
       '`SECTION_NOT_FOUND` when the Classroom has no Section with that number, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not one of its ClassroomTeachers.',
     schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The Section has Enrollments.',
+    schema: errorSchema(API_ERROR_CODE.SECTION_NOT_EMPTY),
   })
   deleteSection(
     @CurrentUser() sessionUser: SessionUser,

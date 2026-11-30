@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { DEFAULT_PAGE_SIZE } from '@/classrooms/classrooms.constants';
+import { DEFAULT_PAGE_SIZE } from '@/classrooms/classrooms/classrooms.constants';
 import { TeacherCandidateDto } from './teacher-candidate.dto';
 
 /** Response of GET /classrooms/:id/teacher-candidates: one page of candidates. */

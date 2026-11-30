@@ -2,11 +2,13 @@ import { randomInt } from 'node:crypto';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import type { ModelRow } from '@repo/prisma';
 import {
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { ENROLLMENT_SECTION_FOREIGN_KEY } from '@/classrooms/enrollments/enrollments.constants';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { SectionDto } from './dto/section.dto';
@@ -124,6 +126,7 @@ export class SectionsService {
             (sectionTeacher) => sectionTeacher.id.asc(),
           ]),
       )
+      .include('enrollments', (enrollments) => enrollments.count())
       .first();
     if (!section) {
       throw new NotFoundException({
@@ -131,10 +134,10 @@ export class SectionsService {
         message: 'Section not found',
       });
     }
-    const { teachers, ...fields } = section;
+    const { teachers, enrollments: studentCount, ...fields } = section;
     return {
       ...fields,
-      studentCount: 0, // no Enrollments exist yet (#37)
+      studentCount,
       // Neither `classroomTeacher` nor `user` is ever null: both foreign keys are required.
       sectionTeachers: teachers.map(({ classroomTeacher }) => ({
         userId: classroomTeacher!.userId,
@@ -370,6 +373,7 @@ export class SectionsService {
    * Removes a Section; the other Section numbers do not change.
    * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
    * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
+   * 409 SECTION_NOT_EMPTY when it has Enrollments.
    */
   async deleteSection(
     userId: ModelRow<'User'>['id'],
@@ -388,15 +392,25 @@ export class SectionsService {
         message: 'Classroom not found',
       });
     }
-    const deletedCount = await this.prismaService.Section.where({
-      classroomId,
-      number: sectionNumber,
-    }).deleteAndCount();
-    if (!deletedCount) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.SECTION_NOT_FOUND,
-        message: 'Section not found',
-      });
+    try {
+      const deletedCount = await this.prismaService.Section.where({
+        classroomId,
+        number: sectionNumber,
+      }).deleteAndCount();
+      if (!deletedCount) {
+        throw new NotFoundException({
+          code: API_ERROR_CODE.SECTION_NOT_FOUND,
+          message: 'Section not found',
+        });
+      }
+    } catch (error) {
+      if (isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY)) {
+        throw new ConflictException({
+          code: API_ERROR_CODE.SECTION_NOT_EMPTY,
+          message: 'The Section has Students',
+        });
+      }
+      throw error;
     }
   }
 

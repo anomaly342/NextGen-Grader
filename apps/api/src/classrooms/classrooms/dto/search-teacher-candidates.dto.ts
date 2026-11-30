@@ -4,7 +4,7 @@ import { IsInt, IsString, Max, Min } from 'class-validator';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
-} from '@/classrooms/classrooms.constants';
+} from '@/classrooms/classrooms/classrooms.constants';
 import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 
 /** Query of GET /classrooms/:id/teacher-candidates. The numbers arrive as text; `@Type` converts them. */

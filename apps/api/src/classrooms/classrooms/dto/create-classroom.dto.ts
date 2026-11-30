@@ -24,7 +24,7 @@ import {
   DEFAULT_MANDATORY_POINTS,
   GRADING_POINTS_MIN,
   NOT_BLANK_PATTERN,
-} from '@/classrooms/classrooms.constants';
+} from '@/classrooms/classrooms/classrooms.constants';
 import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 
 /**

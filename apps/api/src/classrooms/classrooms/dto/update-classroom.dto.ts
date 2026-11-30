@@ -1,7 +1,7 @@
 import { GradingMode } from '@repo/prisma';
 import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { IsIn, IsInt, Max, Min, ValidateIf } from 'class-validator';
-import { GRADING_POINTS_MIN } from '@/classrooms/classrooms.constants';
+import { GRADING_POINTS_MIN } from '@/classrooms/classrooms/classrooms.constants';
 import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 import { CreateClassroomDto } from './create-classroom.dto';
 

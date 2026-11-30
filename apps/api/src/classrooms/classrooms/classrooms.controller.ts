@@ -14,11 +14,13 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
@@ -31,6 +33,7 @@ import { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import { CreateClassroomDto } from './dto/create-classroom.dto';
 import { CreatedClassroomDto } from './dto/created-classroom.dto';
 import { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
+import { StudentViewDto } from './dto/student-view.dto';
 import { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import { UpdateClassroomDto } from './dto/update-classroom.dto';
 
@@ -83,9 +86,18 @@ export class ClassroomsController {
     summary: 'Open a Classroom',
     description:
       'For a ClassroomTeacher: every field, the ClassroomTeachers and the id and number of each Section; `ownerId` is the owner. ' +
+      'For an enrolled Student: the course fields, their Section number, the ClassroomTeachers and their Section teachers. ' +
       'Anyone else gets the same 404 as for a Classroom that does not exist.',
   })
-  @ApiOkResponse({ type: ClassroomTeacherViewDto })
+  @ApiExtraModels(ClassroomTeacherViewDto, StudentViewDto)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(ClassroomTeacherViewDto) },
+        { $ref: getSchemaPath(StudentViewDto) },
+      ],
+    },
+  })
   @ApiResponse({
     status: 404,
     description: 'No such Classroom, or the caller is not a member.',
@@ -94,7 +106,7 @@ export class ClassroomsController {
   getClassroom(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
-  ): Promise<ClassroomTeacherViewDto> {
+  ): Promise<ClassroomTeacherViewDto | StudentViewDto> {
     return this.classroomsService.getClassroom(sessionUser.id, classroomId);
   }
 
@@ -199,6 +211,11 @@ export class ClassroomsController {
     description:
       'No such Classroom, or the caller is not one of its ClassroomTeachers.',
     schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The Classroom has Enrollments.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_EMPTY),
   })
   deleteClassroom(
     @CurrentUser() sessionUser: SessionUser,

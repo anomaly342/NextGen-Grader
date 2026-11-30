@@ -1,9 +1,10 @@
 import type { Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
-import type { SectionDto } from '@/classrooms/dto/section.dto';
-import type { SectionSummaryDto } from '@/classrooms/dto/section-summary.dto';
-import { SectionsService } from '@/classrooms/sections.service';
+import type { SectionDto } from '@/classrooms/sections/dto/section.dto';
+import type { SectionSummaryDto } from '@/classrooms/sections/dto/section-summary.dto';
+import { SectionsService } from '@/classrooms/sections/sections.service';
 import { createClassroom } from './support/create-classroom.util';
+import { createSection } from './support/create-section.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
@@ -22,17 +23,6 @@ const JOIN_CODE_PATTERN = /^[A-HJKMNP-Z2-9]{5}$/;
 
 describe('Sections (e2e)', () => {
   let e2e: E2eApp;
-
-  /** Creates a Section as `inputDevice` and returns it. */
-  async function createSection(
-    inputDevice: TestAgent,
-    classroomId: number,
-  ): Promise<SectionDto> {
-    const { body } = (await inputDevice
-      .post(`/api/classrooms/${classroomId}/sections`)
-      .expect(201)) as { body: SectionDto };
-    return body;
-  }
 
   /** Every Section the ClassroomTeacher view lists. */
   async function listSections(
