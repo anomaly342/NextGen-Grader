@@ -75,7 +75,7 @@ export class ClassroomsService {
 
   /**
    * The Classroom as its ClassroomTeacher or its enrolled Student sees it, open
-   * or closed. Someone who is both gets the ClassroomTeacher view.
+   * or closed.
    * 404 CLASSROOM_NOT_FOUND when it does not exist or `userId` is neither.
    */
   async getClassroom(

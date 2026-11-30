@@ -80,4 +80,5 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 ## Tests
 
 - Which tests to write is agreed per task at seams (the `tdd` skill), not one per function or class.
-- Name test variables `inputX`, `mockX`, `actualX`, `expectedX`. E2E tests use Given-When-Then comments.
+- Name test variables `inputX`, `mockX`, `actualX`, `expectedX` _(checked for those declared in an `it`)_. E2E tests use
+  Given-When-Then comments.

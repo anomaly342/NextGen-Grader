@@ -1,7 +1,6 @@
 import request, { type Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import type { SectionDto } from '@/classrooms/sections/dto/section.dto';
-import { PrismaService } from '@/prisma/prisma.service';
 import { createClassroom } from './support/create-classroom.util';
 import { createSection } from './support/create-section.util';
 import { createE2eApp } from './support/e2e-app.util';
@@ -12,7 +11,6 @@ import type { E2eApp } from './support/interfaces/e2e-app.interface';
 import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';
-import { signInWithGoogle } from './support/sign-in-with-google.util';
 
 const TEACHER_EMAIL = 'somsak.t@kmutnb.ac.th';
 const COLLEAGUE_EMAIL = 'second.t@kmutnb.ac.th';
@@ -92,9 +90,9 @@ describe('Enrollments (e2e)', () => {
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
       // When a Student enters the old code, one that is never generated, or nothing
       // Then no Section has it
-      for (const joinCode of [inputOld.joinCode, 'OOOOO', '']) {
+      for (const inputJoinCode of [inputOld.joinCode, 'OOOOO', '']) {
         await expectErrorCode(
-          join(inputStudent, { joinCode }),
+          join(inputStudent, { joinCode: inputJoinCode }),
           404,
           'JOIN_CODE_INVALID',
         );
@@ -329,35 +327,6 @@ describe('Enrollments (e2e)', () => {
         404,
         'CLASSROOM_NOT_FOUND',
       );
-    });
-
-    it('a Student who became a Teacher keeps the Student view until they are a ClassroomTeacher', async () => {
-      // Given a Student enrolled in a Classroom who then became a Teacher
-      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
-      const inputId = await createClassroom(inputOwner);
-      const inputSection = await createSection(inputOwner, inputId);
-      const inputDevice = await signInStudent(e2e, STUDENT_EMAIL);
-      await join(inputDevice, inputSection).expect(201);
-      await e2e.app
-        .get(PrismaService)
-        .User.where({ email: STUDENT_EMAIL })
-        .update({ role: 'TEACHER' });
-      await signInWithGoogle(e2e, inputDevice, STUDENT_EMAIL);
-      // When they open it
-      const actualBefore = await inputDevice
-        .get(`/api/classrooms/${inputId}`)
-        .expect(200);
-      // Then it is the Student view
-      expect(actualBefore.body).toMatchObject({ sectionNumber: 1 });
-      // And the ClassroomTeacher view once the owner adds them
-      await inputOwner
-        .post(`/api/classrooms/${inputId}/teachers`)
-        .send({ userId: await getUserId(inputDevice) })
-        .expect(200);
-      const actualAfter = await inputDevice
-        .get(`/api/classrooms/${inputId}`)
-        .expect(200);
-      expect(actualAfter.body).toMatchObject({ sections: [{ number: 1 }] });
     });
   });
 

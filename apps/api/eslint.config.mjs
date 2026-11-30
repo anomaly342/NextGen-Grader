@@ -8,6 +8,21 @@ import {
   ERROR_CODE_PROPERTY,
 } from '../../eslint.shared.mjs';
 
+/** A variable declared in an `it` (or `it.each`) callback. Helper functions, destructured names and `for (let i…` counters are free. */
+const TEST_VARIABLE_NAME = {
+  selector: [
+    "CallExpression[callee.name='it']",
+    "CallExpression[callee.object.name='it']",
+    "CallExpression[callee.callee.object.name='it']",
+  ]
+    .map(
+      (call) =>
+        `${call} :not(ForStatement) > VariableDeclaration > VariableDeclarator[init.type!=/Function/] > Identifier.id[name!=/^(input|mock|actual|expected)([A-Z]|$)/]`,
+    )
+    .join(', '),
+  message: 'Name a test variable inputX, mockX, actualX or expectedX.',
+};
+
 export default tseslint.config(
   {
     ignores: ['eslint.config.mjs'],
@@ -57,6 +72,12 @@ export default tseslint.config(
             'Put @Roles on each route, not on the controller: a new route must never inherit access by accident.',
         },
       ],
+    },
+  },
+  {
+    files: ['**/*.spec.ts', '**/*.e2e-spec.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', TEST_VARIABLE_NAME],
     },
   },
 );

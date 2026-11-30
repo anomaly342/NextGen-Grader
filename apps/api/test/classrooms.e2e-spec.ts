@@ -1376,7 +1376,7 @@ describe('Classrooms (e2e)', () => {
 
     it('treats an Examinee session as not signed in', async () => {
       // Given an Examinee session stored behind ngg.sid
-      const cookieId = await e2e.app.get(SessionsService).createSession({
+      const inputCookieId = await e2e.app.get(SessionsService).createSession({
         kind: 'EXAMINEE',
         id: 7,
         user: {
@@ -1395,7 +1395,7 @@ describe('Classrooms (e2e)', () => {
       await expectErrorCode(
         request(e2e.webHost)
           .get('/api/classrooms/1')
-          .set('Cookie', `ngg.sid=${cookieId}`),
+          .set('Cookie', `ngg.sid=${inputCookieId}`),
         401,
         'NOT_SIGNED_IN',
       );

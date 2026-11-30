@@ -10,8 +10,9 @@ to create a User. _Avoid_: Google login, KMUTNB account
 **User**: A real person known to the system, created the first time they sign in with their University account. _Avoid_:
 Account, member, profile
 
-**Role**: What a User may do system-wide: Student or Teacher. Not derived from the email domain. _Avoid_: Permission,
-user type
+**Role**: What a User may do system-wide: Student or Teacher. Not derived from the email domain. Settled before the User
+has any Enrollment or is a ClassroomTeacher, and fixed from then on, so no User is both. _Avoid_: Permission, user type,
+promotion, demotion
 
 **Student**: A User with the Student role. Every new User starts as one.
 

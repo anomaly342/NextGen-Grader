@@ -121,7 +121,7 @@ export class EnrollmentsController {
   @ApiExtraModels(SectionStudentsPageDto, ClassmatesPageDto)
   @ApiOkResponse({
     schema: {
-      oneOf: [
+      anyOf: [
         { $ref: getSchemaPath(SectionStudentsPageDto) },
         { $ref: getSchemaPath(ClassmatesPageDto) },
       ],

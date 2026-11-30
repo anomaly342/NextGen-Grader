@@ -183,8 +183,8 @@ describe('Sections (e2e)', () => {
       await createSection(inputTeacher, inputId);
       await createSection(inputTeacher, inputId);
       async function getJoiningOpen(): Promise<readonly boolean[]> {
-        const sections = await getSections(inputTeacher, inputId);
-        return sections.map(({ joiningOpen }) => joiningOpen);
+        const actualSections = await getSections(inputTeacher, inputId);
+        return actualSections.map(({ joiningOpen }) => joiningOpen);
       }
       // When joining is closed for Section 2
       const actualResponse = await inputTeacher
@@ -367,11 +367,11 @@ describe('Sections (e2e)', () => {
       ];
       // When each is listed on the Section
       // Then it is refused, and nobody is listed
-      for (const userId of inputUserIds) {
+      for (const inputUserId of inputUserIds) {
         await expectErrorCode(
           inputOwner
             .post(`/api/classrooms/${inputId}/sections/1/teachers`)
-            .send({ userId }),
+            .send({ userId: inputUserId }),
           422,
           'NOT_A_CLASSROOM_TEACHER',
         );
@@ -528,10 +528,10 @@ describe('Sections (e2e)', () => {
       ];
       // When each is removed from the Section's teacher list
       // Then it is refused
-      for (const userId of inputUserIds) {
+      for (const inputUserId of inputUserIds) {
         await expectErrorCode(
           inputOwner.delete(
-            `/api/classrooms/${inputId}/sections/1/teachers/${userId}`,
+            `/api/classrooms/${inputId}/sections/1/teachers/${inputUserId}`,
           ),
           422,
           'NOT_A_CLASSROOM_TEACHER',
