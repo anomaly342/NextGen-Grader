@@ -21,6 +21,8 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - Wrap a primitive that stands for a domain concept in its own type.
 - A type mirroring a Prisma model derives from `ModelRow<'Model'>` (`ModelRow<'User'>['id']`,
   `Pick`/`Omit<ModelRow<'User'>, …>`), imported from `@repo/prisma` where it's used. Keep the column's name.
+- A type describing a library's value comes from that library, directly or through the package that wraps it. Accept a
+  hand-written one only after searching the library's `.d.ts` for its members.
 - A Prisma enum is used by its name from `@repo/prisma`, as a type (`role: Role`) and as values (`Role.TEACHER`,
   `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). A new enum in the contract gets both
   exports there.

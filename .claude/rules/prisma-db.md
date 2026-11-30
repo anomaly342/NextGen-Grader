@@ -28,9 +28,7 @@ paths:
 - `src/index.ts` exports only DB-derived types: `ModelRow`, `ModelCreateInput`, each enum (value and type), and, for a
   model with server-only columns (a hash, an id from another service), one type of the columns safe to send to a client,
   named after the model and picked, not omitted (`User`; next `Examinee`). Every other model is used as `ModelRow<'X'>`,
-  or a `Pick` of it, directly. Apps do not redefine these types.
-- The exception is the pair an `orderBy` shared by several models needs, since `apps/api` cannot import the ORM's types:
-  `ModelOrderAccessor<'X'>` (what the callback receives; `Pick` the columns the models share) and `OrderByItem` (what it
-  returns). `src/index.ts` exports them too; never hand-write their shape.
+  or a `Pick` of it, directly. Apps do not redefine these types. Besides them it exports the two ORM types a shared
+  `orderBy` needs (`ModelOrderAccessor`, `OrderByItem`), as apps cannot import the ORM.
 - `fsobjects` is the CMS-compatible file table (`digest` = SHA-1 hex, `loid` = Postgres large object). Do not rename it.
 - Change shared databases only through migrations.

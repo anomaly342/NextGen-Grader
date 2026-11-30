@@ -4,7 +4,13 @@ import { ApiProperty } from '@nestjs/swagger';
 /** One Classroom in the caller's own list; the same shape for a Teacher and a Student. */
 export class MyClassroomDto implements Pick<
   ModelRow<'Classroom'>,
-  'id' | 'courseCode' | 'name' | 'academicYear' | 'semester' | 'language'
+  | 'id'
+  | 'courseCode'
+  | 'name'
+  | 'academicYear'
+  | 'semester'
+  | 'language'
+  | 'closedAt'
 > {
   @ApiProperty({ type: 'integer', example: 1 })
   readonly id!: number;
@@ -24,8 +30,13 @@ export class MyClassroomDto implements Pick<
   @ApiProperty({ enum: Object.values(Language) })
   readonly language!: Language;
 
-  @ApiProperty({ description: 'Whether the Classroom is closed.' })
-  readonly closed!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'null = open.',
+  })
+  readonly closedAt!: Date | null;
 
   @ApiProperty({
     type: String,

@@ -24,14 +24,12 @@ import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import type { CreateClassroomDto } from './dto/create-classroom.dto';
 import type { CreatedClassroomDto } from './dto/created-classroom.dto';
 import type { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
-import type { MyClassroomDto } from './dto/my-classroom.dto';
 import type { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
 import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
 import type { StudentViewDto } from './dto/student-view.dto';
 import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import type { UpdateClassroomDto } from './dto/update-classroom.dto';
 import type { MembershipOrder } from './interfaces/membership-order.interface';
-import type { MembershipRow } from './interfaces/membership-row.interface';
 
 /**
  * Classrooms and their ClassroomTeachers. Access is by membership: a caller
@@ -571,7 +569,11 @@ export class ClassroomsService {
         .all(),
       teachersQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
-    const items = classroomTeachers.map((row) => this.toMyClassroom(row));
+    // `classroom` is never null: `classroomId` is a required foreign key.
+    const items = classroomTeachers.map(({ createdAt, classroom }) => ({
+      ...classroom!,
+      joinedAt: createdAt,
+    }));
     return { items, page, pageSize, total };
   }
 
@@ -602,17 +604,12 @@ export class ClassroomsService {
         .all(),
       enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
-    const items = enrollments.map((row) => this.toMyClassroom(row));
+    // `classroom` is never null: `classroomId` is a required foreign key.
+    const items = enrollments.map(({ createdAt, classroom }) => ({
+      ...classroom!,
+      joinedAt: createdAt,
+    }));
     return { items, page, pageSize, total };
-  }
-
-  /** A My Classrooms item, from the caller's ClassroomTeacher or Enrollment. */
-  private toMyClassroom({
-    createdAt,
-    classroom,
-  }: MembershipRow): MyClassroomDto {
-    const { closedAt, ...fields } = classroom!;
-    return { ...fields, closed: closedAt !== null, joinedAt: createdAt };
   }
 
   /** The `orderBy` of My Classrooms; ties go by Classroom id, in the same order. */

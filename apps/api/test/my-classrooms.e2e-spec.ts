@@ -131,7 +131,7 @@ describe('GET /classrooms (e2e)', () => {
           id: inputId,
           ...MINIMAL_CLASSROOM,
           language: 'CPP17',
-          closed: false,
+          closedAt: null,
           joinedAt: '2026-06-15T03:00:00.000Z',
         },
       ],
@@ -165,7 +165,7 @@ describe('GET /classrooms (e2e)', () => {
           id: inputId,
           ...MINIMAL_CLASSROOM,
           language: 'CPP17',
-          closed: false,
+          closedAt: null,
           joinedAt: '2026-06-20T03:00:00.000Z',
         },
       ],
@@ -217,7 +217,7 @@ describe('GET /classrooms (e2e)', () => {
   );
 
   it.each(['TEACHER', 'STUDENT'] as const)(
-    'keeps closed Classrooms in the list, marked closed (%s)',
+    'keeps closed Classrooms in the list, with when they closed (%s)',
     async (inputRole) => {
       // Given a User in five Classrooms, the third of which was closed
       const inputMember = await signInSortableMember(inputRole);
@@ -231,14 +231,14 @@ describe('GET /classrooms (e2e)', () => {
       const actualResponse = await inputMember
         .get('/api/classrooms')
         .expect(200);
-      // Then every one is listed, and only the third is marked closed
+      // Then every one is listed, and only the third has a closed time, the server's
       expect(actualResponse.body).toMatchObject({
         items: [
-          { id: 5, closed: false },
-          { id: 3, closed: true },
-          { id: 4, closed: false },
-          { id: 2, closed: false },
-          { id: 1, closed: false },
+          { id: 5, closedAt: null },
+          { id: 3, closedAt: '2026-11-01T09:00:00.000Z' },
+          { id: 4, closedAt: null },
+          { id: 2, closedAt: null },
+          { id: 1, closedAt: null },
         ],
         total: 5,
       });
