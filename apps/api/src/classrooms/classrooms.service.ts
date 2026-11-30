@@ -109,6 +109,11 @@ export class ClassroomsService {
                 (teacher) => teacher.createdAt.asc(),
                 (teacher) => teacher.id.asc(),
               ]),
+          )
+          .include('sections', (sections) =>
+            sections
+              .select('number', 'joinCode', 'joiningOpen')
+              .orderBy((section) => section.number.asc()),
           ),
       )
       .first();
@@ -120,9 +125,15 @@ export class ClassroomsService {
         message: 'Classroom not found',
       });
     }
-    const { teachers, ...fields } = classroom;
+    const { teachers, sections, ...fields } = classroom;
     return {
       ...fields,
+      // No Enrollments or Section teachers exist yet (#36, #37).
+      sections: sections.map((section) => ({
+        ...section,
+        studentCount: 0,
+        sectionTeachers: [],
+      })),
       // `user` is never null either (`userId` is a required foreign key).
       classroomTeachers: teachers.map(({ userId, user }) => ({
         userId,

@@ -58,6 +58,7 @@ model Classroom {
   createdById     Int? // who created it; a record only, grants nothing
   createdBy       User?       @relation(name: "ClassroomCreator", fields: [createdById], references: [id], onDelete: SetNull)
   teachers        ClassroomTeacher[]
+  sections        Section[]
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now())
@@ -75,4 +76,18 @@ model ClassroomTeacher {
 
   @@unique([classroomId, userId])
   @@index([userId])
+}
+
+model Section {
+  id          Int       @id @default(autoincrement())
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  number      Int // Section number in its Classroom: 1, 2, 3, …
+  joinCode    String    @unique // five characters, unique across every Section
+  joiningOpen Boolean   @default(true)
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([classroomId, number])
 }
