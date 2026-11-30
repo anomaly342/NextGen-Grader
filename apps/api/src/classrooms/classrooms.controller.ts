@@ -8,7 +8,6 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -23,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
+import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
 import { ClassroomsService } from './classrooms.service';
@@ -93,7 +93,7 @@ export class ClassroomsController {
   })
   getClassroom(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<ClassroomTeacherViewDto> {
     return this.classroomsService.getClassroom(sessionUser.id, classroomId);
   }
@@ -123,7 +123,7 @@ export class ClassroomsController {
   })
   updateClassroom(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Body() body: UpdateClassroomDto = {}, // a request with no body edits nothing
   ): Promise<void> {
     return this.classroomsService.updateClassroom(
@@ -151,7 +151,7 @@ export class ClassroomsController {
   })
   closeClassroom(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<void> {
     return this.classroomsService.closeClassroom(sessionUser.id, classroomId);
   }
@@ -174,7 +174,7 @@ export class ClassroomsController {
   })
   reopenClassroom(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<void> {
     return this.classroomsService.reopenClassroom(sessionUser.id, classroomId);
   }
@@ -202,7 +202,7 @@ export class ClassroomsController {
   })
   deleteClassroom(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<void> {
     return this.classroomsService.deleteClassroom(sessionUser.id, classroomId);
   }
@@ -231,7 +231,7 @@ export class ClassroomsController {
   })
   searchTeacherCandidates(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Query() query: SearchTeacherCandidatesDto,
   ): Promise<TeacherCandidatesPageDto> {
     return this.classroomsService.searchTeacherCandidates(
@@ -275,7 +275,7 @@ export class ClassroomsController {
   })
   addClassroomTeacher(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Body() { userId }: ClassroomTeacherUserDto,
   ): Promise<void> {
     return this.classroomsService.addClassroomTeacher(
@@ -319,8 +319,8 @@ export class ClassroomsController {
   })
   removeClassroomTeacher(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
-    @Param('userId', ParseIntPipe) userId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+    @Param('userId', ParsePositiveIntPipe) userId: number,
   ): Promise<void> {
     return this.classroomsService.removeClassroomTeacher(
       sessionUser.id,
@@ -359,7 +359,7 @@ export class ClassroomsController {
   })
   transferOwner(
     @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParseIntPipe) classroomId: number,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Body() { userId }: ClassroomTeacherUserDto,
   ): Promise<void> {
     return this.classroomsService.transferOwner(

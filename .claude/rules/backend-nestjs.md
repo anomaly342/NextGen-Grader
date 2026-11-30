@@ -26,9 +26,12 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   validator on `null`, so a `null` for a required column reaches the database as a 500 instead of a 400. Fields that
   `null` clears carry `@IsOptional()` in the create DTO.
 - One export per file; only `.constants.ts` may export several _(checked)_.
-- `src/common/` holds shared code, one folder per kind: `guards/`, `decorators/`, `middleware/`, `swagger/`, `utils/`.
-  **Every** guard, decorator and middleware lives there, even one only a single module uses today; such a guard may
-  import that module's constants.
+- A path id or number goes through `ParsePositiveIntPipe` _(checked)_.
+- Query DTOs convert with `@Type(() => Number)` and set defaults as field values. The global `ValidationPipe` returns
+  the converted object even without `transform` (a side effect of `whitelist`), so a route adds no pipe of its own.
+- `src/common/` holds shared code, one folder per kind: `guards/`, `decorators/`, `middleware/`, `pipes/`, `swagger/`,
+  `utils/`. **Every** guard, decorator, middleware and pipe lives there, even one only a single module uses today; such
+  a guard may import that module's constants.
 - Helpers used by one class are `private` methods of it _(checked for services)_. Helpers shared across modules go in
   `src/common/utils/`.
 - `test/support/` (e2e doubles and helpers) mirrors `src/`'s layout, with shared types in `test/support/interfaces/`.
@@ -41,6 +44,10 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   `redisService: Redis`, `jwtService: JwtService` _(checked for those three)_.
 - Persist through `PrismaService` (models come from the `@repo/prisma` contract); no entity classes. Transactions call
   `db.transaction` from `@repo/prisma` directly; `PrismaService` does not re-expose it.
+- ORM queries (filters, pagination, locks, aggregates):
+  `packages/prisma/.claude/skills/prisma-8/references/queries-postgres.md`. It imports `or` / `and` / `not`, which
+  `apps/api` cannot; `fns` covers the first two:
+  `.where((user, { fns }) => fns.or(user.email.ilike(p), user.name.ilike(p)))`.
 
 ## Access
 

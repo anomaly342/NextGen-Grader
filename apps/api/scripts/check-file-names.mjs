@@ -104,6 +104,11 @@ function findTextProblems(path, text) {
       `${path}: use ioredis commands (set, get, del, watch, multi)`,
     );
   }
+  if (path.endsWith('.controller.ts') && /\bParseIntPipe\b/.test(text)) {
+    problems.push(
+      `${path}: use ParsePositiveIntPipe, which caps the number at int4 (ParseIntPipe lets a 500 through)`,
+    );
+  }
   if (!path.includes('/interfaces/')) {
     for (const line of text.split('\n')) {
       if (/^(export )?interface /.test(line)) {

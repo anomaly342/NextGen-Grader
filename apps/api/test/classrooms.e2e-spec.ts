@@ -1296,6 +1296,30 @@ describe('Classrooms (e2e)', () => {
     );
   });
 
+  it.each([
+    ['a Classroom id above int4', '2147483648', 400],
+    ['a Classroom id of 0', '0', 400],
+    ['a Classroom id that is not a number', '1abc', 400],
+    ['the largest int4 Classroom id', '2147483647', 404],
+  ])('opening %s answers as expected', async (_label, inputId, expected) => {
+    // Given a Teacher
+    const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+    // When they open a Classroom by that id
+    // Then an id no row can have is refused, and a possible one is only not found
+    await inputTeacher.get(`/api/classrooms/${inputId}`).expect(expected);
+  });
+
+  it('refuses removing a userId above int4', async () => {
+    // Given a Classroom
+    const inputOwner = await signInTeacher(TEACHER_EMAIL);
+    const inputId = await createClassroom(inputOwner);
+    // When the owner removes an id no row can have
+    // Then it is refused
+    await inputOwner
+      .delete(`/api/classrooms/${inputId}/teachers/2147483648`)
+      .expect(400);
+  });
+
   it.each(['teachers', 'owner'])(
     'POST /classrooms/:id/%s refuses a body without a valid userId',
     async (inputPath) => {

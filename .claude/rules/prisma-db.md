@@ -7,7 +7,7 @@ paths:
 
 - There is one contract, `src/prisma/contract.prisma`, shared by web and api. To change the schema, run these in
   `packages/prisma`:
-  1. Edit `contract.prisma`.
+  1. Edit `contract.prisma`, aligning new lines by hand (`prisma contract format` realigns every model).
   2. `bun run emit` regenerates `contract.json` / `contract.d.ts`. Both are gitignored; CI emits them itself.
   3. `bun run plan --name <short_change_name>` writes a migration under `migrations/app/`. Commit it. If the plan would
      lose data it refuses; answer with `--rename old:new` or `--delete <Model>`.

@@ -24,8 +24,8 @@ import {
   DEFAULT_MANDATORY_POINTS,
   GRADING_POINTS_MIN,
   NOT_BLANK_PATTERN,
-  PG_INT4_MAX,
 } from '@/classrooms/classrooms.constants';
+import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 
 /**
  * Checks a field only when it is sent. Unlike `@IsOptional()`, an explicit
