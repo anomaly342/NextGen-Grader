@@ -3,7 +3,6 @@ paths:
   - 'apps/web/**/*.{ts,tsx,css}'
   - 'apps/exam/**/*.{ts,tsx,css}'
   - 'packages/ui/**/*.{ts,tsx,css}'
-  - 'packages/lib/**/*.{ts,tsx}'
 ---
 
 # Frontend
@@ -28,9 +27,10 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 
 - Shared UI is `packages/ui`. Components take props. They do not fetch. shadcn lives under `packages/ui`. Area
   components are grouped by area (`dashboard/dashboard-list.tsx`).
-- `packages/lib` holds pure helpers, the API client, and the socket. Clients use relative URLs. They do not know the
-  Nest host. Each app's `next.config` rewrites `/api` to Nest `/api/v1` and proxies the socket. No `app/api` proxy route
-  handlers. The apps do not import each other.
+- What belongs in `packages/lib`, in `@repo/prisma` or in the app: `.claude/rules/shared-lib.md`. Read it before adding
+  a helper or a type.
+- Clients use relative URLs. They do not know the Nest host. Each app's `next.config` rewrites `/api` to Nest `/api/v1`
+  and proxies the socket. No `app/api` proxy route handlers. The apps do not import each other.
 - Middleware and server components use the app's server-only client (`apps/web/src/lib/server-client.ts`). It reads
   `API_INTERNAL_URL` and forwards the request's cookies. Server components fetch and pass props.
 - In client components, server state goes through TanStack Query via the browser client. No `fetch` in components.
@@ -128,4 +128,3 @@ validity or touched flags.
 - Named exports. Kebab-case file and directory names (`auth-wizard/login-form.tsx`).
 - String-literal unions instead of TS `enum` (`type SkillLevel = 'WEAK' | 'DEVELOPING' | ...`).
 - Tailwind is mobile-first: base classes for 390px, `md:` / `lg:` for wider.
-- Keep domain display logic (score text for each grading mode, level badges) in `packages/lib` with unit tests.

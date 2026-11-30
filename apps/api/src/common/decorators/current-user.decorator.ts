@@ -2,7 +2,7 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import type { SessionRequest } from '@/sessions/interfaces/session-request.interface';
 import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
 
-/** The signed-in User. Use only on routes behind `@UseGuards(SessionGuard)`. */
+/** The signed-in User. Use only on routes behind `@UseGuards(SessionGuard)` or `@Roles`. */
 export const CurrentUser = createParamDecorator(function readSessionUser(
   _data: unknown,
   context: ExecutionContext,

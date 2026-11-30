@@ -5,6 +5,25 @@ enum Role {
   TEACHER
 }
 
+enum Language {
+  C11
+  CPP17
+  JAVA
+  PYTHON3
+}
+
+enum GradingMode {
+  ALL_MANDATORY
+  MANDATORY_AND_OPTIONAL
+  MANDATORY_AND_BONUS
+}
+
+enum Semester {
+  FIRST
+  SECOND
+  SUMMER
+}
+
 model User {
   id               Int       @id @default(autoincrement())
   email            String    @unique
@@ -19,4 +38,93 @@ model User {
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now())
+}
+
+model Classroom {
+  id              Int         @id @default(autoincrement())
+  courseCode      String // trimmed and uppercase, 1–20 characters; not unique per term
+  name            String
+  description     String?
+  academicYear    Int // Buddhist Era, e.g. 2569
+  semester        Semester
+  language        Language    @default(CPP17) // fixed at creation
+  gradingMode     GradingMode @default(ALL_MANDATORY)
+  mandatoryPoints Int         @default(15)
+  optionalPoints  Int? // null in ALL_MANDATORY
+  optionalTarget  Int? // point total that fills optionalPoints; null in ALL_MANDATORY
+  closedAt        DateTime? // null = open
+  ownerId         Int // the Classroom owner (ADR 0005); hand ownership over before deleting this User
+  owner           User        @relation(name: "ClassroomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdById     Int? // who created it; a record only, grants nothing
+  createdBy       User?       @relation(name: "ClassroomCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  teachers        ClassroomTeacher[]
+  sections        Section[]
+  enrollments     Enrollment[]
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now())
+}
+
+model ClassroomTeacher {
+  id          Int       @id @default(autoincrement())
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sections    SectionTeacher[] // the Section teacher lists this ClassroomTeacher is on
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now()) // doubles as the date this Teacher joined the Classroom
+
+  @@unique([classroomId, userId])
+  @@index([userId])
+}
+
+model Section {
+  id          Int       @id @default(autoincrement())
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  number      Int // Section number in its Classroom: 1, 2, 3, …
+  joinCode    String    @unique // five characters, unique across every Section
+  joiningOpen Boolean   @default(true)
+  teachers    SectionTeacher[]
+  enrollments Enrollment[]
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([classroomId, number])
+  @@unique([id, classroomId]) // target of Enrollment's composite relation
+}
+
+// One ClassroomTeacher listed on one Section as teaching it; display only, never access (ADR 0005).
+model SectionTeacher {
+  id                 Int              @id @default(autoincrement())
+  sectionId          Int
+  section            Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  classroomTeacherId Int // the ClassroomTeacher row, not the User: leaving the Classroom unlists them
+  classroomTeacher   ClassroomTeacher @relation(fields: [classroomTeacherId], references: [id], onDelete: Cascade)
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([sectionId, classroomTeacherId])
+  @@index([classroomTeacherId])
+}
+
+// One Student in one Section, at most one per Classroom (ADR 0006).
+model Enrollment {
+  id          Int       @id @default(autoincrement())
+  classroomId Int // always the Section's Classroom: the composite relation holds them together
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  sectionId   Int
+  section     Section   @relation(fields: [sectionId, classroomId], references: [id, classroomId], onDelete: Restrict)
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict) // the Submissions spec decides what deleting a User does
+
+  updatedAt temporal.UpdatedAt
+  createdAt DateTime @default(now()) // doubles as the date this Student joined the Classroom
+
+  @@unique([classroomId, userId])
+  @@index([userId])
 }

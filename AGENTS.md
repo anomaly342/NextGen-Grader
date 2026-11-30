@@ -4,7 +4,8 @@
 
 Read `.claude/rules/project-context.md` first. Before changing code in an area, read its rules file:
 
-- `apps/web`, `apps/exam`, `packages/ui`, `packages/lib`: `.claude/rules/frontend-nextjs.md`
+- `apps/web`, `apps/exam`, `packages/ui`: `.claude/rules/frontend-nextjs.md`
+- `packages/lib`: `.claude/rules/shared-lib.md`
 - `apps/api`: `.claude/rules/backend-nestjs.md`
 - `packages/prisma`: `.claude/rules/prisma-db.md`
 

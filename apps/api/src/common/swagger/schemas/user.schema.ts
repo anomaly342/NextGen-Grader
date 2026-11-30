@@ -1,9 +1,4 @@
-import type { ApiOkResponse } from '@nestjs/swagger';
-
-/** OpenAPI schema type (not exported by @nestjs/swagger, so taken from its decorator). */
-export type SchemaObject = NonNullable<
-  Extract<Parameters<typeof ApiOkResponse>[0], { schema?: unknown }>['schema']
->;
+import type { SchemaObject } from '@/common/swagger/interfaces/schema-object.interface';
 
 /** OpenAPI schema of a `User` (interfaces have no runtime shape for Swagger to read). */
 export const USER_RESPONSE_SCHEMA: SchemaObject = {

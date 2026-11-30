@@ -137,8 +137,8 @@ describe('SessionsService', () => {
 
   it('returns null when the stored JWT was tampered with', async () => {
     const inputCookieId = await service.createSession(inputRecord);
-    const key = `${SESSION_KEY_PREFIX}${inputCookieId}`;
-    mockStore.set(key, `${mockStore.get(key)}x`);
+    const inputKey = `${SESSION_KEY_PREFIX}${inputCookieId}`;
+    mockStore.set(inputKey, `${mockStore.get(inputKey)}x`);
     const actualSession = await service.findCurrentUserSession(inputCookieId);
     expect(actualSession).toBeNull();
   });

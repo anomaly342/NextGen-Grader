@@ -1,4 +1,4 @@
-import type { SchemaObject } from './swagger.constants';
+import type { SchemaObject } from './interfaces/schema-object.interface';
 
 /**
  * OpenAPI schema of an error body with a machine-readable `code`, plus any

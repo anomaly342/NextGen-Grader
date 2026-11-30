@@ -7,13 +7,14 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { EXAMINEE_SESSION_COOKIE_NAME } from '@/sessions/sessions.constants';
 import { SessionsService } from '@/sessions/sessions.service';
 import { createE2eApp } from './support/e2e-app.util';
+import { PASSWORD } from './support/e2e-data.constants';
+import { expectErrorCode } from './support/expect-error-code.util';
 import type { GoogleCallbackErrorCode } from '@/auth/interfaces/google-callback-error-code.interface';
 import type { E2eApp } from './support/interfaces/e2e-app.interface';
 import type { FakeGoogleProfile } from './support/interfaces/fake-google-profile.interface';
 
 const STUDENT_EMAIL = 's6601012345678@email.kmutnb.ac.th';
 const OTHER_STUDENT_EMAIL = 's6601098765432@email.kmutnb.ac.th';
-const PASSWORD = 'password123';
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
 describe('Auth (e2e)', () => {
@@ -62,16 +63,6 @@ describe('Auth (e2e)', () => {
     const inputDevice = createDevice();
     await signInWithGoogle(inputDevice, { email });
     await setupCredentials(inputDevice, username).expect(200);
-  }
-
-  /** Waits for `pending` and checks it failed with `status` and error `code`. */
-  async function expectErrorCode(
-    pending: Test,
-    status: number,
-    code: string,
-  ): Promise<void> {
-    const actualResponse = await pending.expect(status);
-    expect(actualResponse.body).toMatchObject({ code });
   }
 
   /** The Set-Cookie header of `actualResponse` for cookie `name`, if any. */
@@ -206,15 +197,15 @@ describe('Auth (e2e)', () => {
 
     it('signs a returning User into the same account', async () => {
       // Given a student who signed in and set up Credentials on one device
-      const firstDevice = createDevice();
-      await signInWithGoogle(firstDevice, { email: STUDENT_EMAIL });
-      await setupCredentials(firstDevice, 'somchai_k').expect(200);
+      const inputFirstDevice = createDevice();
+      await signInWithGoogle(inputFirstDevice, { email: STUDENT_EMAIL });
+      await setupCredentials(inputFirstDevice, 'somchai_k').expect(200);
       // When they sign in with Google again on another device
-      const secondDevice = createDevice();
-      await signInWithGoogle(secondDevice, { email: STUDENT_EMAIL });
+      const inputSecondDevice = createDevice();
+      await signInWithGoogle(inputSecondDevice, { email: STUDENT_EMAIL });
       // Then it is the same User: setup is already done
       await expectErrorCode(
-        setupCredentials(secondDevice, 'other_name'),
+        setupCredentials(inputSecondDevice, 'other_name'),
         409,
         'SETUP_ALREADY_DONE',
       );
@@ -236,11 +227,11 @@ describe('Auth (e2e)', () => {
     it('sends a callback on a device that never started sign-in to /login?error=LOGIN_EXPIRED', async () => {
       // Given a state obtained on another device
       e2e.google.registerCode('good-code', { email: STUDENT_EMAIL });
-      const state = await startGoogleSignIn(createDevice());
+      const inputState = await startGoogleSignIn(createDevice());
       // When a fresh device replays it
       const actualResponse = await createDevice()
         .get('/api/auth/google/callback')
-        .query({ code: 'good-code', state });
+        .query({ code: 'good-code', state: inputState });
       // Then they are sent back to /login with LOGIN_EXPIRED and get no session
       expectLoginError(actualResponse, 'LOGIN_EXPIRED');
     });
@@ -248,11 +239,11 @@ describe('Auth (e2e)', () => {
     it('sends a code Google does not recognise to /login?error=LOGIN_EXPIRED', async () => {
       // Given a device that started sign-in
       const inputDevice = createDevice();
-      const state = await startGoogleSignIn(inputDevice);
+      const inputState = await startGoogleSignIn(inputDevice);
       // When the callback carries a code Google does not know
       const actualResponse = await inputDevice
         .get('/api/auth/google/callback')
-        .query({ code: 'unknown-code', state });
+        .query({ code: 'unknown-code', state: inputState });
       // Then they are sent back to /login with LOGIN_EXPIRED and get no session
       expectLoginError(actualResponse, 'LOGIN_EXPIRED');
     });
@@ -260,11 +251,11 @@ describe('Auth (e2e)', () => {
     it('sends a callback without a code (sign-in cancelled at Google) to /login?error=LOGIN_EXPIRED', async () => {
       // Given a device that started sign-in
       const inputDevice = createDevice();
-      const state = await startGoogleSignIn(inputDevice);
+      const inputState = await startGoogleSignIn(inputDevice);
       // When the student cancels on Google's consent screen
       const actualResponse = await inputDevice
         .get('/api/auth/google/callback')
-        .query({ error: 'access_denied', state });
+        .query({ error: 'access_denied', state: inputState });
       // Then they are sent back to /login with LOGIN_EXPIRED and get no session
       expectLoginError(actualResponse, 'LOGIN_EXPIRED');
     });
@@ -481,8 +472,8 @@ describe('Auth (e2e)', () => {
       await signInWithGoogle(inputDevice, { email: STUDENT_EMAIL });
       // When they call who am I and logout
       // Then who am I and logout still work
-      const me = await inputDevice.get('/api/auth/me').expect(200);
-      expect(me.body).toMatchObject({
+      const actualMe = await inputDevice.get('/api/auth/me').expect(200);
+      expect(actualMe.body).toMatchObject({
         email: STUDENT_EMAIL,
         credentialsSetAt: null,
       });
@@ -495,25 +486,25 @@ describe('Auth (e2e)', () => {
     it('after setup the response sets a new ngg.sid, the old cookie gets 401, and gated routes work with the new one', async () => {
       // Given a new User signed in with Google
       const inputDevice = createDevice();
-      const signIn = await signInWithGoogle(inputDevice, {
+      const actualSignIn = await signInWithGoogle(inputDevice, {
         email: STUDENT_EMAIL,
       });
-      const inputOldCookie = findSessionCookie(signIn)!.split(';')[0];
+      const inputOldCookie = findSessionCookie(actualSignIn)!.split(';')[0];
       // When they finish Credential setup
-      const setupResponse = await setupCredentials(
+      const actualSetup = await setupCredentials(
         inputDevice,
         'somchai_k',
       ).expect(200);
-      const newCookie = findSessionCookie(setupResponse)!.split(';')[0];
+      const actualNewCookie = findSessionCookie(actualSetup)!.split(';')[0];
       // Then the response sets a different session cookie
-      expect(findSessionCookie(setupResponse)).toMatch(/HttpOnly/);
-      expect(newCookie).not.toBe(inputOldCookie);
+      expect(findSessionCookie(actualSetup)).toMatch(/HttpOnly/);
+      expect(actualNewCookie).not.toBe(inputOldCookie);
       // And the old cookie is no longer a session
-      const replay = await request(e2e.webHost)
+      const actualReplay = await request(e2e.webHost)
         .get('/api/auth/me')
         .set('Cookie', inputOldCookie);
-      expect(replay.status).toBe(401);
-      expect(replay.body).toMatchObject({ code: 'NOT_SIGNED_IN' });
+      expect(actualReplay.status).toBe(401);
+      expect(actualReplay.body).toMatchObject({ code: 'NOT_SIGNED_IN' });
       // And the new cookie is past the gate
       await inputDevice.get('/api/auth/google').expect(200);
     });
@@ -522,17 +513,17 @@ describe('Auth (e2e)', () => {
       // Given a User who finished Credential setup on an earlier visit
       await createUserWithCredentials(STUDENT_EMAIL, 'somchai_k');
       // When they sign in again with Google
-      const googleDevice = createDevice();
-      await signInWithGoogle(googleDevice, { email: STUDENT_EMAIL });
+      const inputGoogleDevice = createDevice();
+      await signInWithGoogle(inputGoogleDevice, { email: STUDENT_EMAIL });
       // Then a gated route works
-      await googleDevice.get('/api/auth/google').expect(200);
+      await inputGoogleDevice.get('/api/auth/google').expect(200);
       // And the same is true after a password sign-in
-      const passwordDevice = createDevice();
-      await passwordDevice
+      const inputPasswordDevice = createDevice();
+      await inputPasswordDevice
         .post('/api/auth/login')
         .send({ username: 'somchai_k', password: PASSWORD })
         .expect(200);
-      await passwordDevice.get('/api/auth/google').expect(200);
+      await inputPasswordDevice.get('/api/auth/google').expect(200);
     });
   });
 
@@ -711,36 +702,36 @@ describe('Auth (e2e)', () => {
       // Given a User signed in with their password
       await createUserWithCredentials(STUDENT_EMAIL, 'somchai_k');
       const inputDevice = createDevice();
-      const loginResponse = await inputDevice
+      const actualLogin = await inputDevice
         .post('/api/auth/login')
         .send({ username: 'somchai_k', password: PASSWORD })
         .expect(200);
-      const inputOldCookie = findSessionCookie(loginResponse)!.split(';')[0];
+      const inputOldCookie = findSessionCookie(actualLogin)!.split(';')[0];
       // When they log out
-      const logoutResponse = await inputDevice
+      const actualLogout = await inputDevice
         .post('/api/auth/logout')
         .expect(204);
       // Then ngg.sid is cleared and the old cookie gets 401
-      expect(findSessionCookie(logoutResponse)).toMatch(/^ngg\.sid=;/);
-      const setCookie = ([] as string[])
-        .concat(logoutResponse.headers['set-cookie'] ?? [])
+      expect(findSessionCookie(actualLogout)).toMatch(/^ngg\.sid=;/);
+      const actualSetCookie = ([] as string[])
+        .concat(actualLogout.headers['set-cookie'] ?? [])
         .join('\n');
-      expect(setCookie).not.toContain(EXAMINEE_SESSION_COOKIE_NAME);
+      expect(actualSetCookie).not.toContain(EXAMINEE_SESSION_COOKIE_NAME);
       await expectErrorCode(
         inputDevice.get('/api/auth/me'),
         401,
         'NOT_SIGNED_IN',
       );
-      const replay = await request(e2e.webHost)
+      const actualReplay = await request(e2e.webHost)
         .get('/api/auth/me')
         .set('Cookie', inputOldCookie);
-      expect(replay.status).toBe(401);
-      expect(replay.body).toMatchObject({ code: 'NOT_SIGNED_IN' });
+      expect(actualReplay.status).toBe(401);
+      expect(actualReplay.body).toMatchObject({ code: 'NOT_SIGNED_IN' });
     });
 
     it('a kind EXAMINEE session behind ngg.sid gets 401', async () => {
       // Given an Examinee session stored behind ngg.sid
-      const cookieId = await e2e.app.get(SessionsService).createSession({
+      const inputCookieId = await e2e.app.get(SessionsService).createSession({
         kind: 'EXAMINEE',
         id: 7,
         user: {
@@ -757,7 +748,7 @@ describe('Auth (e2e)', () => {
       // When who am I is called with that cookie
       const actualResponse = await request(e2e.webHost)
         .get('/api/auth/me')
-        .set('Cookie', `ngg.sid=${cookieId}`);
+        .set('Cookie', `ngg.sid=${inputCookieId}`);
       // Then it is refused
       expect(actualResponse.status).toBe(401);
       expect(actualResponse.body).toMatchObject({ code: 'NOT_SIGNED_IN' });
@@ -798,12 +789,12 @@ describe('Auth (e2e)', () => {
         });
       const actualStillOld = await readBody(inputDevice.get('/api/auth/me'));
       expect(actualStillOld).toMatchObject({ role: 'STUDENT' });
-      const redis = e2e.app.get(Redis);
+      const inputRedis = e2e.app.get(Redis);
       const inputPointerKey = `ngg:session:pointer:USER:${actualBefore.id}`;
-      const cookieId = await redis.get(inputPointerKey);
-      if (!cookieId) throw new Error('procedure GET returned nil');
-      await redis.del(`ngg:session:${cookieId}`);
-      await redis.del(inputPointerKey);
+      const actualCookieId = await inputRedis.get(inputPointerKey);
+      if (!actualCookieId) throw new Error('procedure GET returned nil');
+      await inputRedis.del(`ngg:session:${actualCookieId}`);
+      await inputRedis.del(inputPointerKey);
       // Then the old session is over and the next sign-in has the new Role
       await expectErrorCode(
         inputDevice.get('/api/auth/me'),

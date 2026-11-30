@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { OAuth2Client as GoogleOAuthService } from 'google-auth-library';
 import { ClockService } from '@/clock/clock.service';
+import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { HashingService } from '@/hashing/hashing.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
@@ -19,7 +20,6 @@ import {
   GOOGLE_HD_HINT,
   GOOGLE_SCOPES,
   PASSWORD_RESET_WINDOW_MS,
-  PG_UNIQUE_VIOLATION,
   USERNAME_UNIQUE_CONSTRAINT,
 } from './auth.constants';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -171,7 +171,9 @@ export class AuthService {
         .select('username', 'credentialsSetAt')
         .update({ username });
     } catch (error) {
-      if (this.isUsernameTaken(error)) throw this.createUsernameTakenError();
+      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
+        throw this.createUsernameTakenError();
+      }
       throw error;
     }
   }
@@ -270,7 +272,9 @@ export class AuthService {
           credentialsSetAt: this.clockService.now(),
         });
     } catch (error) {
-      if (this.isUsernameTaken(error)) throw this.createUsernameTakenError();
+      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
+        throw this.createUsernameTakenError();
+      }
       throw error;
     }
   }
@@ -381,15 +385,6 @@ export class AuthService {
     return (
       domain !== undefined &&
       ALLOWED_EMAIL_DOMAINS.some((allowed) => allowed === domain)
-    );
-  }
-
-  /** True if `error` is Postgres refusing a duplicate `User.username`. */
-  private isUsernameTaken(error: unknown): boolean {
-    const { sqlState, constraint } = (error ?? {}) as Record<string, unknown>;
-    return (
-      sqlState === PG_UNIQUE_VIOLATION &&
-      constraint === USERNAME_UNIQUE_CONSTRAINT
     );
   }
 

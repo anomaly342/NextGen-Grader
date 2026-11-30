@@ -14,6 +14,7 @@ const ModelsBase = class {} as new () => Models;
  * Exposes the shared Prisma models from `@repo/prisma`, and nothing else.
  *
  * Query models directly: `this.prismaService.User.where({ id }).first()`.
+ * Transactions use `db.transaction` from `@repo/prisma` directly.
  * The connection pool is closed by `PrismaModule` on shutdown.
  */
 @Injectable()

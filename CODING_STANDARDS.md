@@ -12,14 +12,21 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - A function called once whose only job is to hold a callback's body (a validator, an `onSuccess`) is written inline in
   that callback instead.
 - A component or function that only fixes some props or arguments of another is written out at its call sites instead.
-  It earns its own name when it adds behaviour.
+  That includes a method that only builds an exception (`new NotFoundException({ code, message })`): throw it where it
+  happens. It earns its own name when it adds behaviour.
 
 ### Types and data
 
 - Every function declares its parameter and return types; a shape used twice gets a named type.
 - Wrap a primitive that stands for a domain concept in its own type.
-- A type mirroring a Prisma model or enum derives from `ModelRow<'Model'>` (`ModelRow<'User'>['role']`,
+- A type mirroring a Prisma model derives from `ModelRow<'Model'>` (`ModelRow<'User'>['id']`,
   `Pick`/`Omit<ModelRow<'User'>, …>`), imported from `@repo/prisma` where it's used. Keep the column's name.
+- A type describing a library's value comes from that library, directly or through the package that wraps it. Accept a
+  hand-written one only after searching the library's `.d.ts` for its members.
+- A Prisma enum is used by its name from `@repo/prisma`, as a type (`role: Role`) and as values (`Role.TEACHER`,
+  `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). A new enum in the contract gets both
+  exports there.
+- A back-relation in the contract is named after what it holds (`sectionTeachers SectionTeacher[]`).
 - Mark data that doesn't change `readonly`, and literal tables `as const`.
 - Numbers with meaning are named constants (limits, windows, lengths). Tests may pin literal values on purpose: flag
   only a test literal that silently duplicates a constant the test is about.
@@ -39,7 +46,7 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 
 ### Classes and modules
 
-- Small, single-purpose classes: under 10 public methods and 10 properties.
+- Small, single-purpose classes: under 10 properties.
 - Composition over inheritance. Extending a framework class through its documented hooks (for example NestJS's
   `BaseExceptionFilter`) is fine.
 - JSDoc on every exported class, function and public method.
@@ -63,4 +70,7 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 
 ## apps/api only
 
-- Validate request input in DTO classes, not inside functions.
+- Validate request input in DTO classes, not inside functions. A DTO checks each field on its own with class-validator's
+  built-in decorators; it has no custom validator decorators. A rule that ties several fields together, or that needs
+  stored values (a PATCH merged with the current row), is a private service method that the service runs before writing,
+  and it throws with a `code`.

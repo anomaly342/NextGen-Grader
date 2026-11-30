@@ -42,15 +42,15 @@ describe('RedisModule', () => {
   });
 
   it('closes the connection when the module is destroyed', async () => {
-    const closingModule = await Test.createTestingModule({
+    const inputModule = await Test.createTestingModule({
       imports: [RedisModule],
     }).compile();
-    const closingRedis = closingModule.get(Redis);
-    await closingRedis.ping();
+    const inputRedis = inputModule.get(Redis);
+    await inputRedis.ping();
     // ioredis emits "end" shortly after quit() resolves, so wait for it.
-    const ended = once(closingRedis, 'end');
-    await closingModule.close();
-    await ended;
-    expect(closingRedis.status).toBe('end');
+    const actualEnd = once(inputRedis, 'end');
+    await inputModule.close();
+    await actualEnd;
+    expect(inputRedis.status).toBe('end');
   });
 });

@@ -1,4 +1,10 @@
-import type { FieldOutputTypes } from './prisma/contract.d.ts';
+import type {
+  CreateInput,
+  ModelAccessor,
+  Orderable,
+} from '@prisma/orm-postgres/orm-client';
+import type { Contract, FieldOutputTypes } from './prisma/contract.d.ts';
+import { db } from './prisma/db.ts';
 
 export { contract, db, type Db } from './prisma/db.ts';
 export type { Contract } from './prisma/contract.d.ts';
@@ -8,10 +14,49 @@ export type ModelRow<Name extends keyof FieldOutputTypes['public']> =
   FieldOutputTypes['public'][Name];
 
 /**
- * The User columns that may leave the API (its auth responses, the web app's
- * server pages). Picked, not omitted, so a new private column (a hash, an id
- * from another service) never reaches a client by accident.
+ * What `create` accepts for a model in the `public` namespace, e.g.
+ * `ModelCreateInput<'Classroom'>`: required columns, columns with a default
+ * as optional. A request body DTO `implements` it (minus server-set columns).
  */
+export type ModelCreateInput<Name extends keyof FieldOutputTypes['public']> =
+  CreateInput<Contract, Name, 'public'>;
+
+/** A model in the `public` namespace as an `orderBy` callback sees it, e.g. `ModelOrderAccessor<'Enrollment'>`. */
+export type ModelOrderAccessor<Name extends keyof FieldOutputTypes['public']> =
+  ModelAccessor<Contract, Name, 'public'>;
+
+/** What an `orderBy` callback returns. The ORM does not export this type by name. */
+export type OrderByItem = ReturnType<Orderable['asc']>;
+
+/** One member of an enum's runtime values, e.g. `EnumValue<typeof Role>` = `'STUDENT' | 'TEACHER'`. */
+type EnumValue<Members> = Members[keyof Members];
+
+// Each enum is exported twice under one name: the runtime values
+// (`Role.TEACHER === 'TEACHER'`) and the type of one member (`role: Role`).
+// Prisma 8 emits only the values, so the types are derived from them here.
+
+/** The `Role` enum: `Role.TEACHER` at runtime, `Role` as a type. */
+export const Role = db.enums.public.Role.members;
+export type Role = EnumValue<typeof Role>;
+
+/** The `Language` enum: a Classroom's one submission language. */
+export const Language = db.enums.public.Language.members;
+export type Language = EnumValue<typeof Language>;
+
+/** The `GradingMode` enum: how a Classroom's score is made up. */
+export const GradingMode = db.enums.public.GradingMode.members;
+export type GradingMode = EnumValue<typeof GradingMode>;
+
+/** The `Semester` enum: the term of an academic year. */
+export const Semester = db.enums.public.Semester.members;
+export type Semester = EnumValue<typeof Semester>;
+
+// Models with server-only columns (a hash, an id from another service) get one
+// shared type of the columns safe to send to a client, picked, not omitted, so
+// a new private column never leaks by accident. Every other model is used as
+// `ModelRow<'X'>`, or a `Pick` of it, directly.
+
+/** The User columns safe to send to a client. Server-only: `passwordHash`, `googleId`, `lastLoginAt`. */
 export type User = Pick<
   ModelRow<'User'>,
   | 'id'
