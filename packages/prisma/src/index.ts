@@ -1,4 +1,8 @@
-import type { CreateInput } from '@prisma/orm-postgres/orm-client';
+import type {
+  CreateInput,
+  ModelAccessor,
+  Orderable,
+} from '@prisma/orm-postgres/orm-client';
 import type { Contract, FieldOutputTypes } from './prisma/contract.d.ts';
 import { db } from './prisma/db.ts';
 
@@ -16,6 +20,13 @@ export type ModelRow<Name extends keyof FieldOutputTypes['public']> =
  */
 export type ModelCreateInput<Name extends keyof FieldOutputTypes['public']> =
   CreateInput<Contract, Name, 'public'>;
+
+/** A model in the `public` namespace as an `orderBy` callback sees it, e.g. `ModelOrderAccessor<'Enrollment'>`. */
+export type ModelOrderAccessor<Name extends keyof FieldOutputTypes['public']> =
+  ModelAccessor<Contract, Name, 'public'>;
+
+/** What an `orderBy` callback returns. The ORM does not export this type by name. */
+export type OrderByItem = ReturnType<Orderable['asc']>;
 
 /** One member of an enum's runtime values, e.g. `EnumValue<typeof Role>` = `'STUDENT' | 'TEACHER'`. */
 type EnumValue<Members> = Members[keyof Members];

@@ -19,13 +19,19 @@ import {
 import { ClockService } from '@/clock/clock.service';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
+import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
 import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import type { CreateClassroomDto } from './dto/create-classroom.dto';
 import type { CreatedClassroomDto } from './dto/created-classroom.dto';
+import type { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
+import type { MyClassroomDto } from './dto/my-classroom.dto';
+import type { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
 import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
 import type { StudentViewDto } from './dto/student-view.dto';
 import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import type { UpdateClassroomDto } from './dto/update-classroom.dto';
+import type { MembershipOrder } from './interfaces/membership-order.interface';
+import type { MembershipRow } from './interfaces/membership-row.interface';
 
 /**
  * Classrooms and their ClassroomTeachers. Access is by membership: a caller
@@ -71,6 +77,18 @@ export class ClassroomsService {
       });
       return { id: classroom.id };
     });
+  }
+
+  /**
+   * One page of the Classrooms where a Teacher is a ClassroomTeacher, or where a
+   * Student has an Enrollment; closed ones included.
+   */
+  listMyClassrooms(
+    { id: userId, role }: SessionUser,
+    query: ListMyClassroomsDto,
+  ): Promise<MyClassroomsPageDto> {
+    if (role === Role.TEACHER) return this.listTaughtClassrooms(userId, query);
+    return this.listEnrolledClassrooms(userId, query);
   }
 
   /**
@@ -524,6 +542,97 @@ export class ClassroomsService {
         ownerId: userId,
       }).update({ ownerId: newOwnerId });
     });
+  }
+
+  /** One page of the Classrooms where the User is a ClassroomTeacher. */
+  private async listTaughtClassrooms(
+    userId: ModelRow<'User'>['id'],
+    { sort, order, page, pageSize }: ListMyClassroomsDto,
+  ): Promise<MyClassroomsPageDto> {
+    // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
+    const teachersQuery = this.prismaService.ClassroomTeacher.where({ userId });
+    const [classroomTeachers, { total }] = await Promise.all([
+      teachersQuery
+        .select('createdAt')
+        .include('classroom', (classroom) =>
+          classroom.select(
+            'id',
+            'courseCode',
+            'name',
+            'academicYear',
+            'semester',
+            'language',
+            'closedAt',
+          ),
+        )
+        .orderBy(this.buildMyClassroomsOrder(sort, order))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .all(),
+      teachersQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
+    const items = classroomTeachers.map((row) => this.toMyClassroom(row));
+    return { items, page, pageSize, total };
+  }
+
+  /** One page of the Classrooms where the User has an Enrollment. */
+  private async listEnrolledClassrooms(
+    userId: ModelRow<'User'>['id'],
+    { sort, order, page, pageSize }: ListMyClassroomsDto,
+  ): Promise<MyClassroomsPageDto> {
+    // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
+    const enrollmentsQuery = this.prismaService.Enrollment.where({ userId });
+    const [enrollments, { total }] = await Promise.all([
+      enrollmentsQuery
+        .select('createdAt')
+        .include('classroom', (classroom) =>
+          classroom.select(
+            'id',
+            'courseCode',
+            'name',
+            'academicYear',
+            'semester',
+            'language',
+            'closedAt',
+          ),
+        )
+        .orderBy(this.buildMyClassroomsOrder(sort, order))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .all(),
+      enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
+    const items = enrollments.map((row) => this.toMyClassroom(row));
+    return { items, page, pageSize, total };
+  }
+
+  /** A My Classrooms item, from the caller's ClassroomTeacher or Enrollment. */
+  private toMyClassroom({
+    createdAt,
+    classroom,
+  }: MembershipRow): MyClassroomDto {
+    const { closedAt, ...fields } = classroom!;
+    return { ...fields, closed: closedAt !== null, joinedAt: createdAt };
+  }
+
+  /** The `orderBy` of My Classrooms; ties go by Classroom id, in the same order. */
+  private buildMyClassroomsOrder(
+    sort: ListMyClassroomsDto['sort'],
+    order: ListMyClassroomsDto['order'],
+  ): MembershipOrder {
+    const orders: Readonly<
+      Record<ListMyClassroomsDto['sort'], MembershipOrder>
+    > = {
+      term: [
+        ({ classroom }) => classroom.academicYear[order](),
+        // Stored as text: FIRST, SECOND, SUMMER happen to be in alphabetical order.
+        ({ classroom }) => classroom.semester[order](),
+      ],
+      courseCode: [({ classroom }) => classroom.courseCode[order]()],
+      name: [({ classroom }) => classroom.name[order]()],
+      joinedAt: [({ createdAt }) => createdAt[order]()],
+    };
+    return [...orders[sort], ({ classroomId }) => classroomId[order]()];
   }
 
   /**

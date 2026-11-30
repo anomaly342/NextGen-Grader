@@ -32,6 +32,8 @@ import { ClassroomTeacherUserDto } from './dto/classroom-teacher-user.dto';
 import { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
 import { CreateClassroomDto } from './dto/create-classroom.dto';
 import { CreatedClassroomDto } from './dto/created-classroom.dto';
+import { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
+import { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
 import { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
 import { StudentViewDto } from './dto/student-view.dto';
 import { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
@@ -77,6 +79,23 @@ export class ClassroomsController {
     @Body() body: CreateClassroomDto,
   ): Promise<CreatedClassroomDto> {
     return this.classroomsService.createClassroom(sessionUser.id, body);
+  }
+
+  /** One page of the caller's own Classrooms. */
+  @Get()
+  @Roles([Role.STUDENT, Role.TEACHER])
+  @ApiOperation({
+    summary: 'List my Classrooms',
+    description:
+      'A Teacher gets the Classrooms where they are a ClassroomTeacher, a Student those where they have an Enrollment; closed ones included. ' +
+      '`term` sorts by academic year, then semester. Ties are broken by id, in the same `order`.',
+  })
+  @ApiOkResponse({ type: MyClassroomsPageDto })
+  listMyClassrooms(
+    @CurrentUser() sessionUser: SessionUser,
+    @Query() query: ListMyClassroomsDto,
+  ): Promise<MyClassroomsPageDto> {
+    return this.classroomsService.listMyClassrooms(sessionUser, query);
   }
 
   /** Opens a Classroom the caller belongs to. */
