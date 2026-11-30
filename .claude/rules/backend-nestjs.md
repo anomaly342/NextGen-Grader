@@ -34,7 +34,8 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   a guard may import that module's constants.
 - Helpers used by one class are `private` methods of it _(checked for services)_. Helpers shared across modules go in
   `src/common/utils/`.
-- `test/support/` (e2e doubles and helpers) mirrors `src/`'s layout, with shared types in `test/support/interfaces/`.
+- `test/support/` (e2e doubles and helpers) mirrors `src/`'s layout, with shared types in `test/support/interfaces/`. A
+  helper two e2e specs need lives there; look there before writing one.
 
 ## Imports and injection
 
@@ -45,17 +46,19 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 - Persist through `PrismaService` (models come from the `@repo/prisma` contract); no entity classes. Transactions call
   `db.transaction` from `@repo/prisma` directly; `PrismaService` does not re-expose it.
 - ORM queries (filters, pagination, locks, aggregates):
-  `packages/prisma/.claude/skills/prisma-8/references/queries-postgres.md`. It imports `or` / `and` / `not`, which
-  `apps/api` cannot; `fns` covers the first two:
-  `.where((user, { fns }) => fns.or(user.email.ilike(p), user.name.ilike(p)))`.
+  `packages/prisma/.claude/skills/prisma-8/references/queries-postgres.md`. It is long: grep its `##` headings and read
+  only the section for the query at hand. It imports `or` / `and` / `not`, which `apps/api` cannot; `fns` covers the
+  first two: `.where((user, { fns }) => fns.or(user.email.ilike(p), user.name.ilike(p)))`.
 
 ## Access
 
 - `@Roles` goes on each route handler, never on a controller _(checked)_. `RolesGuard` reads only the handler, so a new
   route never inherits access from its class. It lists exactly the Roles that may do the action; the error a refused
   Role gets follows from that.
-- Membership is part of the one query that does the work (`classroom.teachers.some(…)`): no row is 404. Use a separate
-  select first only when "no row" can also mean something else (close: the Classroom is already closed).
+- Check membership from `ClassroomTeacher.where({ classroomId, userId })`: no row is 404. A read `include`s the
+  Classroom data it needs in that same query. A query that writes or locks the `Classroom` row itself puts membership in
+  its `where` instead (`classroom.teachers.some(…)`), unless "no row" can also mean something else (close: the Classroom
+  is already closed): then select first, as a write to another model always does.
 - Owner-only routes check first, then write: select the caller's `ClassroomTeacher` with the Classroom's `ownerId` (no
   row is 404, another owner is 403), then write with `ownerId` in the `where` when the write is to `Classroom`.
 - Write the 404 and 403 throws out in full in each method.

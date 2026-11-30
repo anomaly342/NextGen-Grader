@@ -7,13 +7,14 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { EXAMINEE_SESSION_COOKIE_NAME } from '@/sessions/sessions.constants';
 import { SessionsService } from '@/sessions/sessions.service';
 import { createE2eApp } from './support/e2e-app.util';
+import { PASSWORD } from './support/e2e-data.constants';
+import { expectErrorCode } from './support/expect-error-code.util';
 import type { GoogleCallbackErrorCode } from '@/auth/interfaces/google-callback-error-code.interface';
 import type { E2eApp } from './support/interfaces/e2e-app.interface';
 import type { FakeGoogleProfile } from './support/interfaces/fake-google-profile.interface';
 
 const STUDENT_EMAIL = 's6601012345678@email.kmutnb.ac.th';
 const OTHER_STUDENT_EMAIL = 's6601098765432@email.kmutnb.ac.th';
-const PASSWORD = 'password123';
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
 describe('Auth (e2e)', () => {
@@ -62,16 +63,6 @@ describe('Auth (e2e)', () => {
     const inputDevice = createDevice();
     await signInWithGoogle(inputDevice, { email });
     await setupCredentials(inputDevice, username).expect(200);
-  }
-
-  /** Waits for `pending` and checks it failed with `status` and error `code`. */
-  async function expectErrorCode(
-    pending: Test,
-    status: number,
-    code: string,
-  ): Promise<void> {
-    const actualResponse = await pending.expect(status);
-    expect(actualResponse.body).toMatchObject({ code });
   }
 
   /** The Set-Cookie header of `actualResponse` for cookie `name`, if any. */

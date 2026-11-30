@@ -1,79 +1,23 @@
-import request, { type Test } from 'supertest';
+import type { Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import type { SectionDto } from '@/classrooms/dto/section.dto';
 import { SectionsService } from '@/classrooms/sections.service';
-import { PrismaService } from '@/prisma/prisma.service';
+import { createClassroom } from './support/create-classroom.util';
 import { createE2eApp } from './support/e2e-app.util';
+import { expectErrorCode } from './support/expect-error-code.util';
 import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import { signInStudent } from './support/sign-in-student.util';
+import { signInTeacher } from './support/sign-in-teacher.util';
 
 const TEACHER_EMAIL = 'somsak.t@kmutnb.ac.th';
 const OUTSIDER_EMAIL = 'other.t@kmutnb.ac.th';
 const STUDENT_EMAIL = 's6601012345678@email.kmutnb.ac.th';
-const PASSWORD = 'password123';
-
-const CLASSROOM = {
-  courseCode: '010123120',
-  name: 'Programming Fundamentals',
-  academicYear: 2569,
-  semester: 'FIRST',
-} as const;
 
 /** Five characters without the look-alikes 0, O, 1, I and L. */
 const JOIN_CODE_PATTERN = /^[A-HJKMNP-Z2-9]{5}$/;
 
 describe('Sections (e2e)', () => {
   let e2e: E2eApp;
-
-  /** Runs the whole Google flow on `inputDevice` as `email`. */
-  async function signInWithGoogle(
-    inputDevice: TestAgent,
-    email: string,
-  ): Promise<void> {
-    const code = `code-for-${email}-${Math.random()}`;
-    e2e.google.registerCode(code, { email });
-    const { body } = (await inputDevice
-      .get('/api/auth/google')
-      .expect(200)) as { body: { url: string } };
-    const state = new URL(body.url).searchParams.get('state')!;
-    await inputDevice
-      .get('/api/auth/google/callback')
-      .query({ code, state })
-      .expect(302);
-  }
-
-  /** A signed-in Student device that finished Credential setup. */
-  async function signInStudent(email: string): Promise<TestAgent> {
-    const device = request.agent(e2e.webHost);
-    await signInWithGoogle(device, email);
-    await device
-      .post('/api/auth/setup')
-      .send({
-        username: email.split('@')[0].replace(/\W/g, '_').slice(0, 20),
-        password: PASSWORD,
-      })
-      .expect(200);
-    return device;
-  }
-
-  /** A signed-in Teacher device: the Role is set through Prisma, then they sign in again. */
-  async function signInTeacher(email: string): Promise<TestAgent> {
-    const device = await signInStudent(email);
-    await e2e.app
-      .get(PrismaService)
-      .User.where({ email })
-      .update({ role: 'TEACHER' });
-    await signInWithGoogle(device, email);
-    return device;
-  }
-
-  /** Creates a Classroom as `inputDevice` and returns its id. */
-  async function createClassroom(inputDevice: TestAgent): Promise<number> {
-    const { body } = (await inputDevice
-      .post('/api/classrooms')
-      .send(CLASSROOM)
-      .expect(201)) as { body: { id: number } };
-    return body.id;
-  }
 
   /** Creates a Section as `inputDevice` and returns it. */
   async function createSection(
@@ -109,16 +53,6 @@ describe('Sections (e2e)', () => {
     for (const code of codes) mockGenerateJoinCode.mockReturnValueOnce(code);
   }
 
-  /** Waits for `pending` and checks it failed with `status` and error `code`. */
-  async function expectErrorCode(
-    pending: Test,
-    status: number,
-    code: string,
-  ): Promise<void> {
-    const actualResponse = await pending.expect(status);
-    expect(actualResponse.body).toMatchObject({ code });
-  }
-
   beforeAll(async () => {
     e2e = await createE2eApp();
   });
@@ -135,7 +69,7 @@ describe('Sections (e2e)', () => {
   describe('POST /classrooms/:id/sections', () => {
     it('numbers Sections 1, 2, 3 and answers with each whole new Section', async () => {
       // Given a Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When its ClassroomTeacher creates three Sections
       const actualSections = [
@@ -162,7 +96,7 @@ describe('Sections (e2e)', () => {
 
     it('starts at 1 in every Classroom', async () => {
       // Given a Classroom with a Section
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       await createSection(inputTeacher, await createClassroom(inputTeacher));
       // When a Section is created in another Classroom
       const actualSection = await createSection(
@@ -175,7 +109,7 @@ describe('Sections (e2e)', () => {
 
     it('parallel creates get different numbers', async () => {
       // Given a Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When five Sections are created at the same moment
       const actualSections = await Promise.all(
@@ -189,7 +123,7 @@ describe('Sections (e2e)', () => {
 
     it('retries when the Join code is already used, even in another Classroom', async () => {
       // Given a Section in one Classroom, and a generator about to repeat its code
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       queueJoinCodes('AAAAA');
       await createSection(inputTeacher, await createClassroom(inputTeacher));
       queueJoinCodes('AAAAA', 'BBBBB');
@@ -204,7 +138,7 @@ describe('Sections (e2e)', () => {
 
     it('gives up with a 500 when every code is already used', async () => {
       // Given a Section, and a generator that keeps repeating its code
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const { joinCode } = await createSection(inputTeacher, inputId);
       queueJoinCodes(...Array.from({ length: 100 }, () => joinCode));
@@ -220,7 +154,7 @@ describe('Sections (e2e)', () => {
   describe('PATCH /classrooms/:id/sections/:sectionNumber', () => {
     it('closes and reopens joining for that Section only', async () => {
       // Given a Classroom with two Sections
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       await createSection(inputTeacher, inputId);
       await createSection(inputTeacher, inputId);
@@ -253,7 +187,7 @@ describe('Sections (e2e)', () => {
       ['a Section number', { joiningOpen: true, number: 9 }],
     ])('refuses %s', async (_label, inputBody) => {
       // Given a Section
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       await createSection(inputTeacher, inputId);
       // When it is edited with that body
@@ -268,7 +202,7 @@ describe('Sections (e2e)', () => {
   describe('POST /classrooms/:id/sections/:sectionNumber/join-code', () => {
     it('gives the Section a new code and leaves the old one unused', async () => {
       // Given a Classroom with two Sections
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       queueJoinCodes('AAAAA', 'BBBBB', 'CCCCC');
       await createSection(inputTeacher, inputId);
@@ -292,7 +226,7 @@ describe('Sections (e2e)', () => {
       'retries when the generator returns %s code',
       async (_label, inputCode) => {
         // Given two Sections, and a generator about to repeat a code
-        const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+        const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputTeacher);
         queueJoinCodes('AAAAA', 'BBBBB', inputCode, 'CCCCC');
         await createSection(inputTeacher, inputId);
@@ -313,7 +247,7 @@ describe('Sections (e2e)', () => {
   describe('DELETE /classrooms/:id/sections/:sectionNumber', () => {
     it('removes an empty Section and leaves the other numbers unchanged', async () => {
       // Given a Classroom with three Sections
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const actualFirst = await createSection(inputTeacher, inputId);
       await createSection(inputTeacher, inputId);
@@ -334,7 +268,7 @@ describe('Sections (e2e)', () => {
 
     it('removing the highest Section frees its number for the next one', async () => {
       // Given a Classroom with two Sections
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       await createSection(inputTeacher, inputId);
       await createSection(inputTeacher, inputId);
@@ -350,7 +284,7 @@ describe('Sections (e2e)', () => {
 
   it('deleting a Classroom frees its Sections’ Join codes', async () => {
     // Given a Classroom with a Section
-    const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+    const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
     const inputId = await createClassroom(inputTeacher);
     queueJoinCodes('AAAAA');
     await createSection(inputTeacher, inputId);
@@ -408,7 +342,7 @@ describe('Sections (e2e)', () => {
       '%s: a number with no Section in this Classroom gets SECTION_NOT_FOUND',
       async (_label, _status, sendRequest) => {
         // Given a Classroom whose Section 1 was removed, and another that has Sections 1 and 2
-        const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+        const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputTeacher);
         await createSection(inputTeacher, inputId);
         await inputTeacher
@@ -437,10 +371,10 @@ describe('Sections (e2e)', () => {
       '%s: a ClassroomTeacher who is not the owner may, while the Classroom is closed',
       async (_label, expectedStatus, sendRequest) => {
         // Given a closed Classroom with a Section and a second ClassroomTeacher
-        const inputOwner = await signInTeacher(TEACHER_EMAIL);
+        const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
         await createSection(inputOwner, inputId);
-        const inputColleague = await signInTeacher(OUTSIDER_EMAIL);
+        const inputColleague = await signInTeacher(e2e, OUTSIDER_EMAIL);
         const { body: colleague } = (await inputColleague
           .get('/api/auth/me')
           .expect(200)) as { body: { id: number } };
@@ -459,11 +393,11 @@ describe('Sections (e2e)', () => {
       '%s: an outsider Teacher gets 404, a Student 403, and nothing changes',
       async (_label, _status, sendRequest) => {
         // Given a Classroom with a Section, an outsider Teacher and a Student
-        const inputOwner = await signInTeacher(TEACHER_EMAIL);
+        const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
         const expectedSection = await createSection(inputOwner, inputId);
-        const inputOutsider = await signInTeacher(OUTSIDER_EMAIL);
-        const inputStudent = await signInStudent(STUDENT_EMAIL);
+        const inputOutsider = await signInTeacher(e2e, OUTSIDER_EMAIL);
+        const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
         // When each calls it, on a Section that exists and on one that does not
         // Then the outsider cannot tell them apart, nor from a missing Classroom
         for (const inputNumber of [1, 2]) {

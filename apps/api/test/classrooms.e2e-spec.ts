@@ -2,19 +2,16 @@ import request, { type Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SessionsService } from '@/sessions/sessions.service';
+import { createClassroom } from './support/create-classroom.util';
 import { createE2eApp } from './support/e2e-app.util';
+import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
+import { expectErrorCode } from './support/expect-error-code.util';
 import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import { signInStudent } from './support/sign-in-student.util';
+import { signInTeacher } from './support/sign-in-teacher.util';
+import { signInWithGoogle } from './support/sign-in-with-google.util';
 
 const TEACHER_EMAIL = 'somsak.t@kmutnb.ac.th';
-const PASSWORD = 'password123';
-
-/** A Classroom body with only the required fields. */
-const MINIMAL_CLASSROOM = {
-  courseCode: '010123120',
-  name: 'Programming Fundamentals',
-  academicYear: 2569,
-  semester: 'FIRST',
-} as const;
 
 /** A Classroom body whose grading mode uses every grading setting. */
 const BONUS_CLASSROOM = {
@@ -31,58 +28,6 @@ describe('Classrooms (e2e)', () => {
   /** A browser: keeps its own cookies. */
   const createDevice = (): TestAgent => request.agent(e2e.webHost);
 
-  /** Runs the whole Google flow on `inputDevice` as `email`. */
-  async function signInWithGoogle(
-    inputDevice: TestAgent,
-    email: string,
-    name = 'Test User',
-  ): Promise<void> {
-    const code = `code-for-${email}-${Math.random()}`;
-    e2e.google.registerCode(code, { email, name });
-    const { body } = (await inputDevice
-      .get('/api/auth/google')
-      .expect(200)) as { body: { url: string } };
-    const state = new URL(body.url).searchParams.get('state')!;
-    await inputDevice
-      .get('/api/auth/google/callback')
-      .query({ code, state })
-      .expect(302);
-  }
-
-  /** A signed-in Student device that finished Credential setup. */
-  async function signInStudent(
-    email: string,
-    name?: string,
-  ): Promise<TestAgent> {
-    const device = createDevice();
-    await signInWithGoogle(device, email, name);
-    await device
-      .post('/api/auth/setup')
-      .send({
-        username: email.split('@')[0].replace(/\W/g, '_').slice(0, 20),
-        password: PASSWORD,
-      })
-      .expect(200);
-    return device;
-  }
-
-  /**
-   * A signed-in Teacher device. Roles only change by hand, so the Role is set
-   * through Prisma and the Teacher signs in again to get it into the session.
-   */
-  async function signInTeacher(
-    email: string,
-    name?: string,
-  ): Promise<TestAgent> {
-    const device = await signInStudent(email, name);
-    await e2e.app
-      .get(PrismaService)
-      .User.where({ email })
-      .update({ role: 'TEACHER' });
-    await signInWithGoogle(device, email, name);
-    return device;
-  }
-
   /** The User id behind a signed-in device. */
   async function getUserId(inputDevice: TestAgent): Promise<number> {
     const { body: user } = (await inputDevice
@@ -96,34 +41,12 @@ describe('Classrooms (e2e)', () => {
     email: string,
     classroomId: number,
   ): Promise<TestAgent> {
-    const device = await signInTeacher(email);
+    const device = await signInTeacher(e2e, email);
     await e2e.app.get(PrismaService).ClassroomTeacher.create({
       classroomId,
       userId: await getUserId(device),
     });
     return device;
-  }
-
-  /** Creates a Classroom as `inputDevice` and returns its id. */
-  async function createClassroom(
-    inputDevice: TestAgent,
-    body: object = MINIMAL_CLASSROOM,
-  ): Promise<number> {
-    const { body: actualBody } = (await inputDevice
-      .post('/api/classrooms')
-      .send(body)
-      .expect(201)) as { body: { id: number } };
-    return actualBody.id;
-  }
-
-  /** Waits for `pending` and checks it failed with `status` and error `code`. */
-  async function expectErrorCode(
-    pending: Test,
-    status: number,
-    code: string,
-  ): Promise<void> {
-    const actualResponse = await pending.expect(status);
-    expect(actualResponse.body).toMatchObject({ code });
   }
 
   beforeAll(async () => {
@@ -141,7 +64,7 @@ describe('Classrooms (e2e)', () => {
   describe('POST /classrooms and GET /classrooms/:id', () => {
     it('a Teacher creates a Classroom with the defaults and opens it as its owner', async () => {
       // Given a Teacher
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL, 'Somsak T.');
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL, 'Somsak T.');
       // When they create a Classroom with only the required fields
       const actualId = await createClassroom(inputTeacher, {
         ...MINIMAL_CLASSROOM,
@@ -181,7 +104,7 @@ describe('Classrooms (e2e)', () => {
 
     it('trims the course code and stores it uppercase', async () => {
       // Given a Teacher
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       // When they create a Classroom with a padded lowercase course code of 20 characters
       const actualId = await createClassroom(inputTeacher, {
         ...MINIMAL_CLASSROOM,
@@ -201,7 +124,7 @@ describe('Classrooms (e2e)', () => {
       ['21 characters', 'A'.repeat(21)],
     ])('refuses a %s course code', async (_label, inputCourseCode) => {
       // Given a Teacher
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       // When they create a Classroom with that course code
       // Then it is refused
       await inputTeacher
@@ -212,7 +135,7 @@ describe('Classrooms (e2e)', () => {
 
     it('keeps the language and grading settings it was created with', async () => {
       // Given a Teacher
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       // When they create a Mandatory-and-bonus Classroom in Python 3
       const actualId = await createClassroom(inputTeacher, {
         ...MINIMAL_CLASSROOM,
@@ -262,7 +185,7 @@ describe('Classrooms (e2e)', () => {
       ['a blank name', { name: '   ' }],
     ])('refuses %s', async (_label, inputSettings) => {
       // Given a Teacher
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       // When they create a Classroom with those settings
       // Then it is refused
       await inputTeacher
@@ -286,7 +209,7 @@ describe('Classrooms (e2e)', () => {
       'refuses %s with GRADING_SETTINGS_INVALID',
       async (_label, inputSettings) => {
         // Given a Teacher
-        const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+        const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
         // When they create a Classroom whose settings do not fit its grading mode
         // Then it is refused with the grading-settings code
         await expectErrorCode(
@@ -301,7 +224,7 @@ describe('Classrooms (e2e)', () => {
 
     it('lets two Classrooms share a course code and term', async () => {
       // Given a Teacher with a Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const actualFirstId = await createClassroom(inputTeacher);
       // When they create another with the same course code and term
       const actualSecondId = await createClassroom(inputTeacher);
@@ -315,7 +238,7 @@ describe('Classrooms (e2e)', () => {
   describe('PATCH /classrooms/:id', () => {
     it('a ClassroomTeacher edits the fields they send and the rest stay unchanged', async () => {
       // Given a Classroom with a description
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher, {
         ...MINIMAL_CLASSROOM,
         description: 'Intro to C++',
@@ -343,7 +266,7 @@ describe('Classrooms (e2e)', () => {
 
     it('edits every editable field at once', async () => {
       // Given an All-mandatory Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When its ClassroomTeacher changes every field
       const inputEdit = {
@@ -370,7 +293,7 @@ describe('Classrooms (e2e)', () => {
 
     it('changes nothing when sent without a body', async () => {
       // Given a Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When its ClassroomTeacher sends an edit with no body
       await inputTeacher.patch(`/api/classrooms/${inputId}`).expect(200);
@@ -383,7 +306,7 @@ describe('Classrooms (e2e)', () => {
 
     it('null clears the description', async () => {
       // Given a Classroom with a description
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher, {
         ...MINIMAL_CLASSROOM,
         description: 'Intro to C++',
@@ -409,7 +332,7 @@ describe('Classrooms (e2e)', () => {
       'mandatoryPoints',
     ])('refuses null for %s', async (inputField) => {
       // Given a Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When its ClassroomTeacher sends null for a required field
       // Then it is refused
@@ -421,7 +344,7 @@ describe('Classrooms (e2e)', () => {
 
     it('refuses the language and keeps the one it was created with', async () => {
       // Given a C++17 Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When its ClassroomTeacher sends a language
       await inputTeacher
@@ -449,7 +372,7 @@ describe('Classrooms (e2e)', () => {
       'refuses %s on an All-mandatory Classroom and changes nothing',
       async (_label, inputSettings) => {
         // Given an All-mandatory Classroom
-        const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+        const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputTeacher);
         // When its ClassroomTeacher sends settings that do not fit once merged
         await expectErrorCode(
@@ -474,7 +397,7 @@ describe('Classrooms (e2e)', () => {
 
     it('merges one grading setting with the current ones', async () => {
       // Given a Mandatory-and-bonus Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher, BONUS_CLASSROOM);
       // When its ClassroomTeacher changes only the Optional target
       await inputTeacher
@@ -495,7 +418,7 @@ describe('Classrooms (e2e)', () => {
 
     it('switching to All-mandatory needs the optional fields cleared', async () => {
       // Given a Mandatory-and-bonus Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher, BONUS_CLASSROOM);
       // When its ClassroomTeacher switches only the mode
       // Then it is refused
@@ -529,7 +452,7 @@ describe('Classrooms (e2e)', () => {
 
     it('two concurrent edits cannot combine into settings that do not fit', async () => {
       // Given a Mandatory-and-bonus Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher, BONUS_CLASSROOM);
       // When one edit switches to All-mandatory while others set Optional points
       await Promise.all([
@@ -562,10 +485,11 @@ describe('Classrooms (e2e)', () => {
 
     it('editing: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {
       // Given a Classroom, a Teacher who is not its ClassroomTeacher and a Student
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       const inputStudent = await signInStudent(
+        e2e,
         's6601012345678@email.kmutnb.ac.th',
       );
       // When each calls it
@@ -598,7 +522,7 @@ describe('Classrooms (e2e)', () => {
   describe('POST /classrooms/:id/close and /reopen', () => {
     it('closes at the server time, and closing again keeps that time', async () => {
       // Given a Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       // When its ClassroomTeacher closes it, and again an hour later
       await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
@@ -618,7 +542,7 @@ describe('Classrooms (e2e)', () => {
 
     it('reopens, and reopening again is harmless', async () => {
       // Given a closed Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
       // When its ClassroomTeacher reopens it twice
@@ -637,7 +561,7 @@ describe('Classrooms (e2e)', () => {
 
     it('a closed Classroom can still be edited and stays closed', async () => {
       // Given a closed Classroom
-      const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
       // When its ClassroomTeacher edits it
@@ -657,10 +581,11 @@ describe('Classrooms (e2e)', () => {
 
     it('closing or reopening: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {
       // Given a Classroom, a Teacher who is not its ClassroomTeacher and a Student
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       const inputStudent = await signInStudent(
+        e2e,
         's6601012345678@email.kmutnb.ac.th',
       );
       // When each calls it
@@ -697,7 +622,7 @@ describe('Classrooms (e2e)', () => {
   describe('DELETE /classrooms/:id', () => {
     it('the Classroom owner deletes it, and it is 404 for every ClassroomTeacher', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -723,7 +648,7 @@ describe('Classrooms (e2e)', () => {
 
     it('a ClassroomTeacher who is not the owner gets 403 FORBIDDEN, yet may edit, close and reopen', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -751,7 +676,7 @@ describe('Classrooms (e2e)', () => {
 
     it('of several owner deletes at once, one succeeds and the rest get 404', async () => {
       // Given a Classroom
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       // When the owner sends six deletes at the same moment
       const actualResponses = await Promise.all(
@@ -766,7 +691,7 @@ describe('Classrooms (e2e)', () => {
 
     it('the owner deletes a closed Classroom', async () => {
       // Given a closed Classroom
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       await inputOwner.post(`/api/classrooms/${inputId}/close`).expect(200);
       // When the owner deletes it
@@ -776,10 +701,11 @@ describe('Classrooms (e2e)', () => {
 
     it('deleting: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {
       // Given a Classroom, a Teacher who is not its ClassroomTeacher and a Student
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       const inputStudent = await signInStudent(
+        e2e,
         's6601012345678@email.kmutnb.ac.th',
       );
       // When each calls it
@@ -819,9 +745,10 @@ describe('Classrooms (e2e)', () => {
 
     it('shows id, Display name, email and avatar of matching Teachers with the page', async () => {
       // Given an owner and another Teacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL, 'Somsak T.');
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL, 'Somsak T.');
       const inputId = await createClassroom(inputOwner);
       const inputCandidate = await signInTeacher(
+        e2e,
         'wanida.p@kmutnb.ac.th',
         'Wanida P.',
       );
@@ -849,11 +776,11 @@ describe('Classrooms (e2e)', () => {
 
     it('matches part of the email, and leaves out Students and current ClassroomTeachers', async () => {
       // Given a Classroom with a second ClassroomTeacher, an outside Teacher and a Student, all with matching emails
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       await signInClassroomTeacher('match.in@kmutnb.ac.th', inputId);
-      await signInTeacher('match.out@kmutnb.ac.th');
-      await signInStudent('match.student@kmutnb.ac.th');
+      await signInTeacher(e2e, 'match.out@kmutnb.ac.th');
+      await signInStudent(e2e, 'match.student@kmutnb.ac.th');
       // When the owner searches part of those emails in another case
       // Then only the outside Teacher is found
       expect(
@@ -865,10 +792,10 @@ describe('Classrooms (e2e)', () => {
       'takes %s literally, not as a wildcard',
       async (inputCharacter) => {
         // Given one Teacher whose Display name has the character and one without
-        const inputOwner = await signInTeacher(TEACHER_EMAIL);
+        const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
-        await signInTeacher('with.t@kmutnb.ac.th', `A${inputCharacter}B`);
-        await signInTeacher('without.t@kmutnb.ac.th', 'AxB');
+        await signInTeacher(e2e, 'with.t@kmutnb.ac.th', `A${inputCharacter}B`);
+        await signInTeacher(e2e, 'without.t@kmutnb.ac.th', 'AxB');
         // When the owner searches for it
         // Then only the first is found
         expect(
@@ -881,11 +808,11 @@ describe('Classrooms (e2e)', () => {
 
     it('returns one page in Display name order, with the total of every match', async () => {
       // Given three candidates created out of Display name order
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      await signInTeacher('charlie.t@kmutnb.ac.th', 'Match C');
-      await signInTeacher('alpha.t@kmutnb.ac.th', 'Match A');
-      await signInTeacher('bravo.t@kmutnb.ac.th', 'Match B');
+      await signInTeacher(e2e, 'charlie.t@kmutnb.ac.th', 'Match C');
+      await signInTeacher(e2e, 'alpha.t@kmutnb.ac.th', 'Match A');
+      await signInTeacher(e2e, 'bravo.t@kmutnb.ac.th', 'Match B');
       // When the owner asks for the second page of two
       const { body: actualBody } = (await inputOwner
         .get(`/api/classrooms/${inputId}/teacher-candidates`)
@@ -910,7 +837,7 @@ describe('Classrooms (e2e)', () => {
       ['an unknown parameter', { searchInput: 'a', sort: 'name' }],
     ])('refuses %s', async (_label, inputQuery) => {
       // Given a Classroom
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       // When the owner searches with it
       // Then it is refused
@@ -924,9 +851,9 @@ describe('Classrooms (e2e)', () => {
   describe('POST /classrooms/:id/teachers', () => {
     it('the owner adds a Teacher, who can then open the Classroom', async () => {
       // Given a Classroom and a Teacher outside it
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputTeacher = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputTeacher = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       // When the owner adds them
       const actualResponse = await inputOwner
         .post(`/api/classrooms/${inputId}/teachers`)
@@ -939,9 +866,10 @@ describe('Classrooms (e2e)', () => {
 
     it('refuses a Student and a User that does not exist with NOT_A_TEACHER', async () => {
       // Given a Classroom and a Student
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputStudent = await signInStudent(
+        e2e,
         's6601012345678@email.kmutnb.ac.th',
       );
       // When the owner adds the Student, or an id no User has
@@ -959,9 +887,9 @@ describe('Classrooms (e2e)', () => {
 
     it('of several adds of one Teacher at once, one succeeds and the rest get ALREADY_CLASSROOM_TEACHER', async () => {
       // Given a Classroom and a Teacher outside it
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputTeacher = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputTeacher = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       const inputUserId = await getUserId(inputTeacher);
       // When the owner adds them four times at the same moment
       const actualResponses = await Promise.all(
@@ -986,7 +914,7 @@ describe('Classrooms (e2e)', () => {
 
     it('refuses adding the owner with ALREADY_CLASSROOM_TEACHER', async () => {
       // Given a Classroom
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       // When the owner adds themselves
       // Then it is refused
@@ -1003,7 +931,7 @@ describe('Classrooms (e2e)', () => {
   describe('DELETE /classrooms/:id/teachers/:userId', () => {
     it('the owner removes a ClassroomTeacher, who then gets 404', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -1032,7 +960,7 @@ describe('Classrooms (e2e)', () => {
 
     it('a ClassroomTeacher who is not the owner leaves', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -1054,7 +982,7 @@ describe('Classrooms (e2e)', () => {
 
     it('a ClassroomTeacher who is not the owner cannot remove a third one', async () => {
       // Given a Classroom with three ClassroomTeachers
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'second.t@kmutnb.ac.th',
@@ -1078,7 +1006,7 @@ describe('Classrooms (e2e)', () => {
 
     it('nobody removes the owner, the owner included', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -1103,7 +1031,7 @@ describe('Classrooms (e2e)', () => {
   describe('POST /classrooms/:id/owner', () => {
     it('hands ownership over; the previous owner stays a ClassroomTeacher and can leave', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -1147,7 +1075,7 @@ describe('Classrooms (e2e)', () => {
 
     it('keeps the recorded creator', async () => {
       // Given a Classroom with a second ClassroomTeacher
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputColleague = await signInClassroomTeacher(
         'other.t@kmutnb.ac.th',
@@ -1171,9 +1099,9 @@ describe('Classrooms (e2e)', () => {
 
     it('refuses a Teacher who is not a ClassroomTeacher, and the owner stays', async () => {
       // Given a Classroom and a Teacher outside it
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       // When the owner hands ownership to them
       // Then it is refused
       await expectErrorCode(
@@ -1193,8 +1121,8 @@ describe('Classrooms (e2e)', () => {
 
     it('handing over to a ClassroomTeacher who is leaving never leaves an outsider as the owner', async () => {
       // Given a Classroom
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
-      const inputColleague = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputColleague = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       const inputColleagueId = await getUserId(inputColleague);
       for (let i = 0; i < 10; i++) {
         const inputId = await createClassroom(inputOwner);
@@ -1255,7 +1183,7 @@ describe('Classrooms (e2e)', () => {
       '%s: another ClassroomTeacher gets 403, an outsider Teacher 404, a Student 403',
       async (_label, sendRequest) => {
         // Given a Classroom with two more ClassroomTeachers, an outsider Teacher and a Student
-        const inputOwner = await signInTeacher(TEACHER_EMAIL);
+        const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
         const inputId = await createClassroom(inputOwner);
         const inputColleague = await signInClassroomTeacher(
           'second.t@kmutnb.ac.th',
@@ -1266,8 +1194,9 @@ describe('Classrooms (e2e)', () => {
           inputId,
         );
         const inputUserId = await getUserId(inputThird);
-        const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+        const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
         const inputStudent = await signInStudent(
+          e2e,
           's6601012345678@email.kmutnb.ac.th',
         );
         // When each calls it
@@ -1303,7 +1232,7 @@ describe('Classrooms (e2e)', () => {
     ['the largest int4 Classroom id', '2147483647', 404],
   ])('opening %s answers as expected', async (_label, inputId, expected) => {
     // Given a Teacher
-    const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+    const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
     // When they open a Classroom by that id
     // Then an id no row can have is refused, and a possible one is only not found
     await inputTeacher.get(`/api/classrooms/${inputId}`).expect(expected);
@@ -1311,7 +1240,7 @@ describe('Classrooms (e2e)', () => {
 
   it('refuses removing a userId above int4', async () => {
     // Given a Classroom
-    const inputOwner = await signInTeacher(TEACHER_EMAIL);
+    const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
     const inputId = await createClassroom(inputOwner);
     // When the owner removes an id no row can have
     // Then it is refused
@@ -1324,7 +1253,7 @@ describe('Classrooms (e2e)', () => {
     'POST /classrooms/:id/%s refuses a body without a valid userId',
     async (inputPath) => {
       // Given a Classroom
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       // When the owner sends a missing, malformed or out-of-range id
       // Then each is refused
@@ -1361,7 +1290,7 @@ describe('Classrooms (e2e)', () => {
     ],
   ])('%s answers 200 with no body', async (_label, sendRequest) => {
     // Given a Classroom
-    const inputTeacher = await signInTeacher(TEACHER_EMAIL);
+    const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
     const inputId = await createClassroom(inputTeacher);
     // When its ClassroomTeacher calls it
     const actualResponse = await sendRequest(inputTeacher, inputId).expect(200);
@@ -1373,6 +1302,7 @@ describe('Classrooms (e2e)', () => {
     it('a Student creating a Classroom gets 403 FORBIDDEN, not Nest’s default body', async () => {
       // Given a Student
       const inputStudent = await signInStudent(
+        e2e,
         's6601012345678@email.kmutnb.ac.th',
       );
       // When they try to create a Classroom
@@ -1389,10 +1319,11 @@ describe('Classrooms (e2e)', () => {
 
     it('a Teacher who is not a ClassroomTeacher and a Student get the same 404 as for a missing Classroom', async () => {
       // Given a Classroom, another Teacher and a Student
-      const inputOwner = await signInTeacher(TEACHER_EMAIL);
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
-      const inputOutsider = await signInTeacher('other.t@kmutnb.ac.th');
+      const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
       const inputStudent = await signInStudent(
+        e2e,
         's6601012345678@email.kmutnb.ac.th',
       );
       // When each opens it, and the owner opens a Classroom that does not exist
@@ -1432,7 +1363,11 @@ describe('Classrooms (e2e)', () => {
     it('a User who has not finished Credential setup gets CREDENTIAL_SETUP_REQUIRED', async () => {
       // Given a User signed in with Google who has not set a username and password
       const inputDevice = createDevice();
-      await signInWithGoogle(inputDevice, 's6601012345678@email.kmutnb.ac.th');
+      await signInWithGoogle(
+        e2e,
+        inputDevice,
+        's6601012345678@email.kmutnb.ac.th',
+      );
       // When they call classroom routes
       // Then each sends them to Credential setup
       await expectErrorCode(
