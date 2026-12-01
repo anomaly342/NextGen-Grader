@@ -18,16 +18,79 @@ const WRITE_PATTERNS = [
 const NPX_TSC_PATTERN =
   /(?:^|[\n;&|({])\s*(?:npx|bunx)(?:\.cmd)?\s+(?:-\S+\s+)*tsc(?![\w-])/;
 
+/** A Python, Node or Bun run at the start of a command, so a search for the calls below passes. */
+const SCRIPT_RUN_PATTERN =
+  /(?:^|[\n;&|({])\s*(?:python3?|py|node|bun|deno)(?:\.exe)?\s/;
+
+/** A call in a script that writes a file. */
+const SCRIPT_WRITE_PATTERN =
+  /\bopen\([^)\n]*,\s*(?:mode\s*=\s*)?['"][wax]|\.write_text\(|\b(?:write|append)File(?:Sync)?\(|\bBun\.write\(/;
+
+const TS_FILE_PATTERN = /\.tsx?\b/;
+
+/** `cd` where a command starts. It moves every later call, so a search from the wrong directory finds nothing. */
+const CHANGE_DIRECTORY_PATTERN =
+  /(?:^|[\n;&|{(])\s*(?:cd|chdir|sl|Set-Location)(?![\w./\\-])/i;
+
+/** Bash text that is data, not a command: heredoc bodies, then escapes and quoted strings. */
+const BASH_HEREDOC_PATTERN =
+  /<<-?\s*(['"]?)(\w+)\1(.*)\n[\s\S]*?\n\s*\2(?=\n|$)/g;
+const BASH_QUOTED_PATTERN = /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'/g;
+
+/** The same for PowerShell: here-strings, then backtick escapes and quoted strings. */
+const POWERSHELL_HERE_STRING_PATTERN = /@(['"])\r?\n[\s\S]*?\n\1@/g;
+const POWERSHELL_QUOTED_PATTERN = /`[\s\S]|"(?:`[\s\S]|[^"`])*"|'[^']*'/g;
+
+/** Innermost `( … )`. */
+const SUBSHELL_PATTERN = /\([^()]*\)/g;
+
+/** Whether the command changes the shell's own directory. A Bash subshell does not; PowerShell parentheses do. */
+function isChangingDirectory(command, isPowerShell) {
+  if (isPowerShell) {
+    const code = command
+      .replace(POWERSHELL_HERE_STRING_PATTERN, '_')
+      .replace(POWERSHELL_QUOTED_PATTERN, '_');
+    return CHANGE_DIRECTORY_PATTERN.test(code);
+  }
+  let code = command
+    .replace(BASH_HEREDOC_PATTERN, '_$3')
+    .replace(BASH_QUOTED_PATTERN, '_');
+  while (code.search(SUBSHELL_PATTERN) !== -1) {
+    code = code.replace(SUBSHELL_PATTERN, '_');
+  }
+  return CHANGE_DIRECTORY_PATTERN.test(code);
+}
+
+/** Whether the command runs a script that writes a TypeScript file. */
+function isRewritingByScript(command) {
+  return (
+    TS_FILE_PATTERN.test(command) &&
+    SCRIPT_RUN_PATTERN.test(command) &&
+    SCRIPT_WRITE_PATTERN.test(command)
+  );
+}
+
 /** Refuses the command with `message`. */
 function block(message) {
   console.error(message);
   process.exit(2);
 }
 
-const { tool_input: toolInput } = JSON.parse(readFileSync(0, 'utf8'));
+const { tool_name: toolName, tool_input: toolInput } = JSON.parse(
+  readFileSync(0, 'utf8'),
+);
 const command = toolInput?.command ?? '';
 
-if (WRITE_PATTERNS.some((pattern) => pattern.test(command))) {
+if (isChangingDirectory(command, toolName === 'PowerShell')) {
+  block(
+    'Commands already start at the repo root. Run in another directory from a Bash subshell: (cd <workspace> && …). ' +
+      'From PowerShell use `bun run --cwd <workspace>` or `git -C <directory>`.',
+  );
+}
+if (
+  WRITE_PATTERNS.some((pattern) => pattern.test(command)) ||
+  isRewritingByScript(command)
+) {
   block(
     'Edit .ts/.tsx files with the Edit tool (replace_all for a rename) and create them with Write. ' +
       'Shell rewrites drop backslashes on this machine.',
