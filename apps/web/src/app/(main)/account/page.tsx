@@ -1,5 +1,3 @@
-import { getInitials } from '@repo/lib/user/initials';
-import { Avatar, AvatarFallback } from '@repo/ui/avatar';
 import { Card, CardContent } from '@repo/ui/card';
 import { Separator } from '@repo/ui/separator';
 import { LockIcon } from 'lucide-react';
@@ -8,6 +6,7 @@ import type { ReactNode } from 'react';
 import { ChangePasswordForm } from '@/components/account/change-password-form';
 import { ChangeUsernameForm } from '@/components/account/change-username-form';
 import { LogoutButton } from '@/components/account/logout-button';
+import { UserAvatar } from '@/components/common/user-avatar';
 import { requireCurrentUser } from '@/lib/current-user';
 
 export const metadata: Metadata = { title: 'Account · NextGen Grader' };
@@ -38,11 +37,7 @@ export default async function AccountPage() {
           action={<ReadOnlyBadge />}
         >
           <div className="flex items-start gap-5">
-            <Avatar className="size-13 after:border-0">
-              <AvatarFallback className="bg-primary/10 text-primary text-lg font-extrabold">
-                {getInitials(user.name)}
-              </AvatarFallback>
-            </Avatar>
+            <UserAvatar user={user} className="size-13 text-lg" />
             <dl className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground text-[13px] font-semibold">

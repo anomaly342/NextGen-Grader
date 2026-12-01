@@ -1,7 +1,11 @@
 @import '@repo/ui/globals.css';
 
+/* The family names come first because each variable ends in its own generated fallback (Arial), which
+   would otherwise sit before the Thai font. */
 @theme inline {
-  --font-sans: var(--font-manrope);
+  --font-sans:
+    'IBM Plex Sans', 'IBM Plex Sans Thai', var(--font-ibm-plex-sans),
+    var(--font-ibm-plex-sans-thai), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono);
-  --font-heading: var(--font-manrope);
+  --font-heading: var(--font-sans);
 }

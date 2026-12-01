@@ -1,11 +1,21 @@
 import type { Metadata } from 'next';
-import { JetBrains_Mono, Manrope } from 'next/font/google';
+import {
+  IBM_Plex_Sans,
+  IBM_Plex_Sans_Thai,
+  JetBrains_Mono,
+} from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
 
-const manrope = Manrope({
-  variable: '--font-manrope',
+const ibmPlexSans = IBM_Plex_Sans({
+  variable: '--font-ibm-plex-sans',
   subsets: ['latin'],
+});
+
+const ibmPlexSansThai = IBM_Plex_Sans_Thai({
+  variable: '--font-ibm-plex-sans-thai',
+  weight: ['400', '500', '600', '700'],
+  subsets: ['thai'],
 });
 
 const jetBrainsMono = JetBrains_Mono({
@@ -22,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${manrope.variable} ${jetBrainsMono.variable} h-full antialiased`}
+      className={`${ibmPlexSans.variable} ${ibmPlexSansThai.variable} ${jetBrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>

@@ -111,10 +111,11 @@ validity or touched flags.
 
 - White theme. Background `#f6f7f9`, surfaces `#ffffff`, ink `#161d2b`, muted `#5a6477`, brand `#2449b8`. Good
   `#16794a`, warning `#9a5b00`, bad `#b3332c`. Optional-problem accent `#d0612a`.
-- Font: Manrope for UI, JetBrains Mono for code and join codes.
+- Font: IBM Plex Sans for UI (IBM Plex Sans Thai for Thai text), JetBrains Mono for code and join codes.
 - Use shadcn/ui components. Hierarchy comes from type weight and color, not from boxes inside boxes. Cards: 12px radius,
   soft shadow, no thick borders, no gradient backgrounds, no emoji, no left-border accent cards.
-- Touch targets at least 44px. Every page works at 390px wide; wide tables scroll inside their own container.
+- Touch targets at least 44px, except the sidebar's rows (38px, `md` and up only). Every page works at 390px wide; wide
+  tables scroll inside their own container.
 - Use real `<button>`, `<a>`, `<label>` + `<input>`; icon-only buttons need `aria-label`. Text contrast 4.5:1.
 - Copy is short and plain. Verdict names shown to users: Accepted, Partial, Wrong answer, Time limit, Memory limit,
   Runtime error, System error.

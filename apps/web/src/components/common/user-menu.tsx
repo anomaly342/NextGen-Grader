@@ -1,8 +1,6 @@
 'use client';
 
-import { getInitials } from '@repo/lib/user/initials';
 import type { ModelRow } from '@repo/prisma';
-import { Avatar, AvatarFallback } from '@repo/ui/avatar';
 import { Button } from '@repo/ui/button';
 import {
   DropdownMenu,
@@ -13,15 +11,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@repo/ui/dropdown-menu';
-import { ChevronDownIcon, LogOutIcon, UserRoundIcon } from 'lucide-react';
+import { LogOutIcon, UserRoundIcon } from 'lucide-react';
 import Link from 'next/link';
+import { UserAvatar } from '@/components/common/user-avatar';
 import { useLogout } from '@/hooks/use-logout';
 
 /** The header's account menu: who is signed in, a link to `/account`, and Log out. */
 export function UserMenu({
   user,
 }: {
-  user: Pick<ModelRow<'User'>, 'name' | 'email'>;
+  user: Pick<ModelRow<'User'>, 'name' | 'email' | 'avatarUrl'>;
 }) {
   const { logout, isBusy: isLoggingOut } = useLogout();
 
@@ -32,31 +31,24 @@ export function UserMenu({
           <Button
             variant="ghost"
             aria-label={`Account menu, ${user.name}`}
-            className="h-11 min-w-11 gap-2.5 rounded-full p-1.25 md:pr-3"
+            className="size-11 rounded-full p-0"
           />
         }
       >
-        <Avatar className="size-8.5 after:border-0">
-          <AvatarFallback className="bg-primary/10 text-primary text-xs font-extrabold">
-            {getInitials(user.name)}
-          </AvatarFallback>
-        </Avatar>
-        <span className="hidden text-sm font-bold md:inline">{user.name}</span>
-        <ChevronDownIcon
-          aria-hidden
-          className="text-muted-foreground hidden md:block"
-        />
+        <UserAvatar user={user} className="size-8.5 text-xs" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
         align="end"
-        sideOffset={8}
-        className="shadow-foreground/10 w-70 max-w-[calc(100vw-24px)] rounded-xl p-1.5 shadow-xl ring-0"
+        sideOffset={6}
+        className="w-70 max-w-[calc(100vw-24px)] rounded-[12px] p-1.5 shadow-[0_2px_6px_#161d2b0f,0_16px_40px_#161d2b24] ring-0"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-foreground flex flex-col gap-0.5 px-3 pt-2.5 pb-3 text-sm">
-            <strong className="text-base font-bold">{user.name}</strong>
-            <span className="text-muted-foreground break-all">
+          <DropdownMenuLabel className="text-foreground flex flex-col gap-0.5 px-3 pt-2.5 pb-3">
+            <strong className="text-[15px] leading-5 font-semibold">
+              {user.name}
+            </strong>
+            <span className="text-muted-foreground text-[13px] leading-4.5 font-normal wrap-anywhere">
               {user.email}
             </span>
           </DropdownMenuLabel>
@@ -64,17 +56,17 @@ export function UserMenu({
         <DropdownMenuSeparator className="mx-1.5 mt-0 mb-1.5" />
         <DropdownMenuItem
           render={<Link href="/account" />}
-          className="min-h-11 gap-2.5 px-3 text-base font-semibold"
+          className="min-h-11 gap-2.5 rounded-lg px-3 text-[15px] font-semibold"
         >
-          <UserRoundIcon className="text-muted-foreground" />
+          <UserRoundIcon strokeWidth={1.6} className="text-muted-foreground" />
           Account
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={isLoggingOut}
           onClick={logout}
-          className="min-h-11 gap-2.5 px-3 text-base font-semibold"
+          className="min-h-11 gap-2.5 rounded-lg px-3 text-[15px] font-semibold"
         >
-          <LogOutIcon className="text-muted-foreground" />
+          <LogOutIcon strokeWidth={1.6} className="text-muted-foreground" />
           Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
