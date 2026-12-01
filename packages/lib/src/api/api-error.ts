@@ -1,16 +1,17 @@
 import { isAuthErrorCode, type AuthErrorCode } from '../auth/error-codes.ts';
+import { isKnownErrorCode, type KnownErrorCode } from './error-codes.ts';
 
 /** A non-2xx answer from the API. Switch on `code`, never on the message text. */
 export class ApiError extends Error {
   /** HTTP status, e.g. 401. */
   readonly status: number;
-  /** The body's auth error code (e.g. `NOT_SIGNED_IN`), or null when it has none or an unknown one (e.g. a 400 validation error). */
-  readonly code: AuthErrorCode | null;
+  /** The body's error code (e.g. `NOT_SIGNED_IN`, `JOINING_CLOSED`), or null when it has none or an unknown one (e.g. a 400 validation error). */
+  readonly code: KnownErrorCode | null;
   /** The body's `retryAfterSec` when it is a positive number (sent with `TOO_MANY_ATTEMPTS`), else null. */
   readonly retryAfterSec: number | null;
 
   constructor(status: number, body: Record<string, unknown> | null) {
-    const code = isAuthErrorCode(body?.['code']) ? body['code'] : null;
+    const code = isKnownErrorCode(body?.['code']) ? body['code'] : null;
     super(`API ${status}${code ? ` ${code}` : ''}`);
     this.name = 'ApiError';
     this.status = status;
@@ -33,9 +34,10 @@ export class ApiError extends Error {
   }
 }
 
-/** The failure's auth error code, or null when it has none (not an ApiError, a 5xx, a 400 validation error). */
+/** The failure's auth error code, or null when it has none (not an ApiError, a 5xx, a 400 validation error, a code outside `AUTH_ERROR_CODE`). */
 export function getAuthErrorCode(error: unknown): AuthErrorCode | null {
-  return error instanceof ApiError ? error.code : null;
+  if (!(error instanceof ApiError)) return null;
+  return isAuthErrorCode(error.code) ? error.code : null;
 }
 
 /** `value` when it is a positive number, else null. */

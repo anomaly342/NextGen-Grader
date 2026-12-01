@@ -1,3 +1,5 @@
+import { isAuthErrorCode, type AuthErrorCode } from '../auth/error-codes.ts';
+
 /**
  * Every `code` the API puts in an error body outside sign-in. Kept apart from
  * `AUTH_ERROR_CODE` so `isAuthErrorCode` and the browser client's auth
@@ -20,3 +22,17 @@ export const API_ERROR_CODE = {
   CLASSROOM_NOT_EMPTY: 'CLASSROOM_NOT_EMPTY',
   SECTION_NOT_EMPTY: 'SECTION_NOT_EMPTY',
 } as const;
+
+/** A code from either table, `AUTH_ERROR_CODE` or `API_ERROR_CODE`. */
+export type KnownErrorCode =
+  AuthErrorCode | (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
+
+const API_ERROR_CODES: readonly string[] = Object.values(API_ERROR_CODE);
+
+/** Whether `code` is in either table. Not a check for auth errors: that is `isAuthErrorCode`. */
+export function isKnownErrorCode(code: unknown): code is KnownErrorCode {
+  return (
+    isAuthErrorCode(code) ||
+    (typeof code === 'string' && API_ERROR_CODES.includes(code))
+  );
+}

@@ -1,7 +1,7 @@
-import { isAuthErrorCode, type AuthErrorCode } from './error-codes.ts';
+import { isKnownErrorCode, type KnownErrorCode } from '../api/error-codes.ts';
 
 /** User-facing text for each code. The `Record` makes TypeScript require every code. Switch on the code, never on the API's message text. */
-const ERROR_MESSAGES: Readonly<Record<AuthErrorCode, string>> = {
+const ERROR_MESSAGES: Readonly<Record<KnownErrorCode, string>> = {
   NOT_SIGNED_IN: 'You are signed out. Sign in again.',
   CREDENTIAL_SETUP_REQUIRED: 'Choose a username and password first.',
   INVALID_CREDENTIALS: 'Wrong username or password.',
@@ -14,11 +14,28 @@ const ERROR_MESSAGES: Readonly<Record<AuthErrorCode, string>> = {
   EMAIL_NOT_VERIFIED: 'Google has not verified this email address.',
   DOMAIN_NOT_ALLOWED:
     'Sign in with your university account (@email.kmutnb.ac.th or @kmutnb.ac.th).',
+  FORBIDDEN: 'You are not allowed to do this.',
+  CLASSROOM_NOT_FOUND: 'Classroom not found.',
+  GRADING_SETTINGS_INVALID:
+    'These points and targets do not fit the grading mode. Check them and try again.',
+  NOT_A_TEACHER: 'Only a Teacher can be added.',
+  NOT_A_CLASSROOM_TEACHER: 'That person does not teach this Classroom.',
+  ALREADY_CLASSROOM_TEACHER: 'That person already teaches this Classroom.',
+  OWNER_CANNOT_BE_REMOVED: 'The Classroom owner cannot be removed or leave.',
+  SECTION_NOT_FOUND: 'Section not found.',
+  STUDENT_NOT_FOUND: 'Student not found.',
+  JOIN_CODE_INVALID:
+    'That code does not match any Section. Check it and try again.',
+  JOINING_CLOSED: 'Joining is closed for this Section. Ask your teacher.',
+  CLASSROOM_CLOSED: 'This Classroom is closed.',
+  ALREADY_ENROLLED: 'You are already in this Classroom.',
+  CLASSROOM_NOT_EMPTY: 'A Classroom with Students cannot be deleted.',
+  SECTION_NOT_EMPTY: 'A Section with Students cannot be deleted.',
 };
 
 const FALLBACK_MESSAGE = 'Something went wrong. Try again.';
 
 /** Text to show for an API error `code` (or `?error=`); a general message for anything unknown. */
 export function getErrorMessage(code: string | null | undefined): string {
-  return isAuthErrorCode(code) ? ERROR_MESSAGES[code] : FALLBACK_MESSAGE;
+  return isKnownErrorCode(code) ? ERROR_MESSAGES[code] : FALLBACK_MESSAGE;
 }

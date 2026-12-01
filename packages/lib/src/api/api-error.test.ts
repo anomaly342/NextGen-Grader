@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ApiError } from './api-error.ts';
+import { ApiError, getAuthErrorCode } from './api-error.ts';
 
 /** A failed response with `body` as its JSON. */
 function jsonResponse(status: number, body: unknown): Response {
@@ -8,6 +8,16 @@ function jsonResponse(status: number, body: unknown): Response {
     headers: { 'content-type': 'application/json' },
   });
 }
+
+describe('getAuthErrorCode', () => {
+  test('gives null for a known code that is not an auth error code', () => {
+    const inputError = new ApiError(403, { code: 'FORBIDDEN' });
+
+    const actualCode = getAuthErrorCode(inputError);
+
+    expect(actualCode).toBeNull();
+  });
+});
 
 describe('ApiError.fromResponse', () => {
   describe('code', () => {
@@ -20,7 +30,16 @@ describe('ApiError.fromResponse', () => {
       expect(actualError.code).toBe('NOT_SIGNED_IN');
     });
 
-    test('gives null for a code that is not an auth error code', async () => {
+    test('keeps a known code from outside sign-in', async () => {
+      const inputResponse = jsonResponse(409, { code: 'JOINING_CLOSED' });
+
+      const actualError = await ApiError.fromResponse(inputResponse);
+
+      expect(actualError.status).toBe(409);
+      expect(actualError.code).toBe('JOINING_CLOSED');
+    });
+
+    test('gives null for an unknown code', async () => {
       const inputResponse = jsonResponse(400, { code: 'SOMETHING_ELSE' });
 
       const actualError = await ApiError.fromResponse(inputResponse);

@@ -14,8 +14,11 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 - `apps/web` is the Classroom site. Route groups do not appear in the URL.
   - Public: `/login`, `/setup`
   - Student: `/classrooms`, `/classrooms/[classroomId]/sections/<section number>/...`, `/problems/[problemId]`,
-    `/submissions/[submissionId]`
-  - Teacher: `/teach`, `/teach/classrooms/...`, `/admin/users`
+    `/submissions/[submissionId]`. `/classrooms/[classroomId]` and a Section number that is not the Student's own
+    redirect to their own Section.
+  - Teacher (no pages yet): `/manage/classrooms`, `/manage/classrooms/...`
+  - Each tree serves one Role. A Teacher on `/classrooms...` is sent to `/account` until the `/manage` pages exist, then
+    to `/manage/classrooms`. From then on a Student on `/manage...` is sent to `/classrooms`.
 - `apps/exam` is the exam site. One deployment serves each Classroom-year host (`data2026.grader.com`). Pages: `/login`,
   `/problems/[problemId]`. No Classroom or Teacher routes.
 - Middleware on `apps/web` calls `GET /auth/me` via the server-only client: no session or 401 → `/login?next=<path>`;
@@ -50,7 +53,8 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   `packages/lib` beside the socket; on reconnect it invalidates its resource's queries to catch missed events.
   Components read from Query only.
 - Switch on the backend's error `code`, not on message text. Keep a map from code to user-facing text. Compare against
-  `AUTH_ERROR_CODE` from `@repo/lib/auth/error-codes`, the list the API throws with.
+  `AUTH_ERROR_CODE` from `@repo/lib/auth/error-codes` or `API_ERROR_CODE` from `@repo/lib/api/error-codes`, the two
+  lists the API throws with. Only codes in `AUTH_ERROR_CODE` are auth errors.
 - Show times in Asia/Bangkok; send and receive ISO UTC.
 - Never compute anything that decides access, deadlines or scores on the client; show what the API returns. Deadline
   countdowns are display only.
