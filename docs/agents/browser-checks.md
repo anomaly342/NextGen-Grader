@@ -1,0 +1,45 @@
+# Browser checks
+
+How an agent reads a design and checks `apps/web` by eye. Both go through Browser MCP, which drives the user's own
+Chrome, signed in as the user. Open a new tab for each job, look only at the pages the job needs, and close the tab when
+done.
+
+## Reading a Claude Design page
+
+A ticket's design is a `claude.ai/artifact/…` link to a Claude Design canvas. The docs connector refuses it and a web
+fetch gets an empty shell; only Browser MCP renders it. When Browser MCP answers "paused", ask the user to click Resume.
+
+- Each artboard is a state ("all states, desktop", "390px", "component"). List them with `find "Artboard"`.
+- Read structure with `snapshot <ref> --depth N` and text with `get text <ref>`.
+- Read exact CSS with `get attr style <ref>`: the design's elements carry inline styles, so this gives sizes, colors,
+  padding and font weights.
+- `eval` with a ref gets `undefined` inside the artboard iframes, and canvas screenshots are too small to read. Use the
+  two commands above instead.
+- Refs die when the tab closes or reloads; take a fresh `snapshot` after reopening.
+
+Where the design and the ticket disagree on behaviour, the ticket wins; ask the user before deciding a gap the design
+leaves (a control it does not draw).
+
+## Checking a page by eye
+
+The user usually runs `next dev` for `apps/web` on `http://localhost:3000` against their own API, and Next allows one
+dev server per app. Check there: it hot-reloads every saved change, so there is nothing to build or start.
+
+1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in.
+2. For a list that needs data, run a local seeder from `packages/prisma/src/seeds/` (gitignored, local only), e.g.
+   `bun src/seeds/my-classrooms.ts <student email>` in `packages/prisma`. It writes to the `DATABASE_URL` in
+   `packages/prisma/.env`.
+3. Walk each state the ticket names: controls, URL after each change, Back, keyboard focus. Read values with `eval` and
+   look with `screenshot`.
+4. Close the tab.
+
+States the real API will not produce (a 500, a never-ending request) need the fake API in
+`apps/web/scripts/visual/fake-api.mjs` (gitignored; its header lists the cookie values) behind a production build, since
+a second `next dev` refuses to start. From `apps/web`: run the fake API with `PORT=4100`, then
+`API_INTERNAL_URL=http://localhost:4100 next build` (the `/api` rewrite is fixed at build time) and
+`next start -p 3123`. Open `http://127.0.0.1:3123`, not `localhost`: the user's HttpOnly `ngg.sid` for `localhost` (any
+port) overrides a cookie set from JS. Set the test cookie with `document.cookie`, and delete it and stop both servers
+afterwards. Never touch the user's own `localhost` cookies.
+
+Chrome windows do not go below about 500px wide. For the 390px layout, use Chrome's device toolbar if the user can open
+it, or say the width was not checked.

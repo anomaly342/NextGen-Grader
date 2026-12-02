@@ -38,10 +38,11 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   `API_INTERNAL_URL` and forwards the request's cookies. Server components fetch and pass props.
 - In client components, server state goes through TanStack Query via the browser client. No `fetch` in components.
 - Each query and mutation lives in its own hook, `apps/web/src/hooks/use-<action>.ts`, not inline in a component
-  (enforced by ESLint). The hook returns named fields (`{ login, isBusy, error }`), never TanStack's whole result
-  object. Use `mutate`; reach for `mutateAsync` only when the caller awaits the result. Pass TanStack's fields through
-  under their own names (`isPending`, `isSuccess`, `isError`). A new name is only for a value the hook derives
-  (`isBusy: isPending || isSuccess` while the page navigates away).
+  (enforced by ESLint). A query hook takes its request values as parameters (`useMyClassrooms(query)`); the component
+  owns URL state and passes it in. The hook returns named fields (`{ login, isBusy, error }`), never TanStack's whole
+  result object. Use `mutate`; reach for `mutateAsync` only when the caller awaits the result. Pass TanStack's fields
+  through under their own names (`isPending`, `isSuccess`, `isError`, `refetch`). A new name is only for a value the
+  hook derives (`isBusy: isPending || isSuccess` while the page navigates away).
 - Each piece of server data has one owner: a server component or a query, never both on one page. After a mutation,
   refresh the owner: `router.refresh()` for server-component data, `invalidateQueries` for query data.
 - The browser client handles auth errors in one place: 401 `NOT_SIGNED_IN` → `/login?next=<current>`, 403
@@ -102,6 +103,10 @@ validity or touched flags.
   `apps/web/src/components/common/` (`PageError` takes the route's title and Next's `retry`).
 - Form errors show inline in the form. Mutation errors outside a form show as a toast (shadcn `sonner`).
 
+## Seeing a change in the browser
+
+Before reading a Claude Design link or checking a page by eye, read `docs/agents/browser-checks.md`.
+
 ## Uploads
 
 - Submission upload accepts only `.cpp`, max 64 KB, checked before sending. There is no in-browser code editor.
@@ -112,8 +117,10 @@ validity or touched flags.
 - White theme. Background `#f6f7f9`, surfaces `#ffffff`, ink `#161d2b`, muted `#5a6477`, brand `#2449b8`. Good
   `#16794a`, warning `#9a5b00`, bad `#b3332c`. Optional-problem accent `#d0612a`.
 - Font: IBM Plex Sans for UI (IBM Plex Sans Thai for Thai text), JetBrains Mono for code and join codes.
-- Use shadcn/ui components. Hierarchy comes from type weight and color, not from boxes inside boxes. Cards: 12px radius,
-  soft shadow, no thick borders, no gradient backgrounds, no emoji, no left-border accent cards.
+- Use shadcn/ui components. One `packages/ui` lacks is added with `bunx shadcn@latest add <name>` there (then rewrite
+  its imports to `@repo/ui/<name>`), never written by hand. Hierarchy comes from type weight and color, not from boxes
+  inside boxes. Cards: 12px radius, soft shadow, no thick borders, no gradient backgrounds, no emoji, no left-border
+  accent cards.
 - Touch targets at least 44px, except the sidebar's rows (38px, `md` and up only). Every page works at 390px wide; wide
   tables scroll inside their own container.
 - Use real `<button>`, `<a>`, `<label>` + `<input>`; icon-only buttons need `aria-label`. Text contrast 4.5:1.

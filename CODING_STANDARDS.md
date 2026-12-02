@@ -67,6 +67,11 @@ in `.claude/rules/` and the linters, so they're not repeated here.
   two names in scope clash (`useLogout`'s `isBusy: isLoggingOut` beside another hook's `isBusy`).
 - A pure helper inside a component file is a module-level function that takes component state as parameters
   (`isShowingErrors(meta, hasTriedSubmit)`). The component body holds hooks, event handlers and JSX only.
+- A query hook takes every request value as a parameter (`useMyClassrooms(query)`) and returns TanStack's fields under
+  their own names, `refetch` included. Reading or writing URL state (`useQueryStates`) and an effect that reacts to the
+  data live in the component, not in the query hook.
+- A component shadcn has is added with `bunx shadcn@latest add <name>` in `packages/ui`. Local edits to it stay small
+  and each has a reason (a lint rule, a repo UI rule); a lookalike written by hand is replaced by the shadcn one.
 
 ## apps/api only
 

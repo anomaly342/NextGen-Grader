@@ -61,6 +61,19 @@ function isChangingDirectory(command, isPowerShell) {
   return CHANGE_DIRECTORY_PATTERN.test(code);
 }
 
+/**
+ * The command with `|`, `;`, `&` and line breaks inside quoted strings blanked out. The write patterns stop at those
+ * separators, so without this `sed -i "s/a/b/; s/c/d/" file.ts` slips through at the `;` in its script.
+ */
+function blankQuotedSeparators(command, isPowerShell) {
+  const quotedPattern = isPowerShell
+    ? POWERSHELL_QUOTED_PATTERN
+    : BASH_QUOTED_PATTERN;
+  return command.replace(quotedPattern, (quoted) =>
+    quoted.replace(/[|;&\r\n]/g, ' '),
+  );
+}
+
 /** Whether the command runs a script that writes a TypeScript file. */
 function isRewritingByScript(command) {
   return (
@@ -87,8 +100,12 @@ if (isChangingDirectory(command, toolName === 'PowerShell')) {
       'From PowerShell use `bun run --cwd <workspace>` or `git -C <directory>`.',
   );
 }
+const writeCheckedCommand = blankQuotedSeparators(
+  command,
+  toolName === 'PowerShell',
+);
 if (
-  WRITE_PATTERNS.some((pattern) => pattern.test(command)) ||
+  WRITE_PATTERNS.some((pattern) => pattern.test(writeCheckedCommand)) ||
   isRewritingByScript(command)
 ) {
   block(
