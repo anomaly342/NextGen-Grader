@@ -1,5 +1,6 @@
 'use client';
 
+import { isUnderPath } from '@repo/lib/url/is-under-path';
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -37,9 +38,4 @@ export function SidebarNavItem({ page }: { page: keyof typeof PAGES }) {
       </SidebarMenuItem>
     </SidebarMenu>
   );
-}
-
-/** Whether `pathname` is `path` or below it, by whole segments: `/classrooms-old` is not under `/classrooms`. */
-function isUnderPath(pathname: string, path: string): boolean {
-  return pathname === path || pathname.startsWith(`${path}/`);
 }

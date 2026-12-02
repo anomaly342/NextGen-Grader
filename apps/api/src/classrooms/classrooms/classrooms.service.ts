@@ -598,16 +598,18 @@ export class ClassroomsService {
             'closedAt',
           ),
         )
+        .include('section', (section) => section.select('number'))
         .orderBy(this.buildMyClassroomsOrder(sort, order))
         .limit(pageSize)
         .offset((page - 1) * pageSize)
         .all(),
       enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
-    // `classroom` is never null: `classroomId` is a required foreign key.
-    const items = enrollments.map(({ createdAt, classroom }) => ({
+    // `classroom` and `section` are never null: both are required foreign keys.
+    const items = enrollments.map(({ createdAt, classroom, section }) => ({
       ...classroom!,
       joinedAt: createdAt,
+      sectionNumber: section!.number,
     }));
     return { items, page, pageSize, total };
   }

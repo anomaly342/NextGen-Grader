@@ -142,9 +142,10 @@ describe('GET /classrooms (e2e)', () => {
   });
 
   it('shows a Student exactly the Classrooms where they have an Enrollment, with when they got it', async () => {
-    // Given a Student enrolled in one of a Teacher's two Classrooms
+    // Given a Student enrolled in Section 2 of one of a Teacher's two Classrooms
     const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
     const inputId = await createClassroom(inputTeacher);
+    await createSection(inputTeacher, inputId);
     const inputSection = await createSection(inputTeacher, inputId);
     await createSection(inputTeacher, await createClassroom(inputTeacher));
     const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
@@ -158,7 +159,7 @@ describe('GET /classrooms (e2e)', () => {
     const actualResponse = await inputStudent
       .get('/api/classrooms')
       .expect(200);
-    // Then only that Classroom is there, with the same fields a Teacher gets
+    // Then only that Classroom is there, with their Section's number besides the fields a Teacher gets
     expect(actualResponse.body).toEqual({
       items: [
         {
@@ -167,6 +168,7 @@ describe('GET /classrooms (e2e)', () => {
           language: 'CPP17',
           closedAt: null,
           joinedAt: '2026-06-20T03:00:00.000Z',
+          sectionNumber: 2,
         },
       ],
       page: 1,

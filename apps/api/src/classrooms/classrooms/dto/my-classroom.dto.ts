@@ -1,7 +1,7 @@
 import { Language, Semester, type ModelRow } from '@repo/prisma';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-/** One Classroom in the caller's own list; the same shape for a Teacher and a Student. */
+/** One Classroom in the caller's own list; a Student's items also have `sectionNumber`. */
 export class MyClassroomDto implements Pick<
   ModelRow<'Classroom'>,
   | 'id'
@@ -45,4 +45,12 @@ export class MyClassroomDto implements Pick<
       'When the caller became a ClassroomTeacher, or got their Enrollment.',
   })
   readonly joinedAt!: Date;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    example: 1,
+    description:
+      "The caller's own Section. Students only; a Teacher's items leave it out.",
+  })
+  readonly sectionNumber?: ModelRow<'Section'>['number'];
 }

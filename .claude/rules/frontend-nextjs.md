@@ -62,7 +62,7 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 ## State
 
 - Put state in the URL when a link or the back button should restore it (tab, filters, page, chosen Section). URL state
-  uses `nuqs`; add the package with the first page that needs it.
+  uses `nuqs` (its `NuqsAdapter` is in `src/app/providers.tsx`).
 - Everything else is local `useState` / `useReducer`. No global store.
 
 ## Forms
