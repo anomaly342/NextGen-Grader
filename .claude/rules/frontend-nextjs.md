@@ -38,11 +38,11 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   `API_INTERNAL_URL` and forwards the request's cookies. Server components fetch and pass props.
 - In client components, server state goes through TanStack Query via the browser client. No `fetch` in components.
 - Each query and mutation lives in its own hook, `apps/web/src/hooks/use-<action>.ts`, not inline in a component
-  (enforced by ESLint). A query hook takes its request values as parameters (`useMyClassrooms(query)`); the component
-  owns URL state and passes it in. The hook returns named fields (`{ login, isBusy, error }`), never TanStack's whole
-  result object. Use `mutate`; reach for `mutateAsync` only when the caller awaits the result. Pass TanStack's fields
-  through under their own names (`isPending`, `isSuccess`, `isError`, `refetch`). A new name is only for a value the
-  hook derives (`isBusy: isPending || isSuccess` while the page navigates away).
+  (enforced by ESLint). A query hook takes its request values as parameters (`useClassrooms(query)`); the component owns
+  URL state and passes it in. The hook returns named fields (`{ login, isBusy, error }`), never TanStack's whole result
+  object. Use `mutate`; reach for `mutateAsync` only when the caller awaits the result. Pass TanStack's fields through
+  under their own names (`isPending`, `isSuccess`, `isError`, `refetch`). A new name is only for a value the hook
+  derives (`isBusy: isPending || isSuccess` while the page navigates away).
 - Each piece of server data has one owner: a server component or a query, never both on one page. After a mutation,
   refresh the owner: `router.refresh()` for server-component data, `invalidateQueries` for query data.
 - The browser client handles auth errors in one place: 401 `NOT_SIGNED_IN` → `/login?next=<current>`, 403
@@ -130,8 +130,9 @@ Before reading a Claude Design link or checking a page by eye, read `docs/agents
 ## Components
 
 - App code lives under `src/`: `src/app`, `src/components`, `src/contexts`, `src/hooks`, `src/lib`, `src/providers`, and
-  `src/proxy.ts`. Config files (`next.config.ts`, `tsconfig.json`, `eslint.config.mjs`) and `public/` stay at the app
-  root. `@/` points at `src/`.
+  `src/proxy.ts`. Unit tests live in `src/tests` (`src/tests/parse-user.test.ts`), importing what they test through
+  `@/`. Config files (`next.config.ts`, `tsconfig.json`, `eslint.config.mjs`) and `public/` stay at the app root. `@/`
+  points at `src/`.
 - Components used by more than one area live in `src/components/common/` (a module of several files gets its own folder,
   `common/form/`). React contexts live in `src/contexts/`. Name a module after what it covers (`credential-form`), not
   after the app (`app-form`).

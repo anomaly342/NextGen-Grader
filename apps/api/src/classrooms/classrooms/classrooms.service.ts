@@ -79,7 +79,7 @@ export class ClassroomsService {
 
   /**
    * One page of the Classrooms where a Teacher is a ClassroomTeacher, or where a
-   * Student has an Enrollment; closed ones included.
+   * Student has an Enrollment; closed ones too unless `includeClosed` is false.
    */
   listMyClassrooms(
     { id: userId, role }: SessionUser,
@@ -545,10 +545,22 @@ export class ClassroomsService {
   /** One page of the Classrooms where the User is a ClassroomTeacher. */
   private async listTaughtClassrooms(
     userId: ModelRow<'User'>['id'],
-    { sort, order, page, pageSize }: ListMyClassroomsDto,
+    { sort, order, page, pageSize, includeClosed }: ListMyClassroomsDto,
   ): Promise<MyClassroomsPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
-    const teachersQuery = this.prismaService.ClassroomTeacher.where({ userId });
+    const teachersQuery = this.prismaService.ClassroomTeacher.where(
+      (classroomTeacher, { fns }) => {
+        const conditions = [classroomTeacher.userId.eq(userId)];
+        if (!includeClosed) {
+          conditions.push(
+            classroomTeacher.classroom.some(({ closedAt }) =>
+              closedAt.isNull(),
+            ),
+          );
+        }
+        return fns.and(...conditions);
+      },
+    );
     const [classroomTeachers, { total }] = await Promise.all([
       teachersQuery
         .select('createdAt')
@@ -580,10 +592,20 @@ export class ClassroomsService {
   /** One page of the Classrooms where the User has an Enrollment. */
   private async listEnrolledClassrooms(
     userId: ModelRow<'User'>['id'],
-    { sort, order, page, pageSize }: ListMyClassroomsDto,
+    { sort, order, page, pageSize, includeClosed }: ListMyClassroomsDto,
   ): Promise<MyClassroomsPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
-    const enrollmentsQuery = this.prismaService.Enrollment.where({ userId });
+    const enrollmentsQuery = this.prismaService.Enrollment.where(
+      (enrollment, { fns }) => {
+        const conditions = [enrollment.userId.eq(userId)];
+        if (!includeClosed) {
+          conditions.push(
+            enrollment.classroom.some(({ closedAt }) => closedAt.isNull()),
+          );
+        }
+        return fns.and(...conditions);
+      },
+    );
     const [enrollments, { total }] = await Promise.all([
       enrollmentsQuery
         .select('createdAt')

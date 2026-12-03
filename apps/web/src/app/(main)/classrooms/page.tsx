@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ClassroomGridSkeleton } from '@/components/classrooms/classroom-grid-skeleton';
-import { MyClassrooms } from '@/components/classrooms/my-classrooms';
+import { Classrooms } from '@/components/classrooms/classrooms';
 
 export const metadata: Metadata = { title: 'Classrooms · NextGen Grader' };
 
@@ -14,7 +14,7 @@ export default function ClassroomsPage() {
           Classrooms
         </h1>
         <Suspense fallback={<ClassroomGridSkeleton />}>
-          <MyClassrooms />
+          <Classrooms />
         </Suspense>
       </div>
     </main>

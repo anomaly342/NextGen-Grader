@@ -6,7 +6,7 @@ import {
 import { cn } from '@repo/ui/lib/utils';
 import { CalendarIcon, LockIcon } from 'lucide-react';
 import Link from 'next/link';
-import type { MyClassroom } from '@/hooks/use-my-classrooms';
+import type { ClassroomListItem } from '@/hooks/use-classrooms';
 
 /** Background and language color of an open Classroom's card. */
 const TINTS = [
@@ -18,7 +18,7 @@ const TINTS = [
 ] as const;
 
 /** One Classroom in My Classrooms; the whole card opens the Student's own Section. */
-export function ClassroomCard({ classroom }: { classroom: MyClassroom }) {
+export function ClassroomCard({ classroom }: { classroom: ClassroomListItem }) {
   const { id, courseCode, name, language, sectionNumber } = classroom;
   const isClosed = classroom.closedAt !== null;
   const term = getTermLabel(classroom.academicYear, classroom.semester);
@@ -88,7 +88,7 @@ export function ClassroomCard({ classroom }: { classroom: MyClassroom }) {
 
 /** The same course always gets the same tint. */
 function getTint(
-  courseCode: MyClassroom['courseCode'],
+  courseCode: ClassroomListItem['courseCode'],
 ): (typeof TINTS)[number] {
   const sum = [...courseCode].reduce(
     (total, character) => total + character.codePointAt(0)!,

@@ -87,7 +87,7 @@ export class ClassroomsController {
   @ApiOperation({
     summary: 'List my Classrooms',
     description:
-      'A Teacher gets the Classrooms where they are a ClassroomTeacher, a Student those where they have an Enrollment, each with their `sectionNumber`; closed ones included. ' +
+      'A Teacher gets the Classrooms where they are a ClassroomTeacher, a Student those where they have an Enrollment, each with their `sectionNumber`; closed ones too unless `includeClosed` is `false`. ' +
       '`term` sorts by academic year, then semester. Ties are broken by id, in the same `order`.',
   })
   @ApiOkResponse({ type: MyClassroomsPageDto })
