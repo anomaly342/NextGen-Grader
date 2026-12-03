@@ -130,9 +130,9 @@ Before reading a Claude Design link or checking a page by eye, read `docs/agents
 ## Components
 
 - App code lives under `src/`: `src/app`, `src/components`, `src/contexts`, `src/hooks`, `src/lib`, `src/providers`, and
-  `src/proxy.ts`. Unit tests live in `src/tests` (`src/tests/parse-user.test.ts`), importing what they test through
-  `@/`. Config files (`next.config.ts`, `tsconfig.json`, `eslint.config.mjs`) and `public/` stay at the app root. `@/`
-  points at `src/`.
+  `src/proxy.ts`. Unit tests live in `src/tests`, importing what they test through `@/` _(checked by `bun run lint`)_.
+  `localStorage` goes through `useLocalStorage` (`src/hooks/use-local-storage.ts`) _(checked)_. Config files
+  (`next.config.ts`, `tsconfig.json`, `eslint.config.mjs`) and `public/` stay at the app root. `@/` points at `src/`.
 - Components used by more than one area live in `src/components/common/` (a module of several files gets its own folder,
   `common/form/`). React contexts live in `src/contexts/`. Name a module after what it covers (`credential-form`), not
   after the app (`app-form`).

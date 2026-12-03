@@ -16,6 +16,8 @@ fetch gets an empty shell; only Browser MCP renders it. When Browser MCP answers
 - `eval` with a ref gets `undefined` inside the artboard iframes, and canvas screenshots are too small to read. Use the
   two commands above instead.
 - Refs die when the tab closes or reloads; take a fresh `snapshot` after reopening.
+- `screenshot` of the canvas times out. To read around an element, `find` it, then read its neighbours by adjacent ref
+  numbers (`f16e497` → `f16e496`, `f16e498`): a parent and siblings sit one or two numbers away.
 
 Where the design and the ticket disagree on behaviour, the ticket wins; ask the user before deciding a gap the design
 leaves (a control it does not draw).
@@ -24,6 +26,10 @@ leaves (a control it does not draw).
 
 The user usually runs `next dev` for `apps/web` on `http://localhost:3000` against their own API, and Next allows one
 dev server per app. Check there: it hot-reloads every saved change, so there is nothing to build or start.
+
+When neither server is running, start both in the background, `bun run dev` in `apps/api` and in `apps/web`. The API is
+ready when its log says "successfully started" (a grep for `error` matches "Found 0 errors"); the web app is ready when
+`/login` answers. Stop both when done.
 
 1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in.
 2. For a list that needs data, run a local seeder from `packages/prisma/src/seeds/` (gitignored, local only), e.g.
