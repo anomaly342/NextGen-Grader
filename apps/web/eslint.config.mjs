@@ -111,6 +111,8 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // Local gitignored headless screenshot harness:
+    'scripts/visual/**',
   ]),
 ]);
 

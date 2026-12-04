@@ -1,8 +1,4 @@
-import {
-  createFormHook,
-  type AnyFormApi,
-  type DeepKeys,
-} from '@tanstack/react-form';
+import { createFormHook } from '@tanstack/react-form';
 import { fieldContext, formContext } from '@/contexts/form-context';
 import { CredentialField } from './credential-field';
 
@@ -21,18 +17,3 @@ export const {
   fieldComponents: { CredentialField },
   formComponents: {},
 });
-
-/**
- * Shows a server's submit error under the named field. The field component
- * moves focus to its input and clears the error when the User types again.
- */
-export function setSubmitError<TForm extends AnyFormApi>(
-  form: TForm,
-  name: DeepKeys<TForm['state']['values']>,
-  message: string,
-): void {
-  form.setFieldMeta(name, (meta) => ({
-    ...meta,
-    errorMap: { ...meta.errorMap, onSubmit: message },
-  }));
-}

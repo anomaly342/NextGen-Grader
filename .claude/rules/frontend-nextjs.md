@@ -71,6 +71,9 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 - Put state in the URL when a link or the back button should restore it (tab, filters, page, chosen Section). URL state
   uses `nuqs` (its `NuqsAdapter` is in `src/app/providers.tsx`).
 - Everything else is local `useState` / `useReducer`. No global store.
+- With `cacheComponents: true`, navigating away keeps client routes mounted inside `<Activity mode="hidden">`. A modal
+  or mutation that stays busy until navigation (`isPending || isSuccess`) must close and reset in a `useEffect` cleanup
+  when leaving the route.
 
 ## Forms
 
@@ -97,11 +100,14 @@ validity or touched flags.
 - Submit button: `<form.Subscribe selector={(s) => s.isValid && !s.isPristine}>` → `disabled={!canSubmit || isBusy}`.
   When a form includes `UsernameField`, also include `&& !s.isFieldsValidating` in the selector **and** disable while
   `isFetching` from `useCheckUsername()` is true (`@tanstack/form-core@1.33.5` `isFieldsValidating` can flip `false`
-  early during debounced re-edits, so `isFetching` keeps submit disabled while a check is in flight).
+  early during debounced re-edits, so `isFetching` keeps submit disabled while a check is in flight). Note that
+  `setSubmitError` sets `errorMap.onSubmit`, which turns `s.isValid` to `false`; a form that stays submittable for
+  immediate retry after a server error must check its own ready condition in the selector (and clear stale `onSubmit`
+  before `form.handleSubmit()`) instead of gating on `s.isValid`.
 - Read form state with `useSelector`, not the deprecated `useStore`.
 - Submit through a TanStack Query mutation. On `ApiError`, a code tied to one field (`USERNAME_TAKEN`) is one call:
-  `setSubmitError(form, 'username', getErrorMessage(error.code))`. Anything else shows above the form via
-  `getErrorMessage(code)`.
+  `setSubmitError(form, 'username', getErrorMessage(error.code))` (from `src/lib/form.ts`). Anything else shows above
+  the form via `getErrorMessage(code)`.
 
 ## Loading and errors
 
@@ -124,9 +130,9 @@ Before reading a Claude Design link or checking a page by eye, read `docs/agents
   `#16794a`, warning `#9a5b00`, bad `#b3332c`. Optional-problem accent `#d0612a`.
 - Font: IBM Plex Sans for UI (IBM Plex Sans Thai for Thai text), JetBrains Mono for code and join codes.
 - Use shadcn/ui components. One `packages/ui` lacks is added with `bunx shadcn@latest add <name>` there (then rewrite
-  its imports to `@repo/ui/<name>`), never written by hand. Hierarchy comes from type weight and color, not from boxes
-  inside boxes. Cards: 12px radius, soft shadow, no thick borders, no gradient backgrounds, no emoji, no left-border
-  accent cards.
+  its imports to `@repo/ui/<name>` and run `bunx prettier --write` on the added files), never written by hand. Hierarchy
+  comes from type weight and color, not from boxes inside boxes. Cards: 12px radius, soft shadow, no thick borders, no
+  gradient backgrounds, no emoji, no left-border accent cards.
 - Touch targets at least 44px, except the sidebar's rows (38px, `md` and up only). Every page works at 390px wide; wide
   tables scroll inside their own container.
 - Use real `<button>`, `<a>`, `<label>` + `<input>`; icon-only buttons need `aria-label`. Text contrast 4.5:1.

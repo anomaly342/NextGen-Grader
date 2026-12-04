@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(npx -y modern-web-guidance@latest *)",
+      "Bash(npx.cmd -y modern-web-guidance@latest *)",
+      "PowerShell(npx -y modern-web-guidance@latest *)",
+      "PowerShell(npx.cmd -y modern-web-guidance@latest *)",
+      "PowerShell(Select-String *)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

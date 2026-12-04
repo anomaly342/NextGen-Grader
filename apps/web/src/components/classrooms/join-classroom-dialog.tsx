@@ -14,9 +14,9 @@ import {
 import { Spinner } from '@repo/ui/spinner';
 import { CircleAlertIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { setSubmitError } from '@/components/common/form/credential-form';
 import { useJoinClassroom } from '@/hooks/use-join-classroom';
 import { isJoinFieldErrorCode, JOIN_CODE_LENGTH } from '@/lib/classrooms';
+import { setSubmitError } from '@/lib/form';
 import { useJoinClassroomForm } from './join-classroom-form';
 
 /**

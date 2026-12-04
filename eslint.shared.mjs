@@ -1,6 +1,6 @@
 // no-restricted-syntax and no-restricted-imports entries shared by the workspaces' ESLint configs.
 
-const CODE_NAME = '/(^c|C)ode$/';
+const CODE_NAME = '/(^code$|ErrorCode$)/';
 const CODE_LITERAL = '/^[A-Z][A-Z0-9_]+$/';
 
 /** `x.code === 'SOME_CODE'` or `errorCode !== 'SOME_CODE'`, either way round. */
