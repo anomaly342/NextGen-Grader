@@ -5,11 +5,17 @@ import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/lib/utils';
 import { NativeSelect, NativeSelectOption } from '@repo/ui/native-select';
 import { Switch } from '@repo/ui/switch';
-import { CircleAlertIcon, EyeOffIcon, SchoolIcon } from 'lucide-react';
+import {
+  CircleAlertIcon,
+  EyeOffIcon,
+  PlusIcon,
+  SchoolIcon,
+} from 'lucide-react';
 import { useQueryStates, type inferParserType } from 'nuqs';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ClassroomCard } from '@/components/classrooms/classroom-card';
 import { ClassroomGridSkeleton } from '@/components/classrooms/classroom-grid-skeleton';
+import { JoinClassroomDialog } from '@/components/classrooms/join-classroom-dialog';
 import { Pagination } from '@/components/common/pagination';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { useClassrooms, type ClassroomsPage } from '@/hooks/use-classrooms';
@@ -46,17 +52,16 @@ const SORT_OPTIONS = [
   { sort: 'joinedAt', order: 'asc', label: 'Date joined, oldest first' },
 ] as const;
 
-/** The Student's Classrooms as cards, with their sort, Show closed switch, page size and pages. */
+/** The Student's Classrooms as cards, with their sort, Show closed switch, page size, pages and Join dialog. */
 export function Classrooms() {
   const [urlQuery, setQuery] = useQueryStates(CLASSROOMS_URL_PARSERS, {
     history: 'push',
   });
+  const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
   const query = getCompleteQuery(urlQuery);
   const { readObject, writeObject } = useLocalStorage(CLASSROOMS_STORAGE_KEY);
   const { data, isPlaceholderData, isLoadingError, refetch } =
     useClassrooms(query);
-  const sortId = useId();
-  const pageSizeId = useId();
   const pageToMoveTo = data ? getPageToMoveTo(data) : null;
 
   // A setting the URL lacks takes the saved one, then the default, before the list is
@@ -93,48 +98,76 @@ export function Classrooms() {
     void setQuery({ ...changes, page: 1 });
   };
 
+  const isFirstTimeEmpty =
+    !isLoadingError &&
+    data !== undefined &&
+    query !== null &&
+    pageToMoveTo === null &&
+    data.total === 0 &&
+    data.query.includeClosed;
+
+  let content: ReactNode;
   if (isLoadingError) {
-    return (
-      <div
-        role="alert"
-        className="flex flex-col items-center gap-2.5 px-6 py-12 text-center"
-      >
-        <span className="bg-destructive/10 text-destructive flex size-13 items-center justify-center rounded-full">
-          <CircleAlertIcon aria-hidden className="size-6" />
-        </span>
-        <h2 className="mt-1 text-xl font-bold">
-          Couldn’t load your Classrooms
-        </h2>
-        <p className="text-muted-foreground max-w-95 text-[15px] leading-5.5">
-          Check your connection, then try again.
-        </p>
-        <Button
-          variant="outline"
-          className="border-input bg-card mt-2 h-11 px-4.5 text-[15px] font-bold"
-          onClick={() => void refetch()}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (!data || !query || pageToMoveTo !== null) {
-    return <ClassroomGridSkeleton />;
-  }
-  if (data.total === 0 && data.query.includeClosed) {
-    return (
-      <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-        <span className="bg-sidebar-accent text-primary flex size-13 items-center justify-center rounded-full">
-          <SchoolIcon aria-hidden className="size-6" />
-        </span>
-        <h2 className="mt-1 text-xl font-bold">No Classrooms yet</h2>
-        <p className="text-muted-foreground max-w-90 text-[15px] leading-5.5">
-          Ask your teacher for a Join code, then join your Section here.
-        </p>
-      </div>
+    content = <ClassroomsLoadError onRetry={() => void refetch()} />;
+  } else if (!data || !query || pageToMoveTo !== null) {
+    content = <ClassroomGridSkeleton />;
+  } else if (isFirstTimeEmpty) {
+    content = <ClassroomsEmptyState onJoin={() => setIsJoinDialogOpen(true)} />;
+  } else {
+    content = (
+      <ClassroomsList
+        data={data}
+        query={query}
+        isPlaceholderData={isPlaceholderData}
+        onChangeSettings={changeSettings}
+        onPageChange={(page) => void setQuery({ page }, { scroll: true })}
+      />
     );
   }
 
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl leading-tight font-semibold tracking-[-0.01em] md:text-[28px]">
+          Classrooms
+        </h1>
+        {!isFirstTimeEmpty && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-primary hover:text-primary -mr-2 h-11 gap-2 rounded-lg px-2 text-[15px] font-semibold"
+            onClick={() => setIsJoinDialogOpen(true)}
+          >
+            <PlusIcon aria-hidden className="size-4" />
+            Join a Classroom
+          </Button>
+        )}
+      </div>
+      {content}
+      <JoinClassroomDialog
+        open={isJoinDialogOpen}
+        onOpenChange={setIsJoinDialogOpen}
+      />
+    </>
+  );
+}
+
+/** Loaded Classrooms view: count, Show closed switch, sort selector, cards (or filtered empty), and pagination. */
+function ClassroomsList({
+  data,
+  query,
+  isPlaceholderData,
+  onChangeSettings,
+  onPageChange,
+}: {
+  data: ClassroomsPage;
+  query: ClassroomsQuery;
+  isPlaceholderData: boolean;
+  onChangeSettings: (changes: Partial<ClassroomsSettings>) => void;
+  onPageChange: (page: number) => void;
+}) {
+  const sortId = useId();
+  const pageSizeId = useId();
   const lastPage = getLastPage(data.total, query.pageSize);
 
   return (
@@ -148,7 +181,7 @@ export function Classrooms() {
             <Switch
               checked={query.includeClosed}
               onCheckedChange={(checked) =>
-                changeSettings({ includeClosed: checked })
+                onChangeSettings({ includeClosed: checked })
               }
               className={SWITCH_SIZE_CLASS}
             />
@@ -168,7 +201,7 @@ export function Classrooms() {
               onChange={(event) => {
                 const { sort, order } =
                   SORT_OPTIONS[event.target.selectedIndex]!;
-                changeSettings({ sort, order });
+                onChangeSettings({ sort, order });
               }}
             >
               {SORT_OPTIONS.map(({ sort, order, label }) => (
@@ -221,7 +254,7 @@ export function Classrooms() {
               className={SELECT_SIZE_CLASS}
               value={query.pageSize}
               onChange={(event) =>
-                changeSettings({
+                onChangeSettings({
                   pageSize: PAGE_SIZES[event.target.selectedIndex]!,
                 })
               }
@@ -236,11 +269,59 @@ export function Classrooms() {
           <Pagination
             page={query.page}
             lastPage={lastPage}
-            onPageChange={(page) => void setQuery({ page }, { scroll: true })}
+            onPageChange={onPageChange}
           />
         </div>
       )}
     </>
+  );
+}
+
+/** Error state shown when loading the Student's Classrooms fails. */
+function ClassroomsLoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-2.5 px-6 py-12 text-center"
+    >
+      <span className="bg-destructive/10 text-destructive flex size-13 items-center justify-center rounded-full">
+        <CircleAlertIcon aria-hidden className="size-6" />
+      </span>
+      <h2 className="mt-1 text-xl font-bold">Couldn’t load your Classrooms</h2>
+      <p className="text-muted-foreground max-w-95 text-[15px] leading-5.5">
+        Check your connection, then try again.
+      </p>
+      <Button
+        variant="outline"
+        className="border-input bg-card mt-2 h-11 px-4.5 text-[15px] font-bold"
+        onClick={onRetry}
+      >
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+/** First-time empty state shown before the Student has joined any Classroom. */
+function ClassroomsEmptyState({ onJoin }: { onJoin: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+      <span className="bg-sidebar-accent text-primary flex size-13 items-center justify-center rounded-full">
+        <SchoolIcon aria-hidden className="size-6" />
+      </span>
+      <h2 className="mt-1 text-xl font-bold">No Classrooms yet</h2>
+      <p className="text-muted-foreground max-w-90 text-[15px] leading-5.5">
+        Ask your teacher for a Join code, then join your Section here.
+      </p>
+      <Button
+        type="button"
+        className="mt-2 h-11 gap-2 rounded-lg px-4.5 text-[15px] font-bold"
+        onClick={onJoin}
+      >
+        <PlusIcon aria-hidden className="size-4.5" />
+        Join a Classroom
+      </Button>
+    </div>
   );
 }
 

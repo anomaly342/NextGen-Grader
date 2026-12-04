@@ -1,3 +1,4 @@
+import { API_ERROR_CODE, type KnownErrorCode } from '@repo/lib/api/error-codes';
 import { parsePageNumber } from '@repo/lib/url/page-number';
 import {
   createParser,
@@ -17,6 +18,17 @@ export const DEFAULT_PAGE_SIZE = 10;
 
 /** How many Classrooms a page of My Classrooms can hold. */
 export const PAGE_SIZES = [10, 20, 50, 100] as const;
+
+/** How many characters a Join code has. */
+export const JOIN_CODE_LENGTH = 5;
+
+/** API error codes from `POST /classrooms/join` that belong under the Join code input. */
+const JOIN_FIELD_ERROR_CODES: readonly KnownErrorCode[] = [
+  API_ERROR_CODE.JOIN_CODE_INVALID,
+  API_ERROR_CODE.JOINING_CLOSED,
+  API_ERROR_CODE.CLASSROOM_CLOSED,
+  API_ERROR_CODE.ALREADY_ENROLLED,
+];
 
 /** The page size a text asks for, or null for anything but the four offered. */
 function parsePageSize(text: string): (typeof PAGE_SIZES)[number] | null {
@@ -134,4 +146,14 @@ function parseSavedSettings(
     ),
     pageSize: parseText(CLASSROOMS_SETTING_PARSERS.pageSize, saved.pageSize),
   };
+}
+
+/** Removes whitespace, uppercases, and caps a typed or pasted Join code at five characters. */
+export function normalizeJoinCode(raw: string): string {
+  return raw.replace(/\s+/g, '').toUpperCase().slice(0, JOIN_CODE_LENGTH);
+}
+
+/** Whether a `POST /classrooms/join` error code shows under the Join code input instead of above it. */
+export function isJoinFieldErrorCode(code: KnownErrorCode | null): boolean {
+  return code !== null && JOIN_FIELD_ERROR_CODES.includes(code);
 }

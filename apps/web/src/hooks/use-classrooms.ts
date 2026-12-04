@@ -6,6 +6,9 @@ import type { ModelRow } from '@repo/prisma';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import type { ClassroomsQuery } from '@/lib/classrooms';
 
+/** Prefix of every My Classrooms query key, used to invalidate the list after joining. */
+export const CLASSROOMS_QUERY_KEY = ['classrooms'] as const;
+
 /** One Classroom in a Student's My Classrooms. */
 export type ClassroomListItem = Pick<
   ModelRow<'Classroom'>,
@@ -33,7 +36,7 @@ export interface ClassroomsPage extends PageOfList {
  */
 export function useClassrooms(query: ClassroomsQuery | null) {
   const { data, isPlaceholderData, isLoadingError, refetch } = useQuery({
-    queryKey: ['classrooms', query],
+    queryKey: [...CLASSROOMS_QUERY_KEY, query],
     queryFn:
       query === null
         ? skipToken
