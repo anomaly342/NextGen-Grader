@@ -35,11 +35,12 @@ ready when its log says "successfully started" (a grep for `error` matches "Foun
 2. For a list that needs data, run a local seeder from `packages/prisma/src/seeds/` (gitignored, local only), e.g.
    `bun src/seeds/my-classrooms.ts <student email>` in `packages/prisma`. It writes to the `DATABASE_URL` in
    `packages/prisma/.env`.
-3. Walk each state the ticket names: controls, URL after each change, Back, keyboard focus. Read values with `eval` and
-   look with `screenshot`.
+3. Walk each state the ticket names: controls, URL after each change, Back, keyboard focus. Use `getByRole('main')` when
+   `snapshot main` matches more than one element. Read values with `eval` and look with `screenshot` (if Browser MCP
+   `screenshot` times out, use the headless harness below).
 4. Close the tab.
 
-States the real API will not produce (a 500, a never-ending request) need the fake API in
+For interactive Browser MCP checks of states the real API will not produce (a 500, a never-ending request), run
 `apps/web/scripts/visual/fake-api.mjs` (gitignored; its header lists the cookie values) behind a production build, since
 a second `next dev` refuses to start. From `apps/web`: run the fake API with `PORT=4100`, then
 `API_INTERNAL_URL=http://localhost:4100 next build` (the `/api` rewrite is fixed at build time) and
@@ -47,5 +48,15 @@ a second `next dev` refuses to start. From `apps/web`: run the fake API with `PO
 port) overrides a cookie set from JS. Set the test cookie with `document.cookie`, and delete it and stop both servers
 afterwards. Never touch the user's own `localhost` cookies.
 
-Chrome windows do not go below about 500px wide. For the 390px layout, use Chrome's device toolbar if the user can open
-it, or say the width was not checked.
+## Headless screenshots (390px and desktop)
+
+Chrome windows do not go below about 500px wide. For exact 390px and desktop screenshots — or when Browser MCP
+`screenshot` times out — use the local headless Chrome harness in `apps/web/scripts/visual/` (gitignored):
+
+- Run from `apps/web` with Node (not Bun): `node scripts/visual/run.mjs scripts/visual/scenarios/<name>.json` (add
+  `--no-build` to reuse an existing fake-API build).
+- `run.mjs` starts `fake-api.mjs` on `4100`, builds and starts `apps/web` on `3123`, runs `shoot.mjs` in headless Chrome
+  at each scenario's exact width (including `390`), saves PNGs to `apps/web/scripts/visual/shots/`, and stops both
+  servers.
+- Read the header comments in `run.mjs` and `shoot.mjs` for scenario JSON fields (`url`, `width`, `height`, `cookie`,
+  `steps`) and `--baseline <dir>` comparisons.

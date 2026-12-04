@@ -14,6 +14,7 @@ packages/prisma/.cursor
 packages/prisma/.devin
 packages/prisma/src/prisma/contract.json
 packages/prisma/src/prisma/contract.d.ts
+packages/prisma/src/seeds
 apps/web/scripts/visual
 apps/web/next-env.d.ts
 
