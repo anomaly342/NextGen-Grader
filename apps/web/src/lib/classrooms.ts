@@ -1,10 +1,10 @@
+import { parsePageNumber } from '@repo/lib/url/page-number';
 import {
   createParser,
   parseAsStringLiteral,
   type inferParserType,
   type SingleParser,
 } from 'nuqs';
-import { parsePageNumber } from '@/lib/page-number';
 
 /** What My Classrooms can be sorted by. */
 const CLASSROOMS_SORTS = ['term', 'courseCode', 'name', 'joinedAt'] as const;

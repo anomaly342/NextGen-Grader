@@ -1,3 +1,4 @@
+import type { PageOfList } from '@repo/lib/url/page-number';
 import { parsePathId } from '@repo/lib/url/parse-path-id';
 import type { ModelRow } from '@repo/prisma';
 import { cacheLife } from 'next/cache';
@@ -9,6 +10,9 @@ import { ServerClient } from '@/lib/server-client';
  * What a Student reads on their Section page, for its server components.
  * Server-only: never import it from a client component (its types are fine).
  */
+
+/** How many classmates one page of the People tab holds. */
+const CLASSMATES_PAGE_SIZE = 20;
 
 /** A Classroom as an enrolled Student sees it (`GET /classrooms/:id`). */
 export type StudentClassroom = Pick<
@@ -27,21 +31,26 @@ export type StudentClassroom = Pick<
   readonly sectionNumber: ModelRow<'Section'>['number'];
 };
 
-/** A teacher as a Student sees them. */
-export type TeacherProfile = Pick<ModelRow<'User'>, 'name' | 'avatarUrl'>;
+/** A teacher or classmate on the People tab: photo and Display name only. */
+export type SectionPerson = Pick<ModelRow<'User'>, 'name' | 'avatarUrl'>;
 
 /** Who runs the Classroom and who teaches the Student's Section (`GET /classrooms/:id/teachers`). */
 export interface StudentTeachers {
-  readonly classroomTeachers: readonly TeacherProfile[];
+  readonly classroomTeachers: readonly SectionPerson[];
   /** May be empty. */
-  readonly sectionTeachers: readonly TeacherProfile[];
+  readonly sectionTeachers: readonly SectionPerson[];
+}
+
+/** One page of a Student's own Section's classmates (`GET /classrooms/:id/sections/:n/students`). */
+export interface ClassmatesPage extends PageOfList {
+  readonly items: readonly SectionPerson[];
 }
 
 /**
  * The Classroom whose id is `classroomId` (the URL's text), as the signed-in
  * Student sees it. Shows the not-found page when the id is not one the API
  * accepts or the API answers 404 `CLASSROOM_NOT_FOUND`. One request per page
- * request: the Section layout and the Overview tab share it (see
+ * request: the Section layout and the Overview/People tabs share it (see
  * `fetchStudentClassroom`).
  */
 export async function getStudentClassroom(
@@ -85,4 +94,25 @@ export async function getStudentTeachers(
   const teachers = await new ServerClient(cookie).getTeachers(id);
   if (!teachers) notFound();
   return teachers;
+}
+
+/**
+ * One page of the signed-in Student's classmates in `sectionNumber` (always
+ * from the API's Classroom answer, never from the URL). Shows the not-found
+ * page when the API answers 404 `CLASSROOM_NOT_FOUND`.
+ */
+export async function getStudentClassmates(
+  classroomId: ModelRow<'Classroom'>['id'],
+  sectionNumber: ModelRow<'Section'>['number'],
+  page: number,
+): Promise<ClassmatesPage> {
+  const cookie = (await headers()).get('cookie');
+  const classmates = await new ServerClient(cookie).getClassmates(
+    classroomId,
+    sectionNumber,
+    page,
+    CLASSMATES_PAGE_SIZE,
+  );
+  if (!classmates) notFound();
+  return classmates;
 }

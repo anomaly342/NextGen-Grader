@@ -1,5 +1,6 @@
 'use client';
 
+import { getLastPage, getPageToMoveTo } from '@repo/lib/url/page-number';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/lib/utils';
 import { NativeSelect, NativeSelectOption } from '@repo/ui/native-select';
@@ -22,7 +23,6 @@ import {
   type ClassroomsQuery,
   type ClassroomsSettings,
 } from '@/lib/classrooms';
-import { getLastPage, getPageToMoveTo } from '@/lib/page-number';
 
 /** shadcn's select is 32px tall; the repo's touch targets are 44px. */
 const SELECT_SIZE_CLASS =

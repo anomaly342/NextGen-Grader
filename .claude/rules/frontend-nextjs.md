@@ -26,9 +26,10 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   On `/classrooms/<id>`, `…/sections/<n>` and `…/sections/<n>/<tab>` it also keeps a Student on their own Section, on
   that tab (Overview when none), with one `GET /classrooms/:id/my-section`; when that fails it rewrites to the Section
   route, which shows not-found or the error page. The Section layout loads only the frame (`GET /classrooms/:id`); each
-  tab's page loads its own data (Overview shares the layout's request through `'use cache: private'`, People calls
-  `GET /classrooms/:id/teachers`), so a tab click loads that tab only. Hide the Practice tab when the Classroom is
-  all-mandatory.
+  tab's page loads its own data (Overview and People share the layout's `GET /classrooms/:id` through
+  `'use cache: private'`, and People also calls `GET /classrooms/:id/teachers` and
+  `GET /classrooms/:id/sections/:n/students`), so a tab click loads that tab only. Hide the Practice tab when the
+  Classroom is all-mandatory.
 - The exam-room network does not route to the Classroom host. That filter is outside this repo.
 
 ## Data

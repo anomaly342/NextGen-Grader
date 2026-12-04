@@ -2,6 +2,7 @@ import { ApiError } from '@repo/lib/api/api-error';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { parseUser } from '@/lib/parse-user';
 import type {
+  ClassmatesPage,
   StudentClassroom,
   StudentTeachers,
 } from '@/lib/student-classroom';
@@ -48,32 +49,41 @@ export class ServerClient {
    * `CLASSROOM_NOT_FOUND` (no such Classroom, or no Enrollment in it).
    * Throws ApiError on any other failure.
    */
-  async getClassroom(
+  getClassroom(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<StudentClassroom | null> {
-    try {
-      return await this.getJson<StudentClassroom>(`/classrooms/${classroomId}`);
-    } catch (error) {
-      if (isClassroomNotFound(error)) return null;
-      throw error;
-    }
+    return this.getClassroomResource<StudentClassroom>(
+      `/classrooms/${classroomId}`,
+    );
   }
 
   /**
    * The teachers of the Classroom as the signed-in Student sees them, or
    * null on 404 `CLASSROOM_NOT_FOUND`. Throws ApiError on any other failure.
    */
-  async getTeachers(
+  getTeachers(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<StudentTeachers | null> {
-    try {
-      return await this.getJson<StudentTeachers>(
-        `/classrooms/${classroomId}/teachers`,
-      );
-    } catch (error) {
-      if (isClassroomNotFound(error)) return null;
-      throw error;
-    }
+    return this.getClassroomResource<StudentTeachers>(
+      `/classrooms/${classroomId}/teachers`,
+    );
+  }
+
+  /**
+   * One page of the signed-in Student's own Section's classmates, or null on
+   * 404 `CLASSROOM_NOT_FOUND`. Throws ApiError on any other failure.
+   */
+  getClassmates(
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+    page: number,
+    pageSize: number,
+  ): Promise<ClassmatesPage | null> {
+    return this.getClassroomResource<ClassmatesPage>(
+      `/classrooms/${classroomId}/sections/${sectionNumber}/students?${new URLSearchParams(
+        { page: String(page), pageSize: String(pageSize) },
+      ).toString()}`,
+    );
   }
 
   /**
@@ -83,11 +93,16 @@ export class ServerClient {
   async getMySectionNumber(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<ModelRow<'Section'>['number'] | null> {
+    const answer = await this.getClassroomResource<{
+      sectionNumber: ModelRow<'Section'>['number'];
+    }>(`/classrooms/${classroomId}/my-section`);
+    return answer?.sectionNumber ?? null;
+  }
+
+  /** The JSON body of a Classroom GET, or null on 404 `CLASSROOM_NOT_FOUND`. */
+  private async getClassroomResource<Body>(path: string): Promise<Body | null> {
     try {
-      const { sectionNumber } = await this.getJson<{
-        sectionNumber: ModelRow<'Section'>['number'];
-      }>(`/classrooms/${classroomId}/my-section`);
-      return sectionNumber;
+      return await this.getJson<Body>(path);
     } catch (error) {
       if (isClassroomNotFound(error)) return null;
       throw error;

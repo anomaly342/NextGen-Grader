@@ -1,10 +1,10 @@
 'use client';
 
 import { apiRequest } from '@repo/lib/api/browser-client';
+import type { PageOfList } from '@repo/lib/url/page-number';
 import type { ModelRow } from '@repo/prisma';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import type { ClassroomsQuery } from '@/lib/classrooms';
-import type { PageOfList } from '@/lib/page-number';
 
 /** One Classroom in a Student's My Classrooms. */
 export type ClassroomListItem = Pick<
