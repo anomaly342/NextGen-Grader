@@ -3,7 +3,7 @@ import type { User } from '@repo/prisma';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { createServerClient } from '@/lib/server-client';
+import { ServerClient } from '@/lib/server-client';
 
 /**
  * The current User for server components. Server-only: never import it from a
@@ -17,7 +17,7 @@ import { createServerClient } from '@/lib/server-client';
  */
 export const getCurrentUser = cache(async (): Promise<User | null> => {
   const cookie = (await headers()).get('cookie');
-  return createServerClient(cookie).getMe();
+  return new ServerClient(cookie).getMe();
 });
 
 /**

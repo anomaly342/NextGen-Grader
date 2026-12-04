@@ -23,7 +23,12 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   `/problems/[problemId]`. No Classroom or Teacher routes.
 - Middleware on `apps/web` calls `GET /auth/me` via the server-only client: no session or 401 → `/login?next=<path>`;
   credential setup unfinished → `/setup`; a finished User on `/login` or `/setup` → `/`. It does not handle an Examinee.
-  Hide the Practice tab when the Classroom is all-mandatory.
+  On `/classrooms/<id>`, `…/sections/<n>` and `…/sections/<n>/<tab>` it also keeps a Student on their own Section, on
+  that tab (Overview when none), with one `GET /classrooms/:id/my-section`; when that fails it rewrites to the Section
+  route, which shows not-found or the error page. The Section layout loads only the frame (`GET /classrooms/:id`); each
+  tab's page loads its own data (Overview shares the layout's request through `'use cache: private'`, People calls
+  `GET /classrooms/:id/teachers`), so a tab click loads that tab only. Hide the Practice tab when the Classroom is
+  all-mandatory.
 - The exam-room network does not route to the Classroom host. That filter is outside this repo.
 
 ## Data

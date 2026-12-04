@@ -1,12 +1,11 @@
 import { ApiError } from '@repo/lib/api/api-error';
+import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { parseUser } from '@/lib/parse-user';
-import type { User } from '@repo/prisma';
-
-/**
- * The server-only client, for the proxy (middleware) and server components.
- * It is the only code that knows the Nest host (`API_INTERNAL_URL`) and it
- * forwards the incoming request's cookies. Never import it from a client component.
- */
+import type {
+  StudentClassroom,
+  StudentTeachers,
+} from '@/lib/student-classroom';
+import type { ModelRow, User } from '@repo/prisma';
 
 /** Same default as `next.config`'s `/api` rewrite. */
 const DEFAULT_API_INTERNAL_URL = 'http://localhost:4000';
@@ -15,29 +14,106 @@ const DEFAULT_API_INTERNAL_URL = 'http://localhost:4000';
 const API_PREFIX = '/api/v1';
 
 /**
- * A client that sends `cookie` (the incoming request's `Cookie` header) with
- * every call. Proxy: `request.headers.get('cookie')`. Server component:
- * `(await headers()).get('cookie')`.
+ * The server-only client, for the proxy (middleware) and server components.
+ * It is the only code that knows the Nest host (`API_INTERNAL_URL`), and it
+ * sends the incoming request's cookies with every call. Never import it from
+ * a client component.
  */
-export function createServerClient(cookie: string | null) {
-  const baseUrl = (
+export class ServerClient {
+  private readonly baseUrl = (
     process.env['API_INTERNAL_URL'] ?? DEFAULT_API_INTERNAL_URL
   ).replace(/\/+$/, '');
 
-  return {
-    /**
-     * The signed-in User, or null when there is no cookie or the session is
-     * not current (401 `NOT_SIGNED_IN`). Throws ApiError on any other failure.
-     */
-    async getMe(): Promise<User | null> {
-      if (!cookie) return null;
-      const res = await fetch(`${baseUrl}${API_PREFIX}/auth/me`, {
-        headers: { cookie },
-        cache: 'no-store',
-      });
-      if (res.status === 401) return null;
-      if (!res.ok) throw await ApiError.fromResponse(res);
-      return parseUser(await res.json());
-    },
-  };
+  /**
+   * `cookie` is the incoming request's `Cookie` header. Proxy:
+   * `request.headers.get('cookie')`. Server component:
+   * `(await headers()).get('cookie')`.
+   */
+  constructor(private readonly cookie: string | null) {}
+
+  /**
+   * The signed-in User, or null when there is no cookie or the session is
+   * not current (401 `NOT_SIGNED_IN`). Throws ApiError on any other failure.
+   */
+  async getMe(): Promise<User | null> {
+    if (!this.cookie) return null;
+    const res = await this.get('/auth/me');
+    if (res.status === 401) return null;
+    if (!res.ok) throw await ApiError.fromResponse(res);
+    return parseUser(await res.json());
+  }
+
+  /**
+   * The Classroom as the signed-in Student sees it, or null on 404
+   * `CLASSROOM_NOT_FOUND` (no such Classroom, or no Enrollment in it).
+   * Throws ApiError on any other failure.
+   */
+  async getClassroom(
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<StudentClassroom | null> {
+    try {
+      return await this.getJson<StudentClassroom>(`/classrooms/${classroomId}`);
+    } catch (error) {
+      if (isClassroomNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The teachers of the Classroom as the signed-in Student sees them, or
+   * null on 404 `CLASSROOM_NOT_FOUND`. Throws ApiError on any other failure.
+   */
+  async getTeachers(
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<StudentTeachers | null> {
+    try {
+      return await this.getJson<StudentTeachers>(
+        `/classrooms/${classroomId}/teachers`,
+      );
+    } catch (error) {
+      if (isClassroomNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The number of the signed-in Student's Section in the Classroom, or null
+   * on 404 `CLASSROOM_NOT_FOUND`. Throws ApiError on any other failure.
+   */
+  async getMySectionNumber(
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<ModelRow<'Section'>['number'] | null> {
+    try {
+      const { sectionNumber } = await this.getJson<{
+        sectionNumber: ModelRow<'Section'>['number'];
+      }>(`/classrooms/${classroomId}/my-section`);
+      return sectionNumber;
+    } catch (error) {
+      if (isClassroomNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /** The JSON body of a GET of `path`. Throws ApiError when the answer is not 2xx. */
+  private async getJson<Body>(path: string): Promise<Body> {
+    const res = await this.get(path);
+    if (!res.ok) throw await ApiError.fromResponse(res);
+    return (await res.json()) as Body;
+  }
+
+  /** A GET of `path` under Nest's prefix, with the cookie and never cached. */
+  private get(path: string): Promise<Response> {
+    return fetch(`${this.baseUrl}${API_PREFIX}${path}`, {
+      headers: this.cookie ? { cookie: this.cookie } : {},
+      cache: 'no-store',
+    });
+  }
+}
+
+/** Whether `error` is the API's 404 `CLASSROOM_NOT_FOUND`: no such Classroom, or no Enrollment in it. */
+function isClassroomNotFound(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.code === API_ERROR_CODE.CLASSROOM_NOT_FOUND
+  );
 }

@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Keep a visited page in the browser's router cache for 5 minutes (Next's default is 0, which
+    // reloads it on every visit), so switching back to a Section tab shows it without a request.
+    // A reload, or `router.refresh()` after a change, still loads it fresh.
+    staleTimes: { dynamic: 300 },
+  },
   turbopack: {
     rules: {
       '*.css': {

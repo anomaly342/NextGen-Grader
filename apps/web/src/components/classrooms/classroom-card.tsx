@@ -7,6 +7,7 @@ import { cn } from '@repo/ui/lib/utils';
 import { CalendarIcon, LockIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ClassroomListItem } from '@/hooks/use-classrooms';
+import { getSectionPath } from '@/lib/section-path';
 
 /** Background and language color of an open Classroom's card. */
 const TINTS = [
@@ -19,7 +20,7 @@ const TINTS = [
 
 /** One Classroom in My Classrooms; the whole card opens the Student's own Section. */
 export function ClassroomCard({ classroom }: { classroom: ClassroomListItem }) {
-  const { id, courseCode, name, language, sectionNumber } = classroom;
+  const { courseCode, name, language, sectionNumber } = classroom;
   const isClosed = classroom.closedAt !== null;
   const term = getTermLabel(classroom.academicYear, classroom.semester);
   const languageLabel = getLanguageLabel(language);
@@ -29,7 +30,7 @@ export function ClassroomCard({ classroom }: { classroom: ClassroomListItem }) {
 
   return (
     <Link
-      href={`/classrooms/${id}/sections/${sectionNumber}`}
+      href={getSectionPath(classroom, 'overview')}
       aria-label={`${courseCode} ${name}, ${term}, ${languageLabel}, Section ${sectionNumber}${isClosed ? ', closed' : ''}`}
       className={cn(
         'focus-visible:ring-ring/50 flex w-full flex-col overflow-hidden rounded-xl border transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:outline-none',

@@ -1,18 +1,66 @@
 import { getAuthRedirect } from '@repo/lib/auth/auth-redirect';
+import { parsePathId } from '@repo/lib/url/parse-path-id';
 import { NextResponse, type NextRequest } from 'next/server';
-import { createServerClient } from '@/lib/server-client';
+import { getSectionPath } from '@/lib/section-path';
+import { ServerClient } from '@/lib/server-client';
+
+/**
+ * A Classroom URL a Student opens: `/classrooms/<id>`, `…/sections/<n>` or
+ * `…/sections/<n>/<tab>`. Captures the id, the number and the tab as URL text.
+ */
+const CLASSROOM_PATH_PATTERN =
+  /^\/classrooms\/([^/]+)(?:\/sections\/([^/]+)(?:\/(overview|people))?)?$/;
 
 /**
  * Checks every page navigation against `GET /auth/me` and sends the User to
- * `/login`, `/setup`, `/` or their landing page as `getAuthRedirect` decides.
- * It only routes; the API still checks the session on every call.
+ * `/login`, `/setup`, `/` or their landing page as `getAuthRedirect` decides,
+ * then keeps a Student on their own Section of a Classroom. It only routes;
+ * the API still checks the session on every call.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  const user = await createServerClient(request.headers.get('cookie')).getMe();
+  const client = new ServerClient(request.headers.get('cookie'));
+  const user = await client.getMe();
   const redirectPath = getAuthRedirect({ pathname, search, user });
-  if (redirectPath === null) return NextResponse.next();
-  return NextResponse.redirect(new URL(redirectPath, request.url));
+  if (redirectPath !== null) {
+    return NextResponse.redirect(new URL(redirectPath, request.url));
+  }
+  const match = CLASSROOM_PATH_PATTERN.exec(pathname);
+  if (!match) return NextResponse.next();
+  return sendToOwnSection(request, client, match);
+}
+
+/**
+ * The Student's own Section, on the tab the URL names (Overview when none),
+ * from one `GET /classrooms/:id/my-section`: the request goes on when the URL
+ * is already that, else a redirect. When the number does not load (an id the
+ * API refuses, 404, any other failure), the Section route renders this URL
+ * instead, so its not-found or error page shows here.
+ */
+async function sendToOwnSection(
+  request: NextRequest,
+  client: ServerClient,
+  match: RegExpExecArray,
+): Promise<NextResponse> {
+  // The pattern always captures the id; the number and the tab are optional.
+  const [pathname, classroomId = '', sectionNumber = '0', tab] = match;
+  const tabToShow = tab === 'people' ? 'people' : 'overview';
+  const id = parsePathId(classroomId);
+  if (id !== null) {
+    // Any failure is left to the Section route, which loads the Classroom and shows it.
+    const ownNumber = await client.getMySectionNumber(id).catch(() => null);
+    if (ownNumber !== null) {
+      const ownPath = getSectionPath(
+        { id, sectionNumber: ownNumber },
+        tabToShow,
+      );
+      if (ownPath === pathname) return NextResponse.next();
+      return NextResponse.redirect(new URL(ownPath, request.url));
+    }
+  }
+  // Section 0 never exists; the Section route shows not-found or the error before it checks the number.
+  const sectionPath = `/classrooms/${classroomId}/sections/${sectionNumber}/${tabToShow}`;
+  return NextResponse.rewrite(new URL(sectionPath, request.url));
 }
 
 /** Which requests the proxy runs on. */

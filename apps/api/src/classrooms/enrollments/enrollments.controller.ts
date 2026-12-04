@@ -33,6 +33,7 @@ import { ClassroomStudentsPageDto } from './dto/classroom-students-page.dto';
 import { JoinClassroomDto } from './dto/join-classroom.dto';
 import { JoinedClassroomDto } from './dto/joined-classroom.dto';
 import { MoveStudentDto } from './dto/move-student.dto';
+import { MySectionDto } from './dto/my-section.dto';
 import { SectionStudentsPageDto } from './dto/section-students-page.dto';
 import { EnrollmentsService } from './enrollments.service';
 
@@ -79,6 +80,27 @@ export class EnrollmentsController {
     @Body() { joinCode }: JoinClassroomDto,
   ): Promise<JoinedClassroomDto> {
     return this.enrollmentsService.joinClassroom(sessionUser.id, joinCode);
+  }
+
+  /** A Student finds out which Section of the Classroom they are in. */
+  @Get(':id/my-section')
+  @Roles([Role.STUDENT])
+  @ApiOperation({
+    summary: 'Get my Section number',
+    description:
+      'Students only, open or closed. The number of the Section the caller is enrolled in; nothing else.',
+  })
+  @ApiOkResponse({ type: MySectionDto })
+  @ApiResponse({
+    status: 404,
+    description: 'No such Classroom, or the caller has no Enrollment in it.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  getMySection(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+  ): Promise<MySectionDto> {
+    return this.enrollmentsService.getMySection(sessionUser.id, classroomId);
   }
 
   /** A ClassroomTeacher lists every Student of the Classroom. */
