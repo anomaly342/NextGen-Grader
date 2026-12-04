@@ -13,6 +13,7 @@ import { PrismaService } from '@/prisma/prisma.service';
 import type { ClassmatesPageDto } from './dto/classmates-page.dto';
 import type { ClassroomStudentsPageDto } from './dto/classroom-students-page.dto';
 import type { JoinedClassroomDto } from './dto/joined-classroom.dto';
+import type { MySectionDto } from './dto/my-section.dto';
 import type { SectionStudentsPageDto } from './dto/section-students-page.dto';
 import {
   ENROLLMENT_CLASSROOM_FOREIGN_KEY,
@@ -24,6 +25,32 @@ import {
 @Injectable()
 export class EnrollmentsService {
   constructor(private readonly prismaService: PrismaService) {}
+
+  /**
+   * The number of the Section the Student is enrolled in. 404
+   * CLASSROOM_NOT_FOUND when the Classroom does not exist or the Student has
+   * no Enrollment in it.
+   */
+  async getMySection(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<MySectionDto> {
+    const enrollment = await this.prismaService.Enrollment.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('section', (section) => section.select('number'))
+      .first();
+    if (!enrollment) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    // `section` is never null: `sectionId` is a required foreign key.
+    return { sectionNumber: enrollment.section!.number };
+  }
 
   /**
    * Enrolls the Student in the Section that has `typedJoinCode`, trimmed and in any case.

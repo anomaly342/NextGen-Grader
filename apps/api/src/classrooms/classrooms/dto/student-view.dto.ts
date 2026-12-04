@@ -1,8 +1,6 @@
 import { Language, Semester, type ModelRow } from '@repo/prisma';
 import { ApiProperty } from '@nestjs/swagger';
-import { TeacherContactDto } from './teacher-contact.dto';
-
-/** Response of GET /classrooms/:id for an enrolled Student: no Join codes, and nothing that tells who the owner is. */
+/** Response of GET /classrooms/:id for an enrolled Student: no Join codes, no teachers, and nothing that tells who the owner is. */
 export class StudentViewDto implements Pick<
   ModelRow<'Classroom'>,
   | 'id'
@@ -49,17 +47,4 @@ export class StudentViewDto implements Pick<
     description: 'The Section the Student is enrolled in.',
   })
   readonly sectionNumber!: number;
-
-  @ApiProperty({
-    type: [TeacherContactDto],
-    description: 'In the order they joined.',
-  })
-  readonly classroomTeachers!: readonly TeacherContactDto[];
-
-  @ApiProperty({
-    type: [TeacherContactDto],
-    description:
-      'The Section teachers of that Section, in the order they were added.',
-  })
-  readonly sectionTeachers!: readonly TeacherContactDto[];
 }

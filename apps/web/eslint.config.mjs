@@ -32,6 +32,30 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // One place copes with storage that is unavailable or holds broken JSON.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/hooks/use-local-storage.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'localStorage',
+          message:
+            "Read and write browser storage through useLocalStorage ('src/hooks/use-local-storage.ts').",
+        },
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'window',
+          property: 'localStorage',
+          message:
+            "Read and write browser storage through useLocalStorage ('src/hooks/use-local-storage.ts').",
+        },
+      ],
+    },
+  },
+  {
     // A later no-restricted-imports replaces the earlier one, so repeat UI_COMPONENTS_IMPORT.
     files: ['src/components/**/*.{ts,tsx}'],
     rules: {
@@ -66,6 +90,20 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // Last, so it wins: a test file outside src/tests/ is reported once, on the whole file.
+    files: ['**/*.test.{ts,tsx}'],
+    ignores: ['src/tests/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Program',
+          message: "Unit tests belong in 'src/tests/'.",
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -73,6 +111,8 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // Local gitignored headless screenshot harness:
+    'scripts/visual/**',
   ]),
 ]);
 

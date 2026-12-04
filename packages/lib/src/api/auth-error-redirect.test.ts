@@ -76,6 +76,18 @@ describe('redirectOnAuthError', () => {
     expect(location.assigned).toEqual([]);
   });
 
+  test('leaves 403 FORBIDDEN, which is not an auth error, to the caller', () => {
+    const inputError = new ApiError(403, { code: 'FORBIDDEN' });
+    const location = fakeLocation('/classrooms');
+    const cache = fakeCache();
+
+    const actualRedirected = redirectOnAuthError(inputError, cache, location);
+
+    expect(actualRedirected).toBe(false);
+    expect(location.assigned).toEqual([]);
+    expect(cache.isCleared).toBe(false);
+  });
+
   test('leaves any other error to the caller', () => {
     const inputError = new ApiError(409, { code: 'USERNAME_TAKEN' });
     const location = fakeLocation('/account');

@@ -84,23 +84,42 @@ describe('getAuthRedirect', () => {
       ).toBe('/');
     });
 
-    test('sends / to /classrooms, for Students and Teachers alike', () => {
+    test('sends / to /classrooms for a Student and to /account for a Teacher', () => {
       expect(
         getAuthRedirect({ pathname: '/', search: '', user: student }),
       ).toBe('/classrooms');
       expect(
         getAuthRedirect({ pathname: '/', search: '', user: teacher }),
-      ).toBe('/classrooms');
+      ).toBe('/account');
     });
 
-    test('lets any Classroom page through', () => {
+    test.each([
+      ['/classrooms', ''],
+      ['/classrooms', '?sort=name'],
+      ['/classrooms/5', ''],
+      ['/classrooms/5/sections/2', '?page=2'],
+    ])('sends a Teacher on %s%s to /account', (pathname, search) => {
+      expect(getAuthRedirect({ pathname, search, user: teacher })).toBe(
+        '/account',
+      );
+    });
+
+    test('lets a Teacher open /classrooms-old, which is not under /classrooms', () => {
       expect(
         getAuthRedirect({
-          pathname: '/problems/1',
-          search: '?tab=statement',
-          user: student,
+          pathname: '/classrooms-old',
+          search: '',
+          user: teacher,
         }),
       ).toBeNull();
+    });
+
+    test.each([
+      ['/problems/1', '?tab=statement'],
+      ['/classrooms', '?sort=name'],
+      ['/classrooms/5/sections/2', ''],
+    ])('lets a Student open %s%s', (pathname, search) => {
+      expect(getAuthRedirect({ pathname, search, user: student })).toBeNull();
     });
   });
 });

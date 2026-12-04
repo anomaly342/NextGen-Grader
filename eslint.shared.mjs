@@ -1,6 +1,6 @@
 // no-restricted-syntax and no-restricted-imports entries shared by the workspaces' ESLint configs.
 
-const CODE_NAME = '/(^c|C)ode$/';
+const CODE_NAME = '/(^code$|ErrorCode$)/';
 const CODE_LITERAL = '/^[A-Z][A-Z0-9_]+$/';
 
 /** `x.code === 'SOME_CODE'` or `errorCode !== 'SOME_CODE'`, either way round. */
@@ -12,14 +12,14 @@ export const ERROR_CODE_COMPARISON = {
     `BinaryExpression[operator=/^[!=]==?$/][right.property.name=${CODE_NAME}][left.value=${CODE_LITERAL}]`,
   ].join(', '),
   message:
-    "Compare error codes against AUTH_ERROR_CODE from '@repo/lib/auth/error-codes', not a string.",
+    "Compare error codes against AUTH_ERROR_CODE ('@repo/lib/auth/error-codes') or API_ERROR_CODE ('@repo/lib/api/error-codes'), not a string.",
 };
 
 /** `{ code: 'SOME_CODE' }` in an error body the API throws. */
 export const ERROR_CODE_PROPERTY = {
   selector: `Property[key.name='code'][value.value=${CODE_LITERAL}]`,
   message:
-    "Throw with a code from AUTH_ERROR_CODE ('@repo/lib/auth/error-codes'), not a string.",
+    "Throw with a code from AUTH_ERROR_CODE ('@repo/lib/auth/error-codes') or API_ERROR_CODE ('@repo/lib/api/error-codes'), not a string.",
 };
 
 /** `interface FooProps` / `type FooProps` for a React component. */

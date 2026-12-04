@@ -1,6 +1,6 @@
 'use client';
 
-import { AUTH_ERROR_CODE } from '@repo/lib/auth/error-codes';
+import { AUTH_ERROR_CODE, isAuthErrorCode } from '@repo/lib/auth/error-codes';
 import { getErrorMessage } from '@repo/lib/auth/error-messages';
 import { Alert, AlertDescription } from '@repo/ui/alert';
 import { Button } from '@repo/ui/button';
@@ -77,7 +77,9 @@ export function LoginCard({
     isRateLimited && (isLockedOut || retryAfterSeconds === null);
   const hasOtherFormError = isLoginError && !isWrongPassword && !isRateLimited;
 
-  const bannerMessage = errorCode && getErrorMessage(errorCode);
+  // Anyone can edit the URL: a code that is not an auth error gets the general message.
+  const bannerMessage =
+    errorCode && getErrorMessage(isAuthErrorCode(errorCode) ? errorCode : null);
 
   return (
     <Card className="shadow-foreground/5 w-full max-w-105 gap-5 rounded-xl shadow-lg ring-0 [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">

@@ -16,7 +16,7 @@ Before reviewing a change, read `CODING_STANDARDS.md`.
 Leave work uncommitted for the user to review. Commit or push only when the user asks; running a skill or command whose
 steps commit (such as `/implement-spec`) counts as asking.
 
-Conventional Commits 1.0.0. Scopes: `api`, `web`, `prisma`, `ci`, `deps`, `docs`. Example:
+Conventional Commits 1.0.0. Scopes: `api`, `web`, `lib`, `prisma`, `ci`, `deps`, `docs`. Example:
 `feat(api): change username via PATCH /auth/username`
 
 ## Pull requests

@@ -50,6 +50,18 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   only the section for the query at hand. It imports `or` / `and` / `not`, which `apps/api` cannot; `fns` covers the
   first two: `.where((user, { fns }) => fns.or(user.email.ilike(p), user.name.ilike(p)))`. It leaves out that `upsert`
   compares the primary key unless `conflictOn` names the unique columns, and that `update: {}` keeps the existing row.
+- A filter with an optional condition is one `.where()` whose callback collects `conditions`, pushes the optional one
+  inside an `if`, and returns `fns.and(...conditions)`. A condition on a to-one relation's column is written
+  `relation.some(...)`; the reference shows it only on to-many:
+  ```ts
+  .where((classroomTeacher, { fns }) => {
+    const conditions = [classroomTeacher.userId.eq(userId)];
+    if (!includeClosed) {
+      conditions.push(classroomTeacher.classroom.some(({ closedAt }) => closedAt.isNull()));
+    }
+    return fns.and(...conditions);
+  })
+  ```
 - An `orderBy` shared by several models takes a `Pick` of `ModelOrderAccessor<'X'>` (the columns they share) and returns
   `OrderByItem`, both from `@repo/prisma`. A method call on a union of two models' queries fails to type-check (TS2349),
   so each model gets its own query. `orderByField` takes only the model's own columns, not a relation's.

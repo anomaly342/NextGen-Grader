@@ -9,13 +9,11 @@ import { Button } from '@repo/ui/button';
 import { Spinner } from '@repo/ui/spinner';
 import { CheckIcon, CircleAlertIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  setSubmitError,
-  useCredentialForm,
-} from '@/components/common/form/credential-form';
+import { useCredentialForm } from '@/components/common/form/credential-form';
 import { UsernameField } from '@/components/common/form/username-field';
 import { useChangeUsername } from '@/hooks/use-change-username';
 import { useCheckUsername } from '@/hooks/use-check-username';
+import { setSubmitError } from '@/lib/form';
 
 /**
  * The `/account` change-username form: a new username with the Credential

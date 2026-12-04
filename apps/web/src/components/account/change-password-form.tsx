@@ -10,12 +10,10 @@ import { Alert, AlertDescription } from '@repo/ui/alert';
 import { Button } from '@repo/ui/button';
 import { Spinner } from '@repo/ui/spinner';
 import { CheckIcon, CircleAlertIcon } from 'lucide-react';
-import {
-  setSubmitError,
-  useCredentialForm,
-} from '@/components/common/form/credential-form';
+import { useCredentialForm } from '@/components/common/form/credential-form';
 import { NewPasswordFields } from '@/components/common/form/new-password-fields';
 import { useChangePassword } from '@/hooks/use-change-password';
+import { setSubmitError } from '@/lib/form';
 
 /**
  * The `/account` change-password form: current password, new password with

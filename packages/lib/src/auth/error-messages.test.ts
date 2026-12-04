@@ -44,6 +44,21 @@ describe('getErrorMessage', () => {
     );
   });
 
+  test('explains why a Student cannot join', () => {
+    expect(getErrorMessage('JOIN_CODE_INVALID')).toBe(
+      'That code does not match any Section. Check it and try again.',
+    );
+    expect(getErrorMessage('JOINING_CLOSED')).toBe(
+      'Joining is closed for this Section. Ask your teacher.',
+    );
+    expect(getErrorMessage('CLASSROOM_CLOSED')).toBe(
+      'This Classroom is closed.',
+    );
+    expect(getErrorMessage('ALREADY_ENROLLED')).toBe(
+      'You are already in this Classroom.',
+    );
+  });
+
   test('falls back to a general message for an unknown or missing code', () => {
     const fallback = 'Something went wrong. Try again.';
     expect(getErrorMessage('SOMETHING_NEW')).toBe(fallback);

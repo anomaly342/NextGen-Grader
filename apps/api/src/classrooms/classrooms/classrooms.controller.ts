@@ -35,6 +35,7 @@ import { CreatedClassroomDto } from './dto/created-classroom.dto';
 import { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
 import { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
 import { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
+import { StudentTeachersDto } from './dto/student-teachers.dto';
 import { StudentViewDto } from './dto/student-view.dto';
 import { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import { UpdateClassroomDto } from './dto/update-classroom.dto';
@@ -87,7 +88,7 @@ export class ClassroomsController {
   @ApiOperation({
     summary: 'List my Classrooms',
     description:
-      'A Teacher gets the Classrooms where they are a ClassroomTeacher, a Student those where they have an Enrollment; closed ones included. ' +
+      'A Teacher gets the Classrooms where they are a ClassroomTeacher, a Student those where they have an Enrollment, each with their `sectionNumber`; closed ones too unless `includeClosed` is `false`. ' +
       '`term` sorts by academic year, then semester. Ties are broken by id, in the same `order`.',
   })
   @ApiOkResponse({ type: MyClassroomsPageDto })
@@ -105,7 +106,7 @@ export class ClassroomsController {
     summary: 'Open a Classroom',
     description:
       'For a ClassroomTeacher: every field, the ClassroomTeachers and the id and number of each Section; `ownerId` is the owner. ' +
-      'For an enrolled Student: the course fields, their Section number, the ClassroomTeachers and their Section teachers. ' +
+      'For an enrolled Student: the course fields and their Section number (the teachers: `GET /classrooms/:id/teachers`). ' +
       'Anyone else gets the same 404 as for a Classroom that does not exist.',
   })
   @ApiExtraModels(ClassroomTeacherViewDto, StudentViewDto)
@@ -127,6 +128,31 @@ export class ClassroomsController {
     @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<ClassroomTeacherViewDto | StudentViewDto> {
     return this.classroomsService.getClassroom(sessionUser.id, classroomId);
+  }
+
+  /** An enrolled Student lists who runs the Classroom and who teaches their Section. */
+  @Get(':id/teachers')
+  @Roles([Role.STUDENT])
+  @ApiOperation({
+    summary: 'List the teachers',
+    description:
+      "Students only, open or closed. The ClassroomTeachers and the Section teachers of the caller's Section, " +
+      'by Display name and avatar only; nothing tells who the owner is.',
+  })
+  @ApiOkResponse({ type: StudentTeachersDto })
+  @ApiResponse({
+    status: 404,
+    description: 'No such Classroom, or the caller has no Enrollment in it.',
+    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
+  })
+  listTeachers(
+    @CurrentUser() sessionUser: SessionUser,
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+  ): Promise<StudentTeachersDto> {
+    return this.classroomsService.listTeachersForStudent(
+      sessionUser.id,
+      classroomId,
+    );
   }
 
   /** A ClassroomTeacher changes a Classroom. */

@@ -41,6 +41,9 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - An object a function computes (a form validator's result, a mapper's output) reads at a glance. A short ternary for a
   key is fine. When a key's condition takes a second read, build the object with `if`s and one final `return`, and leave
   a key out instead of setting it to `undefined`.
+- Every local name earns its place. A query or value used once to build the next one goes inline. Destructure the fields
+  you use (`const { sort, order } = option`) and keep their names; when they clash with another binding, remove the
+  binding that is not needed rather than aliasing (`sort: chosenSort`).
 - Complete words, not abbreviations, except standard ones (`API`, `URL`, `i`, `j`, `err`, `ctx`, and `req`, `res`,
   `next` in middleware and guards).
 
@@ -67,6 +70,14 @@ in `.claude/rules/` and the linters, so they're not repeated here.
   two names in scope clash (`useLogout`'s `isBusy: isLoggingOut` beside another hook's `isBusy`).
 - A pure helper inside a component file is a module-level function that takes component state as parameters
   (`isShowingErrors(meta, hasTriedSubmit)`). The component body holds hooks, event handlers and JSX only.
+- A query hook takes every request value as a parameter (`useClassrooms(query)`) and returns TanStack's fields under
+  their own names, `refetch` included. Reading or writing URL state (`useQueryStates`) and an effect that reacts to the
+  data live in the component, not in the query hook.
+- Name a module and its exports after the resource or route it serves (`lib/classrooms.ts`, `useClassrooms`), not the
+  page's title ("My Classrooms"). One `lib/` module per area holds that area's rules; a helper that is not about the
+  area (JSON parsing, storage) lives with what needs it (`parseJsonObject` in `hooks/use-local-storage.ts`).
+- A component shadcn has is added with `bunx shadcn@latest add <name>` in `packages/ui`. Local edits to it stay small
+  and each has a reason (a lint rule, a repo UI rule); a lookalike written by hand is replaced by the shadcn one.
 
 ## apps/api only
 

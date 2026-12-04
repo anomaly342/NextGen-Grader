@@ -3,6 +3,8 @@ dist/
 .env
 src/prisma/contract.json
 src/prisma/contract.d.ts
+# Local dev seeders: they write to whatever DATABASE_URL points at.
+src/seeds/
 .agents
 .claude
 .cursor

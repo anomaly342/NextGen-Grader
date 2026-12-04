@@ -142,9 +142,10 @@ describe('GET /classrooms (e2e)', () => {
   });
 
   it('shows a Student exactly the Classrooms where they have an Enrollment, with when they got it', async () => {
-    // Given a Student enrolled in one of a Teacher's two Classrooms
+    // Given a Student enrolled in Section 2 of one of a Teacher's two Classrooms
     const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
     const inputId = await createClassroom(inputTeacher);
+    await createSection(inputTeacher, inputId);
     const inputSection = await createSection(inputTeacher, inputId);
     await createSection(inputTeacher, await createClassroom(inputTeacher));
     const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
@@ -158,7 +159,7 @@ describe('GET /classrooms (e2e)', () => {
     const actualResponse = await inputStudent
       .get('/api/classrooms')
       .expect(200);
-    // Then only that Classroom is there, with the same fields a Teacher gets
+    // Then only that Classroom is there, with their Section's number besides the fields a Teacher gets
     expect(actualResponse.body).toEqual({
       items: [
         {
@@ -167,6 +168,7 @@ describe('GET /classrooms (e2e)', () => {
           language: 'CPP17',
           closedAt: null,
           joinedAt: '2026-06-20T03:00:00.000Z',
+          sectionNumber: 2,
         },
       ],
       page: 1,
@@ -245,6 +247,66 @@ describe('GET /classrooms (e2e)', () => {
     },
   );
 
+  it.each(['TEACHER', 'STUDENT'] as const)(
+    'leaves closed Classrooms out of the items and the total with includeClosed=false (%s)',
+    async (inputRole) => {
+      // Given a User in five Classrooms, the third and fifth of which were closed
+      const inputMember = await signInSortableMember(inputRole);
+      const inputCloser = await signInClassroomTeacher(
+        e2e,
+        'closer.t@kmutnb.ac.th',
+        3,
+      );
+      await inputCloser.post('/api/classrooms/3/close').expect(200);
+      await e2e.app.get(PrismaService).ClassroomTeacher.create({
+        classroomId: 5,
+        userId: await getUserId(inputCloser),
+      });
+      await inputCloser.post('/api/classrooms/5/close').expect(200);
+      // When they list the second page of two without closed Classrooms
+      const actualResponse = await inputMember
+        .get('/api/classrooms')
+        .query({ includeClosed: 'false', pageSize: 2, page: 2 })
+        .expect(200);
+      // Then the page holds the last of the three open ones, and the total counts only those
+      expect(actualResponse.body).toMatchObject({
+        items: [{ id: 1, closedAt: null }],
+        page: 2,
+        pageSize: 2,
+        total: 3,
+      });
+    },
+  );
+
+  it.each(['TEACHER', 'STUDENT'] as const)(
+    'keeps closed Classrooms in the items and the total with includeClosed=true (%s)',
+    async (inputRole) => {
+      // Given a User in five Classrooms, the third of which was closed
+      const inputMember = await signInSortableMember(inputRole);
+      const inputCloser = await signInClassroomTeacher(
+        e2e,
+        'closer.t@kmutnb.ac.th',
+        3,
+      );
+      await inputCloser.post('/api/classrooms/3/close').expect(200);
+      // When they list the first page of two with closed Classrooms
+      const actualResponse = await inputMember
+        .get('/api/classrooms')
+        .query({ includeClosed: 'true', pageSize: 2 })
+        .expect(200);
+      // Then the closed one is on that page, and the total counts all five
+      expect(actualResponse.body).toMatchObject({
+        items: [
+          { id: 5, closedAt: null },
+          { id: 3, closedAt: '2026-11-01T09:00:00.000Z' },
+        ],
+        page: 1,
+        pageSize: 2,
+        total: 5,
+      });
+    },
+  );
+
   it('answers 401 NOT_SIGNED_IN without a session', async () => {
     // Given a device with no session
     // When it lists Classrooms
@@ -273,6 +335,27 @@ describe('GET /classrooms (e2e)', () => {
     // Then it is refused
     await inputTeacher.get('/api/classrooms').query(inputQuery).expect(400);
   });
+
+  it.each(
+    (['TEACHER', 'STUDENT'] as const).flatMap((inputRole) =>
+      ['', 'yes', 'TRUE', '1', '0'].map((inputValue) => ({
+        inputRole,
+        inputValue,
+      })),
+    ),
+  )(
+    'refuses includeClosed=$inputValue ($inputRole)',
+    async ({ inputRole, inputValue }) => {
+      // Given a User in Classrooms
+      const inputMember = await signInSortableMember(inputRole);
+      // When they list them with includeClosed neither true nor false
+      // Then it is refused
+      await inputMember
+        .get('/api/classrooms')
+        .query({ includeClosed: inputValue })
+        .expect(400);
+    },
+  );
 
   it('accepts the largest page size', async () => {
     // Given a Teacher

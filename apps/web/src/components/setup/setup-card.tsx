@@ -18,14 +18,12 @@ import { FieldGroup } from '@repo/ui/field';
 import { Separator } from '@repo/ui/separator';
 import { Spinner } from '@repo/ui/spinner';
 import { CircleAlertIcon } from 'lucide-react';
-import {
-  setSubmitError,
-  useCredentialForm,
-} from '@/components/common/form/credential-form';
+import { useCredentialForm } from '@/components/common/form/credential-form';
 import { UsernameField } from '@/components/common/form/username-field';
 import { useCheckUsername } from '@/hooks/use-check-username';
 import { useFinishSetup } from '@/hooks/use-finish-setup';
 import { useLogout } from '@/hooks/use-logout';
+import { setSubmitError } from '@/lib/form';
 
 /**
  * The `/setup` card (Credential setup): the signed-in University account with

@@ -26,6 +26,7 @@ import type { CreatedClassroomDto } from './dto/created-classroom.dto';
 import type { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
 import type { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
 import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
+import type { StudentTeachersDto } from './dto/student-teachers.dto';
 import type { StudentViewDto } from './dto/student-view.dto';
 import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
 import type { UpdateClassroomDto } from './dto/update-classroom.dto';
@@ -79,7 +80,7 @@ export class ClassroomsService {
 
   /**
    * One page of the Classrooms where a Teacher is a ClassroomTeacher, or where a
-   * Student has an Enrollment; closed ones included.
+   * Student has an Enrollment; closed ones too unless `includeClosed` is false.
    */
   listMyClassrooms(
     { id: userId, role }: SessionUser,
@@ -150,6 +151,64 @@ export class ClassroomsService {
         userId,
         ...user!,
       })),
+    };
+  }
+
+  /**
+   * The ClassroomTeachers and the Section teachers of the Student's own
+   * Section, open or closed. 404 CLASSROOM_NOT_FOUND when the Classroom does
+   * not exist or `userId` has no Enrollment in it.
+   */
+  async listTeachersForStudent(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<StudentTeachersDto> {
+    const enrollment = await this.prismaService.Enrollment.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('classroom', (classroom) =>
+        classroom.select('id').include('teachers', (teachers) =>
+          teachers
+            .select('id')
+            .include('user', (user) => user.select('name', 'avatarUrl'))
+            .orderBy([
+              (teacher) => teacher.createdAt.asc(),
+              (teacher) => teacher.id.asc(),
+            ]),
+        ),
+      )
+      .include('section', (section) =>
+        section.select('id').include('teachers', (sectionTeachers) =>
+          sectionTeachers
+            .select('id')
+            .include('classroomTeacher', (teacher) =>
+              teacher
+                .select('id')
+                .include('user', (user) => user.select('name', 'avatarUrl')),
+            )
+            .orderBy([
+              (sectionTeacher) => sectionTeacher.createdAt.asc(),
+              (sectionTeacher) => sectionTeacher.id.asc(),
+            ]),
+        ),
+      )
+      .first();
+    if (!enrollment) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    // Every `!` below is a required foreign key; the ORM types every N:1 include as nullable.
+    return {
+      classroomTeachers: enrollment.classroom!.teachers.map(
+        ({ user }) => user!,
+      ),
+      sectionTeachers: enrollment.section!.teachers.map(
+        ({ classroomTeacher }) => classroomTeacher!.user!,
+      ),
     };
   }
 
@@ -545,10 +604,22 @@ export class ClassroomsService {
   /** One page of the Classrooms where the User is a ClassroomTeacher. */
   private async listTaughtClassrooms(
     userId: ModelRow<'User'>['id'],
-    { sort, order, page, pageSize }: ListMyClassroomsDto,
+    { sort, order, page, pageSize, includeClosed }: ListMyClassroomsDto,
   ): Promise<MyClassroomsPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
-    const teachersQuery = this.prismaService.ClassroomTeacher.where({ userId });
+    const teachersQuery = this.prismaService.ClassroomTeacher.where(
+      (classroomTeacher, { fns }) => {
+        const conditions = [classroomTeacher.userId.eq(userId)];
+        if (!includeClosed) {
+          conditions.push(
+            classroomTeacher.classroom.some(({ closedAt }) =>
+              closedAt.isNull(),
+            ),
+          );
+        }
+        return fns.and(...conditions);
+      },
+    );
     const [classroomTeachers, { total }] = await Promise.all([
       teachersQuery
         .select('createdAt')
@@ -580,10 +651,20 @@ export class ClassroomsService {
   /** One page of the Classrooms where the User has an Enrollment. */
   private async listEnrolledClassrooms(
     userId: ModelRow<'User'>['id'],
-    { sort, order, page, pageSize }: ListMyClassroomsDto,
+    { sort, order, page, pageSize, includeClosed }: ListMyClassroomsDto,
   ): Promise<MyClassroomsPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
-    const enrollmentsQuery = this.prismaService.Enrollment.where({ userId });
+    const enrollmentsQuery = this.prismaService.Enrollment.where(
+      (enrollment, { fns }) => {
+        const conditions = [enrollment.userId.eq(userId)];
+        if (!includeClosed) {
+          conditions.push(
+            enrollment.classroom.some(({ closedAt }) => closedAt.isNull()),
+          );
+        }
+        return fns.and(...conditions);
+      },
+    );
     const [enrollments, { total }] = await Promise.all([
       enrollmentsQuery
         .select('createdAt')
@@ -598,16 +679,18 @@ export class ClassroomsService {
             'closedAt',
           ),
         )
+        .include('section', (section) => section.select('number'))
         .orderBy(this.buildMyClassroomsOrder(sort, order))
         .limit(pageSize)
         .offset((page - 1) * pageSize)
         .all(),
       enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
-    // `classroom` is never null: `classroomId` is a required foreign key.
-    const items = enrollments.map(({ createdAt, classroom }) => ({
+    // `classroom` and `section` are never null: both are required foreign keys.
+    const items = enrollments.map(({ createdAt, classroom, section }) => ({
       ...classroom!,
       joinedAt: createdAt,
+      sectionNumber: section!.number,
     }));
     return { items, page, pageSize, total };
   }
@@ -646,46 +729,18 @@ export class ClassroomsService {
     })
       .select('id')
       .include('classroom', (classroom) =>
-        classroom
-          .select(
-            'id',
-            'courseCode',
-            'name',
-            'description',
-            'academicYear',
-            'semester',
-            'language',
-            'closedAt',
-          )
-          .include('teachers', (teachers) =>
-            teachers
-              .select('id')
-              .include('user', (user) =>
-                user.select('name', 'email', 'avatarUrl'),
-              )
-              .orderBy([
-                (teacher) => teacher.createdAt.asc(),
-                (teacher) => teacher.id.asc(),
-              ]),
-          ),
-      )
-      .include('section', (section) =>
-        section.select('number').include('teachers', (sectionTeachers) =>
-          sectionTeachers
-            .select('id')
-            .include('classroomTeacher', (teacher) =>
-              teacher
-                .select('id')
-                .include('user', (user) =>
-                  user.select('name', 'email', 'avatarUrl'),
-                ),
-            )
-            .orderBy([
-              (sectionTeacher) => sectionTeacher.createdAt.asc(),
-              (sectionTeacher) => sectionTeacher.id.asc(),
-            ]),
+        classroom.select(
+          'id',
+          'courseCode',
+          'name',
+          'description',
+          'academicYear',
+          'semester',
+          'language',
+          'closedAt',
         ),
       )
+      .include('section', (section) => section.select('number'))
       .first();
     if (!enrollment) {
       throw new NotFoundException({
@@ -693,16 +748,10 @@ export class ClassroomsService {
         message: 'Classroom not found',
       });
     }
-    // Every `!` below is a required foreign key; the ORM types every N:1 include as nullable.
-    const { teachers, ...fields } = enrollment.classroom!;
-    const section = enrollment.section!;
+    // Both `!` are required foreign keys; the ORM types every N:1 include as nullable.
     return {
-      ...fields,
-      sectionNumber: section.number,
-      classroomTeachers: teachers.map(({ user }) => user!),
-      sectionTeachers: section.teachers.map(
-        ({ classroomTeacher }) => classroomTeacher!.user!,
-      ),
+      ...enrollment.classroom!,
+      sectionNumber: enrollment.section!.number,
     };
   }
 

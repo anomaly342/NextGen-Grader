@@ -1,5 +1,11 @@
 import type { ModelRow } from '@repo/prisma';
 import { HOME_PATH, LOGIN_PATH, SETUP_PATH, withNext } from './next-path.ts';
+import { isUnderPath } from '../url/is-under-path.ts';
+
+/** My Classrooms; it and every page under it are the Student's. */
+const CLASSROOMS_PATH = '/classrooms';
+/** The account page. */
+const ACCOUNT_PATH = '/account';
 
 /** What the proxy knows about the signed-in User (from `GET /auth/me`). */
 type SignedInUser = Pick<ModelRow<'User'>, 'role' | 'credentialsSetAt'>;
@@ -31,14 +37,18 @@ export function getAuthRedirect({
   }
   if (pathname === LOGIN_PATH || pathname === SETUP_PATH) return HOME_PATH;
   if (pathname === HOME_PATH) return getLandingPath(user.role);
+  if (user.role === 'TEACHER' && isUnderPath(pathname, CLASSROOMS_PATH)) {
+    return ACCOUNT_PATH;
+  }
   return null;
 }
 
-/** Where `/` takes a User. Everyone lands on `/classrooms` until Teacher routes are decided. */
+/** Where `/` takes a User. A Teacher lands on `/account` until the `/manage` pages exist. */
 function getLandingPath(role: SignedInUser['role']): string {
   switch (role) {
     case 'STUDENT':
+      return CLASSROOMS_PATH;
     case 'TEACHER':
-      return '/classrooms';
+      return ACCOUNT_PATH;
   }
 }

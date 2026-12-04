@@ -240,43 +240,22 @@ describe('Enrollments (e2e)', () => {
   });
 
   describe('GET /classrooms/:id as an enrolled Student', () => {
-    it('shows the Classroom, the Section number and both teacher lists, and nothing else', async () => {
-      // Given a Classroom with two ClassroomTeachers, each listed on one Section
-      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
-      const inputId = await createClassroom(inputOwner, {
+    it('shows the Classroom and the Section number, and nothing else', async () => {
+      // Given a Student enrolled in Section 2 of a Classroom with a description
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher, {
         ...MINIMAL_CLASSROOM,
         description: 'Intro to C++',
       });
-      await createSection(inputOwner, inputId);
-      const inputSection = await createSection(inputOwner, inputId);
-      const inputColleague = await signInClassroomTeacher(
-        e2e,
-        COLLEAGUE_EMAIL,
-        inputId,
-      );
-      for (const [inputNumber, inputTeacher] of [
-        [1, inputOwner],
-        [2, inputColleague],
-      ] as const) {
-        await inputOwner
-          .post(`/api/classrooms/${inputId}/sections/${inputNumber}/teachers`)
-          .send({ userId: await getUserId(inputTeacher) })
-          .expect(200);
-      }
-      // And a Student enrolled in Section 2
+      await createSection(inputTeacher, inputId);
+      const inputSection = await createSection(inputTeacher, inputId);
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
       await join(inputStudent, inputSection).expect(201);
       // When they open the Classroom
       const actualResponse = await inputStudent
         .get(`/api/classrooms/${inputId}`)
         .expect(200);
-      // Then it has no Join code, grading setting, owner or User id
-      const expectedOwner = {
-        name: 'Test User',
-        email: TEACHER_EMAIL,
-        avatarUrl: 'https://example.com/avatar.png',
-      };
-      const expectedColleague = { ...expectedOwner, email: COLLEAGUE_EMAIL };
+      // Then it has no Join code, grading setting, owner or teachers
       expect(actualResponse.body).toEqual({
         id: inputId,
         courseCode: '010123120',
@@ -287,8 +266,6 @@ describe('Enrollments (e2e)', () => {
         language: 'CPP17',
         closedAt: null,
         sectionNumber: 2,
-        classroomTeachers: [expectedOwner, expectedColleague],
-        sectionTeachers: [expectedColleague],
       });
     });
 
@@ -324,6 +301,104 @@ describe('Enrollments (e2e)', () => {
       // Then it is hidden
       await expectErrorCode(
         inputStudent.get(`/api/classrooms/${inputId}`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+    });
+  });
+
+  describe('GET /classrooms/:id/teachers as an enrolled Student', () => {
+    it('lists the ClassroomTeachers and their Section teachers by Display name and avatar only', async () => {
+      // Given a Classroom with two ClassroomTeachers, each listed on one Section
+      const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL, 'Somsak T.');
+      const inputId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputId);
+      const inputSection = await createSection(inputOwner, inputId);
+      const inputColleague = await signInClassroomTeacher(
+        e2e,
+        COLLEAGUE_EMAIL,
+        inputId,
+        'Wanida P.',
+      );
+      for (const [inputNumber, inputTeacher] of [
+        [1, inputOwner],
+        [2, inputColleague],
+      ] as const) {
+        await inputOwner
+          .post(`/api/classrooms/${inputId}/sections/${inputNumber}/teachers`)
+          .send({ userId: await getUserId(inputTeacher) })
+          .expect(200);
+      }
+      // And a Student enrolled in Section 2
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      await join(inputStudent, inputSection).expect(201);
+      // When they list the teachers
+      const actualResponse = await inputStudent
+        .get(`/api/classrooms/${inputId}/teachers`)
+        .expect(200);
+      // Then both lists are in the order the teachers joined, with no email, User id or owner
+      const expectedOwner = {
+        name: 'Somsak T.',
+        avatarUrl: 'https://example.com/avatar.png',
+      };
+      const expectedColleague = { ...expectedOwner, name: 'Wanida P.' };
+      expect(actualResponse.body).toEqual({
+        classroomTeachers: [expectedOwner, expectedColleague],
+        sectionTeachers: [expectedColleague],
+      });
+    });
+
+    it('an Enrollment in another Classroom gives CLASSROOM_NOT_FOUND for this one', async () => {
+      // Given a Student enrolled in one of two Classrooms
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputOtherId = await createClassroom(inputTeacher);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      await join(
+        inputStudent,
+        await createSection(inputTeacher, inputOtherId),
+      ).expect(201);
+      // When they list the teachers of the other one
+      // Then it is hidden
+      await expectErrorCode(
+        inputStudent.get(`/api/classrooms/${inputId}/teachers`),
+        404,
+        'CLASSROOM_NOT_FOUND',
+      );
+    });
+  });
+
+  describe('GET /classrooms/:id/my-section', () => {
+    it('gives an enrolled Student their own Section number, and nothing else', async () => {
+      // Given a Student enrolled in Section 2 of a Classroom with two Sections
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      await createSection(inputTeacher, inputId);
+      const inputSection = await createSection(inputTeacher, inputId);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      await join(inputStudent, inputSection).expect(201);
+      // When they ask for their Section
+      const actualResponse = await inputStudent
+        .get(`/api/classrooms/${inputId}/my-section`)
+        .expect(200);
+      // Then they get its number only
+      expect(actualResponse.body).toEqual({ sectionNumber: 2 });
+    });
+
+    it('an Enrollment in another Classroom gives CLASSROOM_NOT_FOUND for this one', async () => {
+      // Given a Student enrolled in one of two Classrooms
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputOtherId = await createClassroom(inputTeacher);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      await join(
+        inputStudent,
+        await createSection(inputTeacher, inputOtherId),
+      ).expect(201);
+      // When they ask for their Section in the other one
+      // Then it is hidden
+      await expectErrorCode(
+        inputStudent.get(`/api/classrooms/${inputId}/my-section`),
         404,
         'CLASSROOM_NOT_FOUND',
       );

@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@repo/lib/api/api-error';
+import { getAuthErrorCode } from '@repo/lib/api/api-error';
 import { apiRequest } from '@repo/lib/api/browser-client';
 import { getErrorMessage } from '@repo/lib/auth/error-messages';
 import { withNext } from '@repo/lib/auth/next-path';
@@ -19,10 +19,7 @@ export function useGoogleLogin() {
       apiRequest<{ url: string }>(withNext('/auth/google', next)),
     onSuccess: ({ url }) => window.location.assign(url),
     // Outside the form, so a toast (a live region already on the page) rather than a new banner.
-    onError: (error) =>
-      toast.error(
-        getErrorMessage(error instanceof ApiError ? error.code : null),
-      ),
+    onError: (error) => toast.error(getErrorMessage(getAuthErrorCode(error))),
   });
   return { startGoogleLogin: mutate, isBusy: isPending || isSuccess };
 }
