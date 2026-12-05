@@ -1,3 +1,4 @@
+import { PG_INT4_MAX } from '@repo/lib/url/parse-path-id';
 import {
   GradingMode,
   Language,
@@ -25,7 +26,6 @@ import {
   GRADING_POINTS_MIN,
   NOT_BLANK_PATTERN,
 } from '@/classrooms/classrooms/classrooms.constants';
-import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 
 /**
  * Checks a field only when it is sent. Unlike `@IsOptional()`, an explicit

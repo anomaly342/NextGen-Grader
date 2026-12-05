@@ -1,4 +1,5 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
+import { normalizeJoinCode } from '@repo/lib/classroom/join-code';
 import type { ModelRow } from '@repo/prisma';
 import {
   ConflictException,
@@ -54,7 +55,7 @@ export class EnrollmentsService {
   }
 
   /**
-   * Enrolls the Student in the Section that has `typedJoinCode`, trimmed and in any case.
+   * Enrolls the Student in the Section that has `typedJoinCode`, in any case and with spaces ignored.
    * 404 JOIN_CODE_INVALID when no Section has it. 409 JOINING_CLOSED when the Section is closed
    * to joining, CLASSROOM_CLOSED when the Classroom is closed, or ALREADY_ENROLLED when the
    * Student is in a Section of that Classroom already.
@@ -64,7 +65,7 @@ export class EnrollmentsService {
     typedJoinCode: ModelRow<'Section'>['joinCode'],
   ): Promise<JoinedClassroomDto> {
     const section = await this.prismaService.Section.where({
-      joinCode: typedJoinCode.trim().toUpperCase(),
+      joinCode: normalizeJoinCode(typedJoinCode),
     })
       .select('id', 'number', 'classroomId', 'joiningOpen')
       .include('classroom', (classroom) => classroom.select('closedAt'))

@@ -1,5 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
+import {
+  JOIN_CODE_ALPHABET,
+  JOIN_CODE_LENGTH,
+} from '@repo/lib/classroom/join-code';
 import type { ModelRow } from '@repo/prisma';
 import {
   ConflictException,
@@ -14,8 +18,6 @@ import { PrismaService } from '@/prisma/prisma.service';
 import type { SectionDto } from './dto/section.dto';
 import type { UpdateSectionDto } from './dto/update-section.dto';
 import {
-  JOIN_CODE_ALPHABET,
-  JOIN_CODE_LENGTH,
   JOIN_CODE_UNIQUE_CONSTRAINT,
   SECTION_NUMBER_UNIQUE_CONSTRAINT,
   SECTION_TEACHER_SECTION_FOREIGN_KEY,

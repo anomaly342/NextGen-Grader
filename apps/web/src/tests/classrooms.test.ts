@@ -3,8 +3,8 @@ import { AUTH_ERROR_CODE } from '@repo/lib/auth/error-codes';
 import { describe, expect, test } from 'bun:test';
 import {
   isJoinFieldErrorCode,
-  normalizeJoinCode,
   resolveClassroomsSettings,
+  toJoinCodeFieldValue,
 } from '@/lib/classrooms';
 
 describe('resolveClassroomsSettings', () => {
@@ -88,13 +88,9 @@ describe('resolveClassroomsSettings', () => {
   });
 });
 
-describe('normalizeJoinCode', () => {
-  test('removes whitespace and converts letters to uppercase', () => {
-    expect(normalizeJoinCode(' k 7m\t2q\n ')).toBe('K7M2Q');
-  });
-
+describe('toJoinCodeFieldValue', () => {
   test('caps at five characters while leaving non-alphanumeric characters for the API', () => {
-    expect(normalizeJoinCode(' a!@-z99 ')).toBe('A!@-Z');
+    expect(toJoinCodeFieldValue(' a!@-z99 ')).toBe('A!@-Z');
   });
 });
 

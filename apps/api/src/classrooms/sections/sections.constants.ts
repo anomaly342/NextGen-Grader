@@ -1,9 +1,3 @@
-/** How many characters a Join code has. */
-export const JOIN_CODE_LENGTH = 5;
-
-/** 31 letters and digits a Join code is made of, without look-alikes (0, O, 1, I, L). */
-export const JOIN_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
 /** How many times a Section write is tried when its number or Join code is already taken. */
 export const SECTION_WRITE_MAX_ATTEMPTS = 10;
 

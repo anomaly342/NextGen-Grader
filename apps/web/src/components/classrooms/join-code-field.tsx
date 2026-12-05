@@ -1,12 +1,13 @@
 'use client';
 
+import { JOIN_CODE_LENGTH } from '@repo/lib/classroom/join-code';
 import { Field, FieldError, FieldLabel } from '@repo/ui/field';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@repo/ui/input-otp';
 import { cn } from '@repo/ui/lib/utils';
 import { CircleAlertIcon } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useFieldContext } from '@/contexts/form-context';
-import { JOIN_CODE_LENGTH, normalizeJoinCode } from '@/lib/classrooms';
+import { toJoinCodeFieldValue } from '@/lib/classrooms';
 
 const JOIN_CODE_SLOT_INDEXES: readonly number[] = Array.from(
   { length: JOIN_CODE_LENGTH },
@@ -52,7 +53,7 @@ export function JoinCodeField({
         spellCheck={false}
         enterKeyHint="go"
         pushPasswordManagerStrategy="none"
-        pasteTransformer={normalizeJoinCode}
+        pasteTransformer={toJoinCodeFieldValue}
         aria-invalid={isShowingError}
         aria-describedby={isShowingError ? `${inputId}-error` : undefined}
         containerClassName="mx-auto w-full max-w-80 has-disabled:opacity-100"
@@ -62,7 +63,7 @@ export function JoinCodeField({
           if (event.key === ' ') event.preventDefault();
         }}
         onChange={(raw) => {
-          field.handleChange(normalizeJoinCode(raw));
+          field.handleChange(toJoinCodeFieldValue(raw));
           if (field.state.meta.errorMap.onSubmit) {
             field.setErrorMap({ onSubmit: undefined });
           }

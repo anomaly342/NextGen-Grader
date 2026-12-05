@@ -6,7 +6,7 @@ import { IsString } from 'class-validator';
 export class JoinClassroomDto implements Pick<ModelRow<'Section'>, 'joinCode'> {
   @ApiProperty({
     example: 'K7MPQ',
-    description: 'In any case; spaces around it are ignored.',
+    description: 'In any case; spaces are ignored.',
   })
   @IsString()
   readonly joinCode!: string;
