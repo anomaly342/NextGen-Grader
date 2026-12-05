@@ -22,6 +22,7 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { ClassroomAccess } from '@/common/decorators/classroom-access.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
@@ -102,6 +103,7 @@ export class ClassroomsController {
   /** Opens a Classroom the caller belongs to. */
   @Get(':id')
   @Roles([Role.STUDENT, Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Open a Classroom',
     description:
@@ -118,21 +120,20 @@ export class ClassroomsController {
       ],
     },
   })
-  @ApiResponse({
-    status: 404,
-    description: 'No such Classroom, or the caller is not a member.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   getClassroom(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<ClassroomTeacherViewDto | StudentViewDto> {
-    return this.classroomsService.getClassroom(sessionUser.id, classroomId);
+    if (sessionUser.role === Role.TEACHER) {
+      return this.classroomsService.getTeacherView(classroomId);
+    }
+    return this.classroomsService.getStudentView(sessionUser.id, classroomId);
   }
 
   /** An enrolled Student lists who runs the Classroom and who teaches their Section. */
   @Get(':id/teachers')
   @Roles([Role.STUDENT])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'List the teachers',
     description:
@@ -140,11 +141,6 @@ export class ClassroomsController {
       'by Display name and avatar only; nothing tells who the owner is.',
   })
   @ApiOkResponse({ type: StudentTeachersDto })
-  @ApiResponse({
-    status: 404,
-    description: 'No such Classroom, or the caller has no Enrollment in it.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   listTeachers(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
@@ -158,6 +154,7 @@ export class ClassroomsController {
   /** A ClassroomTeacher changes a Classroom. */
   @Patch(':id')
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Edit a Classroom',
     description:
@@ -172,91 +169,57 @@ export class ClassroomsController {
       'Body fails validation (`null` for a required field and `language` included), or `GRADING_SETTINGS_INVALID` when the merged settings do not fit the grading mode.',
     schema: errorSchema(API_ERROR_CODE.GRADING_SETTINGS_INVALID),
   })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   updateClassroom(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Body() body: UpdateClassroomDto = {}, // a request with no body edits nothing
   ): Promise<void> {
-    return this.classroomsService.updateClassroom(
-      sessionUser.id,
-      classroomId,
-      body,
-    );
+    return this.classroomsService.updateClassroom(classroomId, body);
   }
 
   /** A ClassroomTeacher closes a Classroom. */
   @Post(':id/close')
   @HttpCode(200)
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Close a Classroom',
     description:
       'ClassroomTeachers only. Sets `closedAt` to the server time; closing a closed Classroom keeps its first closed time.',
   })
   @ApiOkResponse()
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   closeClassroom(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<void> {
-    return this.classroomsService.closeClassroom(sessionUser.id, classroomId);
+    return this.classroomsService.closeClassroom(classroomId);
   }
 
   /** A ClassroomTeacher opens a closed Classroom again. */
   @Post(':id/reopen')
   @HttpCode(200)
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Reopen a Classroom',
     description:
       'ClassroomTeachers only. Clears `closedAt`; reopening an open Classroom changes nothing.',
   })
   @ApiOkResponse()
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   reopenClassroom(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<void> {
-    return this.classroomsService.reopenClassroom(sessionUser.id, classroomId);
+    return this.classroomsService.reopenClassroom(classroomId);
   }
 
   /** The Classroom owner deletes a Classroom. */
   @Delete(':id')
   @HttpCode(204)
   @Roles([Role.TEACHER])
+  @ClassroomAccess({ ownerOnly: true })
   @ApiOperation({
     summary: 'Delete a Classroom',
     description: 'The Classroom owner only, open or closed.',
   })
   @ApiNoContentResponse()
-  @ApiResponse({
-    status: 403,
-    description:
-      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
-    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
-  })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   @ApiResponse({
     status: 409,
     description: 'The Classroom has Enrollments.',
@@ -272,6 +235,7 @@ export class ClassroomsController {
   /** The Classroom owner searches for Teachers to add. */
   @Get(':id/teacher-candidates')
   @Roles([Role.TEACHER])
+  @ClassroomAccess({ ownerOnly: true })
   @ApiOperation({
     summary: 'Search Teachers to add',
     description:
@@ -279,52 +243,24 @@ export class ClassroomsController {
   })
   @ApiOkResponse({ type: TeacherCandidatesPageDto })
   @ApiResponse({ status: 400, description: 'Query fails validation.' })
-  @ApiResponse({
-    status: 403,
-    description:
-      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
-    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
-  })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   searchTeacherCandidates(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Query() query: SearchTeacherCandidatesDto,
   ): Promise<TeacherCandidatesPageDto> {
-    return this.classroomsService.searchTeacherCandidates(
-      sessionUser.id,
-      classroomId,
-      query,
-    );
+    return this.classroomsService.searchTeacherCandidates(classroomId, query);
   }
 
   /** The Classroom owner adds a Teacher as a ClassroomTeacher. */
   @Post(':id/teachers')
   @HttpCode(200)
   @Roles([Role.TEACHER])
+  @ClassroomAccess({ ownerOnly: true })
   @ApiOperation({
     summary: 'Add a ClassroomTeacher',
     description: 'The Classroom owner only. The User must be a Teacher.',
   })
   @ApiOkResponse()
   @ApiResponse({ status: 400, description: 'Body fails validation.' })
-  @ApiResponse({
-    status: 403,
-    description:
-      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
-    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
-  })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   @ApiResponse({
     status: 409,
     description: 'The Teacher is already a ClassroomTeacher here.',
@@ -336,21 +272,17 @@ export class ClassroomsController {
     schema: errorSchema(API_ERROR_CODE.NOT_A_TEACHER),
   })
   addClassroomTeacher(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Body() { userId }: ClassroomTeacherUserDto,
   ): Promise<void> {
-    return this.classroomsService.addClassroomTeacher(
-      sessionUser.id,
-      classroomId,
-      userId,
-    );
+    return this.classroomsService.addClassroomTeacher(classroomId, userId);
   }
 
   /** The Classroom owner removes a ClassroomTeacher, or a ClassroomTeacher leaves. */
   @Delete(':id/teachers/:userId')
   @HttpCode(204)
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Remove a ClassroomTeacher, or leave',
     description:
@@ -362,12 +294,6 @@ export class ClassroomsController {
     description:
       '`FORBIDDEN` for a Student or a ClassroomTeacher removing someone else without being the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
     schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
-  })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
   })
   @ApiResponse({
     status: 409,
@@ -395,6 +321,7 @@ export class ClassroomsController {
   @Post(':id/owner')
   @HttpCode(200)
   @Roles([Role.TEACHER])
+  @ClassroomAccess({ ownerOnly: true })
   @ApiOperation({
     summary: 'Hand over ownership',
     description:
@@ -402,18 +329,6 @@ export class ClassroomsController {
   })
   @ApiOkResponse()
   @ApiResponse({ status: 400, description: 'Body fails validation.' })
-  @ApiResponse({
-    status: 403,
-    description:
-      '`FORBIDDEN` for a Student or a ClassroomTeacher who is not the owner, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
-    schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
-  })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   @ApiResponse({
     status: 422,
     description: 'The User is not a ClassroomTeacher of this Classroom.',

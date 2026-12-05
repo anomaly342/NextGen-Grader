@@ -24,8 +24,8 @@ import {
 } from './sections.constants';
 
 /**
- * The Sections of a Classroom, their Join codes and Section teachers, open or closed. Every
- * action is for its ClassroomTeachers; anyone else gets 404 CLASSROOM_NOT_FOUND.
+ * The Sections of a Classroom, their Join codes and Section teachers, open or closed. Who
+ * may call each method is checked before it runs, by `@ClassroomAccess` on the route.
  */
 @Injectable()
 export class SectionsService {
@@ -33,32 +33,26 @@ export class SectionsService {
 
   /**
    * Creates a Section numbered one above the highest existing number, with a
-   * fresh Join code. 404 CLASSROOM_NOT_FOUND for anyone who is not one of the
-   * Classroom's ClassroomTeachers.
+   * fresh Join code. 404 CLASSROOM_NOT_FOUND when another request deleted the
+   * Classroom after the access check.
    */
   async createSection(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<SectionDto> {
     for (let attempt = 0; attempt < SECTION_WRITE_MAX_ATTEMPTS; attempt++) {
-      const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-        classroomId,
-        userId,
+      const classroom = await this.prismaService.Classroom.where({
+        id: classroomId,
       })
         .select('id')
-        .include('classroom', (classroom) =>
-          classroom
-            .select('id')
-            .include('sections', (sections) => sections.max('number')),
-        )
+        .include('sections', (sections) => sections.max('number'))
         .first();
-      if (!classroomTeacher) {
+      if (!classroom) {
         throw new NotFoundException({
           code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
           message: 'Classroom not found',
         });
       }
-      const highestNumber = classroomTeacher.classroom?.sections ?? 0;
+      const highestNumber = classroom.sections ?? 0;
       try {
         const section = await this.prismaService.Section.select(
           'id',
@@ -86,26 +80,12 @@ export class SectionsService {
 
   /**
    * One Section as a ClassroomTeacher sees it, with its Section teachers in the order they were added.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
+   * 404 SECTION_NOT_FOUND when another request removed it after the access check.
    */
   async getSection(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<SectionDto> {
-    const viewer = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!viewer) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const section = await this.prismaService.Section.where({
       classroomId,
       number: sectionNumber,
@@ -148,27 +128,13 @@ export class SectionsService {
 
   /**
    * Closes or reopens joining for one Section.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
+   * 404 SECTION_NOT_FOUND when another request removed it after the access check.
    */
   async updateSection(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
     { joiningOpen }: UpdateSectionDto,
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const updatedCount = await this.prismaService.Section.where({
       classroomId,
       number: sectionNumber,
@@ -183,26 +149,12 @@ export class SectionsService {
 
   /**
    * Gives a Section a fresh Join code; the old one stops working at once.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
+   * 404 SECTION_NOT_FOUND when another request removed it after the access check.
    */
   async regenerateJoinCode(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const section = await this.prismaService.Section.where({
       classroomId,
       number: sectionNumber,
@@ -243,28 +195,14 @@ export class SectionsService {
   /**
    * Lists a ClassroomTeacher as a Section teacher of one Section, for display
    * only (ADR 0005). Adding someone already listed changes nothing.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
-   * 422 NOT_A_CLASSROOM_TEACHER when the added User is not one of them.
+   * 404 SECTION_NOT_FOUND when another request removed the Section after the access check.
+   * 422 NOT_A_CLASSROOM_TEACHER when the added User is not a ClassroomTeacher.
    */
   async addSectionTeacher(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
     addedUserId: ModelRow<'User'>['id'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const section = await this.prismaService.Section.where({
       classroomId,
       number: sectionNumber,
@@ -317,28 +255,14 @@ export class SectionsService {
   /**
    * Takes a ClassroomTeacher off one Section's teacher list. Removing someone
    * who is not listed changes nothing.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
-   * 422 NOT_A_CLASSROOM_TEACHER when the removed User is not one of them.
+   * 404 SECTION_NOT_FOUND when another request removed the Section after the access check.
+   * 422 NOT_A_CLASSROOM_TEACHER when the removed User is not a ClassroomTeacher.
    */
   async removeSectionTeacher(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
     removedUserId: ModelRow<'User'>['id'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const section = await this.prismaService.Section.where({
       classroomId,
       number: sectionNumber,
@@ -371,27 +295,13 @@ export class SectionsService {
 
   /**
    * Removes a Section; the other Section numbers do not change.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
+   * 404 SECTION_NOT_FOUND when another request removed it after the access check.
    * 409 SECTION_NOT_EMPTY when it has Enrollments.
    */
   async deleteSection(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     try {
       const deletedCount = await this.prismaService.Section.where({
         classroomId,

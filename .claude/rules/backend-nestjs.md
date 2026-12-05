@@ -71,15 +71,19 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 - `@Roles` goes on each route handler, never on a controller _(checked)_. `RolesGuard` reads only the handler, so a new
   route never inherits access from its class. It lists exactly the Roles that may do the action; the error a refused
   Role gets follows from that.
-- Check membership from `ClassroomTeacher.where({ classroomId, userId })`: no row is 404. A read of the Classroom
-  `include`s what it needs in that query. A read of a child (a Section) checks membership first, then queries the child
-  model, so the two 404s stay apart. A query that writes or locks the `Classroom` row itself puts membership in its
-  `where` instead (`classroom.teachers.some(…)`), unless "no row" can also mean something else (close: the Classroom is
-  already closed): then select first, as a write to another model always does.
-- Owner-only routes check first, then write: select the caller's `ClassroomTeacher` with the Classroom's `ownerId` (no
-  row is 404, another owner is 403), then write with `ownerId` in the `where` when the write is to `Classroom`.
-- Write the 404 and 403 throws out in full in each method.
-- Membership checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
+- A route under `classrooms/:id` puts `@ClassroomAccess()` under `@Roles`; owner-only routes use
+  `@ClassroomAccess({ ownerOnly: true })`. Its guard checks the caller's place in the Classroom by Role (a Teacher in
+  `ClassroomTeacher`, a Student in `Enrollment`; no row is 404 CLASSROOM_NOT_FOUND, another ClassroomTeacher on an
+  owner-only route is 403), and with `:sectionNumber` in the path the Section (404 SECTION_NOT_FOUND) and, for a
+  Student, that it is their own (403). It also documents those errors in OpenAPI. Services never check the caller's
+  membership; a handler that answers Roles differently branches on `@CurrentUser().role`.
+- Checks about other Users or Sections a request names (the moved Student, the added ClassroomTeacher, a target Section
+  in the body), and rules that mix the caller with them (a ClassroomTeacher removing only themselves), stay in the
+  service.
+- A write to `Classroom` on an owner-only route keeps `ownerId` in its `where`: ownership may change after the check.
+- When a row a service reads or writes is gone after the check (another request deleted it), give the error the guard
+  would have given.
+- Access checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
   when a write depends on stored values that must fit together (grading settings). When a row that a write refers to may
   be deleted meanwhile, write without a lock and map the foreign-key violation (`isConstraintViolation`) to the error
   the check gives.

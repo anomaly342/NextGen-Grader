@@ -33,8 +33,8 @@ import type { UpdateClassroomDto } from './dto/update-classroom.dto';
 import type { MembershipOrder } from './interfaces/membership-order.interface';
 
 /**
- * Classrooms and their ClassroomTeachers. Access is by membership: a caller
- * with no tie to a Classroom gets the same 404 as for one that does not exist.
+ * Classrooms and their ClassroomTeachers. Who may call each method is checked
+ * before it runs, by `@ClassroomAccess` on the route.
  */
 @Injectable()
 export class ClassroomsService {
@@ -91,62 +91,56 @@ export class ClassroomsService {
   }
 
   /**
-   * The Classroom as its ClassroomTeacher or its enrolled Student sees it, open
-   * or closed.
-   * 404 CLASSROOM_NOT_FOUND when it does not exist or `userId` is neither.
+   * The Classroom as its ClassroomTeachers see it, open or closed.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted it after the access check.
    */
-  async getClassroom(
-    userId: ModelRow<'User'>['id'],
+  async getTeacherView(
     classroomId: ModelRow<'Classroom'>['id'],
-  ): Promise<ClassroomTeacherViewDto | StudentViewDto> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
+  ): Promise<ClassroomTeacherViewDto> {
+    const classroom = await this.prismaService.Classroom.where({
+      id: classroomId,
     })
-      .select('id')
-      .include('classroom', (classroom) =>
-        classroom
-          .select(
-            'id',
-            'courseCode',
-            'name',
-            'description',
-            'academicYear',
-            'semester',
-            'language',
-            'gradingMode',
-            'mandatoryPoints',
-            'optionalPoints',
-            'optionalTarget',
-            'closedAt',
-            'createdAt',
-            'ownerId',
-          )
-          .include('teachers', (teachers) =>
-            teachers
-              .select('userId')
-              .include('user', (user) =>
-                user.select('name', 'email', 'avatarUrl'),
-              )
-              .orderBy([
-                (teacher) => teacher.createdAt.asc(),
-                (teacher) => teacher.id.asc(),
-              ]),
-          )
-          .include('sections', (sections) =>
-            sections
-              .select('id', 'number')
-              .orderBy((section) => section.number.asc()),
-          ),
+      .select(
+        'id',
+        'courseCode',
+        'name',
+        'description',
+        'academicYear',
+        'semester',
+        'language',
+        'gradingMode',
+        'mandatoryPoints',
+        'optionalPoints',
+        'optionalTarget',
+        'closedAt',
+        'createdAt',
+        'ownerId',
+      )
+      .include('teachers', (teachers) =>
+        teachers
+          .select('userId')
+          .include('user', (user) => user.select('name', 'email', 'avatarUrl'))
+          .orderBy([
+            (teacher) => teacher.createdAt.asc(),
+            (teacher) => teacher.id.asc(),
+          ]),
+      )
+      .include('sections', (sections) =>
+        sections
+          .select('id', 'number')
+          .orderBy((section) => section.number.asc()),
       )
       .first();
-    // `classroom` is never null (`classroomId` is a required foreign key); the ORM types every N:1 include as nullable.
-    const classroom = classroomTeacher?.classroom;
-    if (!classroom) return this.getStudentView(userId, classroomId);
+    if (!classroom) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
     const { teachers, ...fields } = classroom;
     return {
       ...fields,
-      // `user` is never null either (`userId` is a required foreign key).
+      // `user` is never null (`userId` is a required foreign key); the ORM types every N:1 include as nullable.
       classroomTeachers: teachers.map(({ userId, user }) => ({
         userId,
         ...user!,
@@ -156,8 +150,8 @@ export class ClassroomsService {
 
   /**
    * The ClassroomTeachers and the Section teachers of the Student's own
-   * Section, open or closed. 404 CLASSROOM_NOT_FOUND when the Classroom does
-   * not exist or `userId` has no Enrollment in it.
+   * Section, open or closed. 404 CLASSROOM_NOT_FOUND when another request
+   * removed the Enrollment after the access check.
    */
   async listTeachersForStudent(
     userId: ModelRow<'User'>['id'],
@@ -215,19 +209,15 @@ export class ClassroomsService {
   /**
    * Changes the fields sent and leaves the rest.
    * 400 GRADING_SETTINGS_INVALID when the settings, merged with the current ones, do not fit the grading mode.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of its ClassroomTeachers.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted it after the access check.
    */
   async updateClassroom(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     body: UpdateClassroomDto,
   ): Promise<void> {
     await db.transaction(async (tx) => {
       // Locked so a concurrent edit cannot change the settings between the check and the write.
       const current = await tx.orm.public.Classroom.where({ id: classroomId })
-        .where((classroom) =>
-          classroom.teachers.some((teacher) => teacher.userId.eq(userId)),
-        )
         .select('gradingMode', 'optionalPoints', 'optionalTarget')
         .forNoKeyUpdate()
         .first();
@@ -263,47 +253,26 @@ export class ClassroomsService {
 
   /**
    * Closes the Classroom at the server time. Closing a closed
-   * one keeps its first closed time. 404 CLASSROOM_NOT_FOUND for anyone who is
-   * not one of its ClassroomTeachers.
+   * one keeps its first closed time.
    */
   async closeClassroom(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
-    await db.transaction(async (tx) => {
-      const classroomTeacher = await tx.orm.public.ClassroomTeacher.where({
-        classroomId,
-        userId,
-      })
-        .select('id')
-        .first();
-      if (!classroomTeacher) {
-        throw new NotFoundException({
-          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-          message: 'Classroom not found',
-        });
-      }
-      await tx.orm.public.Classroom.where({ id: classroomId })
-        .where((classroom) => classroom.closedAt.isNull())
-        .updateAndCount({ closedAt: this.clockService.now() });
-    });
+    await this.prismaService.Classroom.where({ id: classroomId })
+      .where((classroom) => classroom.closedAt.isNull())
+      .updateAndCount({ closedAt: this.clockService.now() });
   }
 
   /**
-   * Opens a closed Classroom again; an open one stays as it
-   * is. 404 CLASSROOM_NOT_FOUND for anyone who is not one of its ClassroomTeachers.
+   * Opens a closed Classroom again; an open one stays as it is.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted it after the access check.
    */
   async reopenClassroom(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
     const reopenedCount = await this.prismaService.Classroom.where({
       id: classroomId,
-    })
-      .where((classroom) =>
-        classroom.teachers.some((teacher) => teacher.userId.eq(userId)),
-      )
-      .updateAndCount({ closedAt: null });
+    }).updateAndCount({ closedAt: null });
     if (!reopenedCount) {
       throw new NotFoundException({
         code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
@@ -313,98 +282,52 @@ export class ClassroomsService {
   }
 
   /**
-   * Deletes the Classroom; only its Classroom owner may. 403 FORBIDDEN for
-   * another ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else,
+   * Deletes the Classroom `userId` owns.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted it, or handed it over, after the access check.
    * 409 CLASSROOM_NOT_EMPTY when it has Enrollments.
    */
   async deleteClassroom(
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
-    await db.transaction(async (tx) => {
-      const classroomTeacher = await tx.orm.public.ClassroomTeacher.where({
-        classroomId,
-        userId,
-      })
-        .select('id')
-        .include('classroom', (classroom) => classroom.select('ownerId'))
-        .first();
-      if (!classroomTeacher) {
+    try {
+      const deletedCount = await this.prismaService.Classroom.where({
+        id: classroomId,
+        ownerId: userId,
+      }).deleteAndCount();
+      if (!deletedCount) {
         throw new NotFoundException({
           code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
           message: 'Classroom not found',
         });
       }
-      if (classroomTeacher.classroom?.ownerId !== userId) {
-        throw new ForbiddenException({
-          code: API_ERROR_CODE.FORBIDDEN,
-          message: 'Only the Classroom owner may do this',
-        });
-      }
-      try {
-        const deletedCount = await tx.orm.public.Classroom.where({
-          id: classroomId,
-          ownerId: userId,
-        }).deleteAndCount();
-        // Another request deleted it, or handed it over, after the check.
-        if (!deletedCount) {
-          throw new NotFoundException({
-            code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-            message: 'Classroom not found',
-          });
-        }
-      } catch (error) {
-        // The delete cascades to the Sections, so either foreign key may refuse it first.
-        const isNotEmpty =
-          isConstraintViolation(error, ENROLLMENT_CLASSROOM_FOREIGN_KEY) ||
-          isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY);
-        if (!isNotEmpty) throw error;
-        throw new ConflictException({
-          code: API_ERROR_CODE.CLASSROOM_NOT_EMPTY,
-          message: 'The Classroom has Students',
-        });
-      }
-    });
+    } catch (error) {
+      // The delete cascades to the Sections, so either foreign key may refuse it first.
+      const isNotEmpty =
+        isConstraintViolation(error, ENROLLMENT_CLASSROOM_FOREIGN_KEY) ||
+        isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY);
+      if (!isNotEmpty) throw error;
+      throw new ConflictException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_EMPTY,
+        message: 'The Classroom has Students',
+      });
+    }
   }
 
   /**
    * One page of the Teachers whose email or Display name contains `searchInput`
-   * and who are not ClassroomTeachers yet. Owner only: 403 FORBIDDEN for another
-   * ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * and who are not ClassroomTeachers of the Classroom yet.
    */
   async searchTeacherCandidates(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     { searchInput, page, pageSize }: SearchTeacherCandidatesDto,
   ): Promise<TeacherCandidatesPageDto> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
+    const currentTeachers = await this.prismaService.ClassroomTeacher.where({
       classroomId,
-      userId,
     })
-      .select('id')
-      .include('classroom', (classroom) =>
-        classroom
-          .select('ownerId')
-          .include('teachers', (teachers) => teachers.select('userId')),
-      )
-      .first();
-    // `classroom` is never null (`classroomId` is a required foreign key); the ORM types every N:1 include as nullable.
-    const classroom = classroomTeacher?.classroom;
-    if (!classroom) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
-    if (classroom.ownerId !== userId) {
-      throw new ForbiddenException({
-        code: API_ERROR_CODE.FORBIDDEN,
-        message: 'Only the Classroom owner may do this',
-      });
-    }
-    const currentTeacherIds = classroom.teachers.map(
-      (teacher) => teacher.userId,
-    );
+      .select('userId')
+      .all();
+    const currentTeacherIds = currentTeachers.map((teacher) => teacher.userId);
     // `%`, `_` and `\` are LIKE syntax; escaped, they match themselves.
     const pattern = `%${searchInput.replace(/[\\%_]/g, '\\$&')}%`;
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
@@ -428,35 +351,14 @@ export class ClassroomsService {
   }
 
   /**
-   * Makes a Teacher a ClassroomTeacher. Owner only: 403 FORBIDDEN for another
-   * ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * Makes a Teacher a ClassroomTeacher.
    * 422 NOT_A_TEACHER when the User is not a Teacher or does not exist.
    * 409 ALREADY_CLASSROOM_TEACHER when they already are one here.
    */
   async addClassroomTeacher(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     addedUserId: ModelRow<'User'>['id'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .include('classroom', (classroom) => classroom.select('ownerId'))
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
-    if (classroomTeacher.classroom?.ownerId !== userId) {
-      throw new ForbiddenException({
-        code: API_ERROR_CODE.FORBIDDEN,
-        message: 'Only the Classroom owner may do this',
-      });
-    }
     const teacher = await this.prismaService.User.where({
       id: addedUserId,
       role: Role.TEACHER,
@@ -488,7 +390,8 @@ export class ClassroomsService {
   /**
    * Removes a ClassroomTeacher: anyone but the owner by the owner, or themselves.
    * 409 OWNER_CANNOT_BE_REMOVED when `removedUserId` is the owner, whoever asks.
-   * 403 FORBIDDEN for a ClassroomTeacher removing another one, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * 403 FORBIDDEN for a ClassroomTeacher removing another one.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted the Classroom after the access check.
    * 422 NOT_A_CLASSROOM_TEACHER when there is no such ClassroomTeacher here.
    */
   async removeClassroomTeacher(
@@ -499,9 +402,6 @@ export class ClassroomsService {
     await db.transaction(async (tx) => {
       // Locked so a concurrent hand-over cannot make the removed ClassroomTeacher the owner.
       const classroom = await tx.orm.public.Classroom.where({ id: classroomId })
-        .where((classroom) =>
-          classroom.teachers.some((teacher) => teacher.userId.eq(userId)),
-        )
         .select('ownerId')
         .forNoKeyUpdate()
         .first();
@@ -539,7 +439,7 @@ export class ClassroomsService {
   /**
    * Makes another ClassroomTeacher the Classroom owner; the previous owner
    * stays a ClassroomTeacher and the recorded creator does not change.
-   * Owner only: 403 FORBIDDEN for another ClassroomTeacher, 404 CLASSROOM_NOT_FOUND for anyone else.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted it, or handed it over, after the access check.
    * 422 NOT_A_CLASSROOM_TEACHER when the new owner is not a ClassroomTeacher here.
    */
   async transferOwner(
@@ -548,25 +448,6 @@ export class ClassroomsService {
     newOwnerId: ModelRow<'User'>['id'],
   ): Promise<void> {
     await db.transaction(async (tx) => {
-      const classroomTeacher = await tx.orm.public.ClassroomTeacher.where({
-        classroomId,
-        userId,
-      })
-        .select('id')
-        .include('classroom', (classroom) => classroom.select('ownerId'))
-        .first();
-      if (!classroomTeacher) {
-        throw new NotFoundException({
-          code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-          message: 'Classroom not found',
-        });
-      }
-      if (classroomTeacher.classroom?.ownerId !== userId) {
-        throw new ForbiddenException({
-          code: API_ERROR_CODE.FORBIDDEN,
-          message: 'Only the Classroom owner may do this',
-        });
-      }
       // Locked so the new owner cannot be removed between their check and the write.
       const lockedClassroom = await tx.orm.public.Classroom.where({
         id: classroomId,
@@ -716,10 +597,10 @@ export class ClassroomsService {
   }
 
   /**
-   * The Classroom as an enrolled Student sees it. 404 CLASSROOM_NOT_FOUND when
-   * it does not exist or `userId` has no Enrollment in it.
+   * The Classroom as its enrolled Student sees it, open or closed. 404 CLASSROOM_NOT_FOUND
+   * when another request removed the Enrollment after the access check.
    */
-  private async getStudentView(
+  async getStudentView(
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<StudentViewDto> {
