@@ -1,7 +1,10 @@
-/** How many characters a Join code has. */
+/**
+ * How many characters a Join code has. Copied, with the alphabet, in
+ * `packages/prisma/src/seeds/my-classrooms.ts`, which cannot import lib.
+ */
 export const JOIN_CODE_LENGTH = 5;
 
-/** 31 letters and digits a Join code is made of, without look-alikes (0, O, 1, I, L). */
+/** 31 letters and digits a Join code is made of, without look-alikes (0, O, 1, I, L). Seed copy: see above. */
 export const JOIN_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /**
