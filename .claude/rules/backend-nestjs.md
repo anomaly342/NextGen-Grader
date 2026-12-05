@@ -72,9 +72,9 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   route never inherits access from its class. It lists exactly the Roles that may do the action; the error a refused
   Role gets follows from that.
 - A route under `classrooms/:id` puts `@ClassroomAccess()` under `@Roles`; owner-only routes use
-  `@ClassroomAccess({ ownerOnly: true })`. Its guard checks the caller's place in the Classroom by Role (a Teacher in
-  `ClassroomTeacher`, a Student in `Enrollment`; no row is 404 CLASSROOM_NOT_FOUND, another ClassroomTeacher on an
-  owner-only route is 403), and with `:sectionNumber` in the path the Section (404 SECTION_NOT_FOUND) and, for a
+  `@ClassroomAccess({ ownerOnly: true })` _(checked)_. Its guard checks the caller's place in the Classroom by Role (a
+  Teacher in `ClassroomTeacher`, a Student in `Enrollment`; no row is 404 CLASSROOM_NOT_FOUND, another ClassroomTeacher
+  on an owner-only route is 403), and with `:sectionNumber` in the path the Section (404 SECTION_NOT_FOUND) and, for a
   Student, that it is their own (403). It also documents those errors in OpenAPI. Services never check the caller's
   membership; a handler that answers Roles differently branches on `@CurrentUser().role`.
 - Checks about other Users or Sections a request names (the moved Student, the added ClassroomTeacher, a target Section

@@ -23,6 +23,21 @@ const TEST_VARIABLE_NAME = {
   message: 'Name a test variable inputX, mockX, actualX or expectedX.',
 };
 
+const ROLES_ON_CONTROLLER = {
+  selector:
+    "ClassDeclaration > Decorator > CallExpression[callee.name='Roles']",
+  message:
+    'Put @Roles on each route, not on the controller: a new route must never inherit access by accident.',
+};
+
+/** A route taking the Classroom `:id` without `@ClassroomAccess`: its service no longer checks membership. */
+const CLASSROOM_ROUTE_WITHOUT_ACCESS = {
+  selector:
+    "MethodDefinition:has(Decorator > CallExpression[callee.name='Param'][arguments.0.value='id']):not(:has(CallExpression[callee.name='ClassroomAccess']))",
+  message:
+    'Put @ClassroomAccess() (or { ownerOnly: true }) on every route under classrooms/:id: services do not check the caller.',
+};
+
 export default tseslint.config(
   {
     ignores: ['eslint.config.mjs'],
@@ -65,12 +80,20 @@ export default tseslint.config(
         'error',
         ERROR_CODE_COMPARISON,
         ERROR_CODE_PROPERTY,
-        {
-          selector:
-            "ClassDeclaration > Decorator > CallExpression[callee.name='Roles']",
-          message:
-            'Put @Roles on each route, not on the controller: a new route must never inherit access by accident.',
-        },
+        ROLES_ON_CONTROLLER,
+      ],
+    },
+  },
+  {
+    // Repeats the selectors above: a later block replaces a rule's options instead of adding to them.
+    files: ['src/classrooms/**/*.controller.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ERROR_CODE_COMPARISON,
+        ERROR_CODE_PROPERTY,
+        ROLES_ON_CONTROLLER,
+        CLASSROOM_ROUTE_WITHOUT_ACCESS,
       ],
     },
   },
