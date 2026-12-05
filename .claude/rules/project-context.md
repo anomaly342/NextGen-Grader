@@ -27,21 +27,25 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
 - Students submit in exactly one language per classroom (`Classroom.language`: `C11`, `CPP17`, `JAVA`, `PYTHON3`;
   default `CPP17`; fixed at creation).
 - Time checks (deadlines, exam windows) always use the server clock, never the client's.
-- Limits that matter for fairness (submission counts, exam chat counts) are enforced in SQL with conditional updates,
-  not only in application code or the UI.
+- Limits that matter for fairness (exam chat counts) are enforced in SQL with conditional updates, not only in
+  application code or the UI.
 
 ## Domain vocabulary (use these exact names)
 
 - **Classroom** has many **Sections**; students join a section with a 5-character `joinCode` (**Enrollment**).
 - **ClassroomTeacher**: who teaches a classroom. **ExamStaff**: who runs a given exam (may be from outside the
   classroom).
-- **Problem** belongs to a classroom's bank. `kind` is `MANDATORY` or `OPTIONAL`. `examId` set = exam-only problem.
-- **SectionProblem**: a problem assigned to a section, with `opensAt`, `lateAfter`, `canSubmitUntil`, `latePenaltyPct`,
-  `maxSubmissions`.
-- **Testcase**: `isSample` (shown with statement), `isHidden` (verdict only), `weight` (share of `maxScore`). A test
-  case cannot be both sample and hidden. Any testcase change bumps `Problem.testsVersion`.
-- **Submission** has exactly one of `sectionProblemId` or `examineeId`. **Result** is one row per testcase.
-- **ProblemProgress**: per user per problem (`attempts`, `bestScore`, `solvedAt`, `solvedOnAttempt`, `cooldownSince`).
+- **Problem** belongs to a classroom's pool. It is not Mandatory or Optional by itself; it becomes one when assigned to
+  a section, and can differ per section. `examId` set = exam-only problem.
+- **SectionProblem**: a problem assigned to a section, with `problemKind` (`ProblemKind`: `MANDATORY` or `OPTIONAL`;
+  always `MANDATORY` in an `ALL_MANDATORY` classroom), `position` (teacher's order), `opensAt`, `lateAfter`,
+  `allowLateSubmissions`, `latePenaltyPct`.
+- **Testcase**: `visibility` is `SAMPLE` (shown with statement) or `HIDDEN` (verdict only); `weight` is a relative
+  number (score = `maxScore` × passed weight ÷ total weight). Any testcase change bumps `Problem.testsVersion`.
+- **Submission**: a lab Submission belongs to the user and the problem (not to an Enrollment or a SectionProblem); an
+  exam Submission belongs to an examinee. **Result** is one row per testcase.
+- Best score, Tries and Solved are computed from Submissions (raw score + time) at read time, never stored, because they
+  follow the Student's current Section and its late settings. Elo state (e.g. `cooldownSince`) is the Elo spec's.
 - **StudentSkill**: Elo `rating` per user, classroom and tag, with `ratedCount`.
 - **Exam / Examinee**: an examinee is a separate exam account (`username`, `passwordHash`) tied to a real `User`.
 - **ChatThread**: lab thread = one per user per classroom; exam thread = exactly one per examinee.

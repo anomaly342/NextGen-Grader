@@ -65,7 +65,7 @@ chat, sit an Exam) until a ClassroomTeacher reopens it. A Classroom has no end d
 **Exam**: One sitting of a Classroom, held separately from its other sittings. It has no late penalty: before it opens
 the Examinee does not see its Problems, and after it closes no further Submission is allowed. _Avoid_: Test, quiz
 
-**Server clock**: The time used for a Section assignment's open, late, and close, and for an Exam's open and close.
+**Server clock**: The time used for a Section assignment's open and late times, and for an Exam's open and close.
 _Avoid_: User clock, local time
 
 **All-mandatory**: A Classroom grading mode in which every lab Problem is Mandatory. _Avoid_: Pass-fail
@@ -76,8 +76,9 @@ Teacher chooses both amounts. _Avoid_: Weighted total
 **Mandatory-and-bonus**: A Classroom grading mode whose base is the Mandatory points. Optional points are an extra
 amount the Teacher chooses, added on top of that base. _Avoid_: Extra credit
 
-**Mandatory points**: The points a Classroom assigns to its Mandatory lab Problems. A User's share is the sum of their
-best scores over the sum of those Problems' max scores. _Avoid_: Grade, total
+**Mandatory points**: The points a Classroom assigns to Mandatory work. A User's share is the sum of their best scores
+over the sum of the max scores of the Problems assigned to their Section as Mandatory, opened or not. _Avoid_: Grade,
+total
 
 **Optional target**: The point total that fills a Classroom's optional points. _Avoid_: Quota, goal
 
@@ -90,7 +91,8 @@ Proctor, invigilator
 
 ## Problems
 
-**Problem**: A programming task that belongs to one Classroom. It has a statement. _Avoid_: Question, exercise, task
+**Problem**: A programming task that belongs to one Classroom. It has a statement: text, a PDF, or both. _Avoid_:
+Question, exercise, task
 
 **Draft**: A statement and test cases a Teacher has not saved. It is not a Problem until the Teacher saves it. _Avoid_:
 Preview, template
@@ -118,16 +120,19 @@ Section owner, instructor
 to enroll in that one Section; they may type it in any case, and spaces are ignored. A ClassroomTeacher can replace it,
 after which the old code no longer works, or close joining for that Section. _Avoid_: Password, PIN
 
-**Section assignment**: A lab Problem given to one Section, with no cap on Submissions. Before its open time Users in
-that Section do not see it; after the close time they still see it and cannot submit unless the Teacher allows
-Submissions, which take the late penalty. _Avoid_: Homework, slot, submission cap
+**Section assignment**: A lab Problem given to one Section as Mandatory or Optional, with no cap on Submissions. The
+same Problem may be Mandatory in one Section and Optional in another, and a Teacher can switch it. Before its open time
+Users in that Section do not see it. After its late time they still see it; if it allows late Submissions they take the
+late penalty, and if not, no Submission is accepted and every late Submission already made scores zero. _Avoid_:
+Homework, slot, submission cap, close time
 
 **Enrollment**: A Student's place in one Section of a Classroom, at most one per Classroom. Only a ClassroomTeacher can
-move it to another Section or remove it. That Student's lab Submissions use that Section's assignment. _Avoid_:
-Registration, signup
+move it to another Section or remove it. That Student's lab Submissions, earlier ones included, are scored by that
+Section's assignment. _Avoid_: Registration, signup
 
-**Lab problem**: A Problem on no Exam. It is Mandatory or Optional, and a Teacher can switch that. It may be assigned to
-more than one Section of its Classroom. _Avoid_: Homework, coursework
+**Lab problem**: A Problem on no Exam, in its Classroom's pool. It is not Mandatory or Optional by itself: it becomes
+one when assigned to a Section, and can be different in each Section. It may be assigned to more than one Section of its
+Classroom. _Avoid_: Homework, coursework
 
 **Exam problem**: A Problem that belongs to one Exam and has no Mandatory or Optional kind. No Section is assigned that
 Problem. _Avoid_: Exam question
@@ -178,7 +183,8 @@ scan
 **Best score**: A User's highest score on a Problem after any late penalty. A later Try with a higher score replaces it.
 _Avoid_: Raw score, grade
 
-**Late penalty**: The share a Section takes off a lab Submission's score after the late time. Best score uses the
+**Late penalty**: The share taken off the score of a lab Submission made after the late time. It follows the User's
+current Section: after a move, their earlier Submissions are scored by the new Section's assignment. Best score uses the
 reduced score. _Avoid_: Deduction, markdown
 
 **Solved**: A User has solved a Problem when one of their Tries passed every test case. A late Try that did this still
@@ -187,5 +193,9 @@ Solves the Problem. _Avoid_: Passed, completed, accepted
 **Try**: A Submission that compiled and was judged against the Problem's test cases. A compile error is not a Try.
 _Avoid_: Attempt
 
-**Submission**: Code a User or Examinee sends to be judged. A lab Submission belongs to the User's Enrollment. An exam
-Submission belongs to an Examinee. _Avoid_: Upload, attempt
+**Submission**: One source file a User or Examinee sends to be judged. A lab Submission belongs to the User and the
+Problem, not to an Enrollment: it outlives a removal, and its score comes back if the User rejoins. An exam Submission
+belongs to an Examinee. _Avoid_: Upload, attempt
+
+**Judge error**: A Submission the judge could not finish after its retries. It is not the User's fault, is not a Try,
+and a Teacher can rerun it. _Avoid_: System error, crash
