@@ -23,6 +23,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { PageQueryDto } from '@/classrooms/classrooms/dto/page-query.dto';
+import { ClassroomAccess } from '@/common/decorators/classroom-access.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
@@ -85,17 +86,13 @@ export class EnrollmentsController {
   /** A Student finds out which Section of the Classroom they are in. */
   @Get(':id/my-section')
   @Roles([Role.STUDENT])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Get my Section number',
     description:
       'Students only, open or closed. The number of the Section the caller is enrolled in; nothing else.',
   })
   @ApiOkResponse({ type: MySectionDto })
-  @ApiResponse({
-    status: 404,
-    description: 'No such Classroom, or the caller has no Enrollment in it.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   getMySection(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
@@ -106,6 +103,7 @@ export class EnrollmentsController {
   /** A ClassroomTeacher lists every Student of the Classroom. */
   @Get(':id/students')
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'List every Student',
     description:
@@ -113,27 +111,17 @@ export class EnrollmentsController {
   })
   @ApiOkResponse({ type: ClassroomStudentsPageDto })
   @ApiResponse({ status: 400, description: 'Query fails validation.' })
-  @ApiResponse({
-    status: 404,
-    description:
-      'No such Classroom, or the caller is not one of its ClassroomTeachers.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_FOUND),
-  })
   listClassroomStudents(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Query() query: PageQueryDto,
   ): Promise<ClassroomStudentsPageDto> {
-    return this.enrollmentsService.listClassroomStudents(
-      sessionUser.id,
-      classroomId,
-      query,
-    );
+    return this.enrollmentsService.listClassroomStudents(classroomId, query);
   }
 
   /** A ClassroomTeacher lists one Section's Students, or a Student their own Section's. */
   @Get(':id/sections/:sectionNumber/students')
   @Roles([Role.STUDENT, Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: "List one Section's Students",
     description:
@@ -156,20 +144,20 @@ export class EnrollmentsController {
       '`FORBIDDEN` for a Student of another Section, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
     schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
   })
-  @ApiResponse({
-    status: 404,
-    description:
-      '`SECTION_NOT_FOUND` when the Classroom has no Section with that number, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not a member.',
-    schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
-  })
   listSectionStudents(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Param('sectionNumber', ParsePositiveIntPipe) sectionNumber: number,
     @Query() query: PageQueryDto,
   ): Promise<SectionStudentsPageDto | ClassmatesPageDto> {
-    return this.enrollmentsService.listSectionStudents(
-      sessionUser.id,
+    if (sessionUser.role === Role.TEACHER) {
+      return this.enrollmentsService.listSectionStudents(
+        classroomId,
+        sectionNumber,
+        query,
+      );
+    }
+    return this.enrollmentsService.listClassmates(
       classroomId,
       sectionNumber,
       query,
@@ -179,6 +167,7 @@ export class EnrollmentsController {
   /** A ClassroomTeacher moves a Student to another Section. */
   @Patch(':id/students/:userId')
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Move a Student to another Section',
     description:
@@ -189,7 +178,7 @@ export class EnrollmentsController {
   @ApiResponse({
     status: 404,
     description:
-      '`STUDENT_NOT_FOUND` when the User has no Enrollment in the Classroom, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not one of its ClassroomTeachers.',
+      '`STUDENT_NOT_FOUND` when the User has no Enrollment in the Classroom.',
     schema: errorSchema(API_ERROR_CODE.STUDENT_NOT_FOUND),
   })
   @ApiResponse({
@@ -198,13 +187,11 @@ export class EnrollmentsController {
     schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
   })
   moveStudent(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Param('userId', ParsePositiveIntPipe) movedUserId: number,
     @Body() { sectionNumber }: MoveStudentDto,
   ): Promise<void> {
     return this.enrollmentsService.moveStudent(
-      sessionUser.id,
       classroomId,
       movedUserId,
       sectionNumber,
@@ -215,6 +202,7 @@ export class EnrollmentsController {
   @Delete(':id/students/:userId')
   @HttpCode(204)
   @Roles([Role.TEACHER])
+  @ClassroomAccess()
   @ApiOperation({
     summary: 'Remove a Student',
     description:
@@ -224,18 +212,13 @@ export class EnrollmentsController {
   @ApiResponse({
     status: 404,
     description:
-      '`STUDENT_NOT_FOUND` when the User has no Enrollment in the Classroom, or `CLASSROOM_NOT_FOUND` when there is no such Classroom or the caller is not one of its ClassroomTeachers.',
+      '`STUDENT_NOT_FOUND` when the User has no Enrollment in the Classroom.',
     schema: errorSchema(API_ERROR_CODE.STUDENT_NOT_FOUND),
   })
   removeStudent(
-    @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Param('userId', ParsePositiveIntPipe) removedUserId: number,
   ): Promise<void> {
-    return this.enrollmentsService.removeStudent(
-      sessionUser.id,
-      classroomId,
-      removedUserId,
-    );
+    return this.enrollmentsService.removeStudent(classroomId, removedUserId);
   }
 }

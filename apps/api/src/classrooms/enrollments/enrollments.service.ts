@@ -2,7 +2,6 @@ import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import type { ModelRow } from '@repo/prisma';
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -21,15 +20,17 @@ import {
   ENROLLMENT_UNIQUE_CONSTRAINT,
 } from './enrollments.constants';
 
-/** The Enrollments of Students in the Sections of Classrooms. */
+/**
+ * The Enrollments of Students in the Sections of Classrooms. Who may call each method
+ * under `classrooms/:id` is checked before it runs, by `@ClassroomAccess` on the route.
+ */
 @Injectable()
 export class EnrollmentsService {
   constructor(private readonly prismaService: PrismaService) {}
 
   /**
-   * The number of the Section the Student is enrolled in. 404
-   * CLASSROOM_NOT_FOUND when the Classroom does not exist or the Student has
-   * no Enrollment in it.
+   * The number of the Section the Student is enrolled in. 404 CLASSROOM_NOT_FOUND
+   * when another request removed the Enrollment after the access check.
    */
   async getMySection(
     userId: ModelRow<'User'>['id'],
@@ -116,27 +117,11 @@ export class EnrollmentsService {
     return { classroomId, sectionNumber };
   }
 
-  /**
-   * One page of every Student of the Classroom, by Section number, then Display name.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of its ClassroomTeachers.
-   */
+  /** One page of every Student of the Classroom, by Section number, then Display name. */
   async listClassroomStudents(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     { page, pageSize }: PageQueryDto,
   ): Promise<ClassroomStudentsPageDto> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
     const enrollmentsQuery = this.prismaService.Enrollment.where({
       classroomId,
@@ -165,59 +150,18 @@ export class EnrollmentsService {
     return { items, page, pageSize, total };
   }
 
-  /**
-   * One page of one Section's Students, by Display name. An enrolled Student sees only their own
-   * Section, without emails and User ids.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is neither.
-   * 404 SECTION_NOT_FOUND when the Classroom has no Section with that number.
-   * 403 FORBIDDEN for a Student of another Section.
-   */
+  /** One page of one Section's Students, by Display name, as its ClassroomTeachers see them. */
   async listSectionStudents(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
     { page, pageSize }: PageQueryDto,
-  ): Promise<SectionStudentsPageDto | ClassmatesPageDto> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    const ownEnrollment = await this.prismaService.Enrollment.where({
-      classroomId,
-      userId,
-    })
-      .select('sectionId')
-      .first();
-    if (!classroomTeacher && !ownEnrollment) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
-    const section = await this.prismaService.Section.where({
-      classroomId,
-      number: sectionNumber,
-    })
-      .select('id')
-      .first();
-    if (!section) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.SECTION_NOT_FOUND,
-        message: 'Section not found',
-      });
-    }
-    if (!classroomTeacher && ownEnrollment?.sectionId !== section.id) {
-      throw new ForbiddenException({
-        code: API_ERROR_CODE.FORBIDDEN,
-        message: 'Students may only list their own Section',
-      });
-    }
+  ): Promise<SectionStudentsPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
     const enrollmentsQuery = this.prismaService.Enrollment.where({
-      sectionId: section.id,
-    });
+      classroomId,
+    }).where((enrollment) =>
+      enrollment.section.some(({ number }) => number.eq(sectionNumber)),
+    );
     const [enrollments, { total }] = await Promise.all([
       enrollmentsQuery
         .select('userId')
@@ -232,41 +176,38 @@ export class EnrollmentsService {
       enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
     // `user` is never null: `userId` is a required foreign key.
-    if (!classroomTeacher) {
-      const classmates = enrollments.map(({ user }) => ({
-        name: user!.name,
-        avatarUrl: user!.avatarUrl,
-      }));
-      return { items: classmates, page, pageSize, total };
-    }
     const items = enrollments.map(({ userId, user }) => ({ userId, ...user! }));
     return { items, page, pageSize, total };
   }
 
+  /** One page of the Student's own Section, by Display name, without emails and User ids. */
+  async listClassmates(
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+    pageQuery: PageQueryDto,
+  ): Promise<ClassmatesPageDto> {
+    const sectionStudentsPage = await this.listSectionStudents(
+      classroomId,
+      sectionNumber,
+      pageQuery,
+    );
+    const classmates = sectionStudentsPage.items.map(({ name, avatarUrl }) => ({
+      name,
+      avatarUrl,
+    }));
+    return { ...sectionStudentsPage, items: classmates };
+  }
+
   /**
    * Moves a Student to another Section of the same Classroom, even when joining or the Classroom is closed.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
    * 404 STUDENT_NOT_FOUND when the moved User has no Enrollment in the Classroom.
    * 422 SECTION_NOT_FOUND when the Classroom has no Section with that number.
    */
   async moveStudent(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     movedUserId: ModelRow<'User'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const enrollment = await this.prismaService.Enrollment.where({
       classroomId,
       userId: movedUserId,
@@ -316,26 +257,12 @@ export class EnrollmentsService {
 
   /**
    * Removes a Student from the Classroom; they may join again.
-   * 404 CLASSROOM_NOT_FOUND for anyone who is not one of the Classroom's ClassroomTeachers.
    * 404 STUDENT_NOT_FOUND when the removed User has no Enrollment in the Classroom.
    */
   async removeStudent(
-    userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     removedUserId: ModelRow<'User'>['id'],
   ): Promise<void> {
-    const classroomTeacher = await this.prismaService.ClassroomTeacher.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .first();
-    if (!classroomTeacher) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
     const removedCount = await this.prismaService.Enrollment.where({
       classroomId,
       userId: removedUserId,
