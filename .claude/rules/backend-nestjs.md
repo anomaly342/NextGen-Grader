@@ -82,7 +82,8 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   service.
 - A write to `Classroom` on an owner-only route keeps `ownerId` in its `where`: ownership may change after the check.
 - When a row a service reads or writes is gone after the check (another request deleted it), give the error the guard
-  would have given.
+  would have given. When a write's `where` has a condition beyond the id, "no row" can also mean that condition failed
+  (close: the Classroom is already closed): select the row before giving the error.
 - Access checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
   when a write depends on stored values that must fit together (grading settings). When a row that a write refers to may
   be deleted meanwhile, write without a lock and map the foreign-key violation (`isConstraintViolation`) to the error

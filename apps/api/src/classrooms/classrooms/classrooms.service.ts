@@ -254,13 +254,31 @@ export class ClassroomsService {
   /**
    * Closes the Classroom at the server time. Closing a closed
    * one keeps its first closed time.
+   * 404 CLASSROOM_NOT_FOUND when another request deleted it after the access check.
    */
   async closeClassroom(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
-    await this.prismaService.Classroom.where({ id: classroomId })
+    const closedCount = await this.prismaService.Classroom.where({
+      id: classroomId,
+    })
       .where((classroom) => classroom.closedAt.isNull())
       .updateAndCount({ closedAt: this.clockService.now() });
+    if (closedCount) {
+      return;
+    }
+    // No row updated: the Classroom was closed already, or deleted after the check.
+    const classroom = await this.prismaService.Classroom.where({
+      id: classroomId,
+    })
+      .select('id')
+      .first();
+    if (!classroom) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
   }
 
   /**

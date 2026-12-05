@@ -1,5 +1,5 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
-import { Role, type ModelRow } from '@repo/prisma';
+import type { ModelRow } from '@repo/prisma';
 import {
   ConflictException,
   Injectable,
@@ -150,16 +150,12 @@ export class EnrollmentsService {
     return { items, page, pageSize, total };
   }
 
-  /**
-   * One page of one Section's Students, by Display name. A Student sees them without
-   * emails and User ids.
-   */
+  /** One page of one Section's Students, by Display name, as its ClassroomTeachers see them. */
   async listSectionStudents(
-    role: Role,
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
     { page, pageSize }: PageQueryDto,
-  ): Promise<SectionStudentsPageDto | ClassmatesPageDto> {
+  ): Promise<SectionStudentsPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
     const enrollmentsQuery = this.prismaService.Enrollment.where({
       classroomId,
@@ -180,15 +176,26 @@ export class EnrollmentsService {
       enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
     // `user` is never null: `userId` is a required foreign key.
-    if (role === Role.STUDENT) {
-      const classmates = enrollments.map(({ user }) => ({
-        name: user!.name,
-        avatarUrl: user!.avatarUrl,
-      }));
-      return { items: classmates, page, pageSize, total };
-    }
     const items = enrollments.map(({ userId, user }) => ({ userId, ...user! }));
     return { items, page, pageSize, total };
+  }
+
+  /** One page of the Student's own Section, by Display name, without emails and User ids. */
+  async listClassmates(
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+    pageQuery: PageQueryDto,
+  ): Promise<ClassmatesPageDto> {
+    const sectionStudentsPage = await this.listSectionStudents(
+      classroomId,
+      sectionNumber,
+      pageQuery,
+    );
+    const classmates = sectionStudentsPage.items.map(({ name, avatarUrl }) => ({
+      name,
+      avatarUrl,
+    }));
+    return { ...sectionStudentsPage, items: classmates };
   }
 
   /**

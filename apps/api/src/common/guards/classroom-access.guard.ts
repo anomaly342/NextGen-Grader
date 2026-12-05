@@ -55,16 +55,19 @@ export class ClassroomAccessGuard implements CanActivate {
         ? null
         : this.parsePositiveIntPipe.transform(params.sectionNumber);
     if (session.role === Role.TEACHER) {
-      await this.checkClassroomTeacher(session.id, classroomId, ownerOnly);
+      await this.assertClassroomTeacher(session.id, classroomId, ownerOnly);
       if (sectionNumber !== null) {
-        await this.findSectionId(classroomId, sectionNumber);
+        await this.assertSectionExists(classroomId, sectionNumber);
       }
       return true;
     }
-    const ownSectionId = await this.findOwnSectionId(session.id, classroomId);
+    const ownSectionNumber = await this.findOwnSectionNumber(
+      session.id,
+      classroomId,
+    );
     if (sectionNumber === null) return true;
-    const sectionId = await this.findSectionId(classroomId, sectionNumber);
-    if (sectionId !== ownSectionId) {
+    await this.assertSectionExists(classroomId, sectionNumber);
+    if (sectionNumber !== ownSectionNumber) {
       throw new ForbiddenException({
         code: API_ERROR_CODE.FORBIDDEN,
         message: 'Students may only open their own Section',
@@ -74,7 +77,7 @@ export class ClassroomAccessGuard implements CanActivate {
   }
 
   /** 404 CLASSROOM_NOT_FOUND unless `userId` is a ClassroomTeacher; with `ownerOnly`, 403 FORBIDDEN unless the owner. */
-  private async checkClassroomTeacher(
+  private async assertClassroomTeacher(
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
     ownerOnly: boolean,
@@ -101,16 +104,17 @@ export class ClassroomAccessGuard implements CanActivate {
     }
   }
 
-  /** The id of the Section `userId` is enrolled in; 404 CLASSROOM_NOT_FOUND when they have no Enrollment here. */
-  private async findOwnSectionId(
+  /** The number of the Section `userId` is enrolled in; 404 CLASSROOM_NOT_FOUND when they have no Enrollment here. */
+  private async findOwnSectionNumber(
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
-  ): Promise<ModelRow<'Section'>['id']> {
+  ): Promise<ModelRow<'Section'>['number']> {
     const enrollment = await this.prismaService.Enrollment.where({
       classroomId,
       userId,
     })
-      .select('sectionId')
+      .select('id')
+      .include('section', (section) => section.select('number'))
       .first();
     if (!enrollment) {
       throw new NotFoundException({
@@ -118,14 +122,15 @@ export class ClassroomAccessGuard implements CanActivate {
         message: 'Classroom not found',
       });
     }
-    return enrollment.sectionId;
+    // `section` is never null (`sectionId` is a required foreign key); the ORM types every N:1 include as nullable.
+    return enrollment.section!.number;
   }
 
-  /** The id of the Classroom's Section with that number; 404 SECTION_NOT_FOUND when it has none. */
-  private async findSectionId(
+  /** 404 SECTION_NOT_FOUND unless the Classroom has a Section with that number. */
+  private async assertSectionExists(
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
-  ): Promise<ModelRow<'Section'>['id']> {
+  ): Promise<void> {
     const section = await this.prismaService.Section.where({
       classroomId,
       number: sectionNumber,
@@ -138,6 +143,5 @@ export class ClassroomAccessGuard implements CanActivate {
         message: 'Section not found',
       });
     }
-    return section.id;
   }
 }

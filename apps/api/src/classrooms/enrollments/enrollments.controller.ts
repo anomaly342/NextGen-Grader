@@ -150,8 +150,14 @@ export class EnrollmentsController {
     @Param('sectionNumber', ParsePositiveIntPipe) sectionNumber: number,
     @Query() query: PageQueryDto,
   ): Promise<SectionStudentsPageDto | ClassmatesPageDto> {
-    return this.enrollmentsService.listSectionStudents(
-      sessionUser.role,
+    if (sessionUser.role === Role.TEACHER) {
+      return this.enrollmentsService.listSectionStudents(
+        classroomId,
+        sectionNumber,
+        query,
+      );
+    }
+    return this.enrollmentsService.listClassmates(
       classroomId,
       sectionNumber,
       query,
