@@ -1,5 +1,4 @@
-/** The largest page the API accepts (int4); it refuses a larger one with 400. */
-const MAX_PAGE = 2_147_483_647;
+import { PG_INT4_MAX } from './parse-path-id.ts';
 
 /** One page of a list, as the API returns it. */
 export interface PageOfList {
@@ -47,5 +46,6 @@ export function parsePageNumber(
   value: string | readonly string[] | undefined,
 ): number {
   const text = typeof value === 'string' ? value : (value?.[0] ?? '');
-  return /^[1-9][0-9]*$/.test(text) ? Math.min(Number(text), MAX_PAGE) : 1;
+  // The API refuses a page above the largest int4 with 400, so cap it there.
+  return /^[1-9][0-9]*$/.test(text) ? Math.min(Number(text), PG_INT4_MAX) : 1;
 }

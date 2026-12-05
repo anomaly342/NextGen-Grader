@@ -115,8 +115,8 @@ several. The listing only tells people who teaches whom; every ClassroomTeacher 
 Section owner, instructor
 
 **Join code**: The five-character code of a Section, unique across all Sections of every Classroom. A Student enters it
-to enroll in that one Section. A ClassroomTeacher can replace it, after which the old code no longer works, or close
-joining for that Section. _Avoid_: Password, PIN
+to enroll in that one Section; they may type it in any case, and spaces are ignored. A ClassroomTeacher can replace it,
+after which the old code no longer works, or close joining for that Section. _Avoid_: Password, PIN
 
 **Section assignment**: A lab Problem given to one Section, with no cap on Submissions. Before its open time Users in
 that Section do not see it; after the close time they still see it and cannot submit unless the Teacher allows

@@ -1,3 +1,4 @@
+import { PG_INT4_MAX } from '@repo/lib/url/parse-path-id';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, Max, Min } from 'class-validator';
@@ -5,7 +6,6 @@ import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
 } from '@/classrooms/classrooms/classrooms.constants';
-import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 
 /** Query of a paginated list in the classrooms module. The numbers arrive as text; `@Type` converts them. */
 export class PageQueryDto {

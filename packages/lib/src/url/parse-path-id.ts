@@ -1,5 +1,5 @@
-/** The largest id a row can have (Postgres `int4`). */
-const PG_INT4_MAX = 2_147_483_647;
+/** Largest value a Postgres `int4` column holds; caps ids, page numbers and the grading points. */
+export const PG_INT4_MAX = 2_147_483_647;
 
 /**
  * The id or number in a URL path segment: a whole number from 1 to the

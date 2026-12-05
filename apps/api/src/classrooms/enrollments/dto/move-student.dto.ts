@@ -1,6 +1,6 @@
+import { PG_INT4_MAX } from '@repo/lib/url/parse-path-id';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, Max, Min } from 'class-validator';
-import { PG_INT4_MAX } from '@/prisma/prisma.constants';
 
 /** Body of PATCH /classrooms/:id/students/:userId: the Section the Student moves to. */
 export class MoveStudentDto {

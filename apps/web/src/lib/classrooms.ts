@@ -1,4 +1,8 @@
 import { API_ERROR_CODE, type KnownErrorCode } from '@repo/lib/api/error-codes';
+import {
+  JOIN_CODE_LENGTH,
+  normalizeJoinCode,
+} from '@repo/lib/classroom/join-code';
 import { parsePageNumber } from '@repo/lib/url/page-number';
 import {
   createParser,
@@ -18,9 +22,6 @@ export const DEFAULT_PAGE_SIZE = 10;
 
 /** How many Classrooms a page of My Classrooms can hold. */
 export const PAGE_SIZES = [10, 20, 50, 100] as const;
-
-/** How many characters a Join code has. */
-export const JOIN_CODE_LENGTH = 5;
 
 /** API error codes from `POST /classrooms/join` that belong under the Join code input. */
 const JOIN_FIELD_ERROR_CODES: readonly KnownErrorCode[] = [
@@ -148,9 +149,9 @@ function parseSavedSettings(
   };
 }
 
-/** Removes whitespace, uppercases, and caps a typed or pasted Join code at five characters. */
-export function normalizeJoinCode(raw: string): string {
-  return raw.replace(/\s+/g, '').toUpperCase().slice(0, JOIN_CODE_LENGTH);
+/** A typed or pasted Join code as the five-box input holds it: normalized, then cut to five characters. */
+export function toJoinCodeFieldValue(raw: string): string {
+  return normalizeJoinCode(raw).slice(0, JOIN_CODE_LENGTH);
 }
 
 /** Whether a `POST /classrooms/join` error code shows under the Join code input instead of above it. */

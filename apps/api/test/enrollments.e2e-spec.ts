@@ -57,6 +57,10 @@ describe('Enrollments (e2e)', () => {
       ['as it is', (code) => code],
       ['in lower case', (code) => code.toLowerCase()],
       ['with spaces around it', (code) => ` \t${code}  `],
+      [
+        'with spaces inside it',
+        (code) => `${code.slice(0, 3)} ${code.slice(3)}`,
+      ],
     ])(
       'a Student joins with the Join code %s and gets the Classroom id and Section number',
       async (_label, writeCode) => {
@@ -102,6 +106,21 @@ describe('Enrollments (e2e)', () => {
         .get(inputPath)
         .expect(200)) as { body: SectionDto };
       await join(inputStudent, inputNew).expect(201);
+    });
+
+    it('refuses a Join code with an extra character with JOIN_CODE_INVALID', async () => {
+      // Given a Section
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const { joinCode } = await createSection(inputTeacher, inputId);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      // When a Student enters its Join code with one more character
+      // Then no Section has it: the code is not cut to five characters
+      await expectErrorCode(
+        join(inputStudent, { joinCode: `${joinCode}A` }),
+        404,
+        'JOIN_CODE_INVALID',
+      );
     });
 
     it.each([{}, { joinCode: null }, { joinCode: 12345 }])(
