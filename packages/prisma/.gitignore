@@ -3,8 +3,10 @@ dist/
 .env
 src/prisma/contract.json
 src/prisma/contract.d.ts
-# Local dev seeders: they write to whatever DATABASE_URL points at.
-src/seeds/
+# Local dev seeders: they write to whatever DATABASE_URL points at. The Problems seeder is shared: the judge VM setup
+# (docs/ops/judge-vm.md) checks against its data.
+src/seeds/*
+!src/seeds/problems.ts
 .agents
 .claude
 .cursor

@@ -32,9 +32,10 @@ ready when its log says "successfully started" (a grep for `error` matches "Foun
 `/login` answers. Stop both when done.
 
 1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in.
-2. For a list that needs data, run a local seeder from `packages/prisma/src/seeds/` (gitignored, local only), e.g.
-   `bun src/seeds/my-classrooms.ts <student email>` in `packages/prisma`. It writes to the `DATABASE_URL` in
-   `packages/prisma/.env`.
+2. For a list that needs data, run a seeder from `packages/prisma/src/seeds/` in `packages/prisma`, e.g.
+   `bun src/seeds/my-classrooms.ts <student email>` (local only, gitignored) or
+   `bun src/seeds/problems.ts <student email>` (committed: Problems, Section assignments and judged Submissions). Each
+   writes to the `DATABASE_URL` in `packages/prisma/.env`.
 3. Walk each state the ticket names: controls, URL after each change, Back, keyboard focus. Use `getByRole('main')` when
    `snapshot main` matches more than one element. Read values with `eval` and look with `screenshot` (if Browser MCP
    `screenshot` times out, use the headless harness below).

@@ -91,8 +91,8 @@ Proctor, invigilator
 
 ## Problems
 
-**Problem**: A programming task that belongs to one Classroom. It has a statement: text, a PDF, or both. _Avoid_:
-Question, exercise, task
+**Problem**: A programming task that belongs to one Classroom. It has a statement: text, one or more PDFs, or both.
+_Avoid_: Question, exercise, task
 
 **Draft**: A statement and test cases a Teacher has not saved. It is not a Problem until the Teacher saves it. _Avoid_:
 Preview, template
@@ -100,13 +100,15 @@ Preview, template
 **Test case**: An input and an output used to judge a Problem. It is a sample test case or a hidden test case. _Avoid_:
 Example, check
 
-**Sample test case**: A test case shown with the Problem's statement. The User sees its input and its output. _Avoid_:
-Demo, public test
+**Sample test case**: A test case shown with the Problem's statement. The User sees its input and its output. It counts
+toward the score like a hidden test case. _Avoid_: Demo, public test
 
-**Hidden test case**: A test case the User does not see. The User sees only pass or fail. _Avoid_: Secret test
+**Hidden test case**: A test case whose input and output the User does not see. The User sees that it exists, its
+points, and each Try's verdict, time and memory on it. _Avoid_: Secret test
 
 **Weight**: A test case's share of the Problem's maximum score. A Try's score, before a late penalty, is the sum of the
-weights of the test cases it passed, and this is the Problem's only scoring method. _Avoid_: Priority, rank
+weights of the test cases it passed, and this is the Problem's only scoring method. A weight may be 0 (the test case is
+judged but not scored); at least one test case of a Problem has a weight above 0. _Avoid_: Priority, rank
 
 **Section**: A group of Students within one Classroom, with a five-character join code and a section number. The first
 Section is 1 and each new one is one more than the highest existing number. Only a Section with no Enrollments can be

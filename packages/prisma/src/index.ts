@@ -51,6 +51,22 @@ export type GradingMode = EnumValue<typeof GradingMode>;
 export const Semester = db.enums.public.Semester.members;
 export type Semester = EnumValue<typeof Semester>;
 
+/** The `ProblemKind` enum: what a Section assignment makes its Problem. */
+export const ProblemKind = db.enums.public.ProblemKind.members;
+export type ProblemKind = EnumValue<typeof ProblemKind>;
+
+/** The `TestcaseVisibility` enum: `SAMPLE` is shown with the statement, `HIDDEN` gives only its verdict. */
+export const TestcaseVisibility = db.enums.public.TestcaseVisibility.members;
+export type TestcaseVisibility = EnumValue<typeof TestcaseVisibility>;
+
+/** The `SubmissionStatus` enum: where a Submission is in judging. */
+export const SubmissionStatus = db.enums.public.SubmissionStatus.members;
+export type SubmissionStatus = EnumValue<typeof SubmissionStatus>;
+
+/** The `Verdict` enum: one test case's outcome. */
+export const Verdict = db.enums.public.Verdict.members;
+export type Verdict = EnumValue<typeof Verdict>;
+
 // Models with server-only columns (a hash, an id from another service) get one
 // shared type of the columns safe to send to a client, picked, not omitted, so
 // a new private column never leaks by accident. Every other model is used as

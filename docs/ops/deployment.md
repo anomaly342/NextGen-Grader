@@ -14,7 +14,14 @@ memory.
   [ADR-0001](../adr/0001-login-rate-limit-via-nestjs-throttler.md) was removed). If rate limiting is added later, decide
   whether counters belong in Redis or at the reverse proxy.
 - **Sessions are in Redis** (`REDIS_URL`), so they are shared across instances.
-- `docker-compose.yml` runs only Postgres and Redis, for local development. It has no proxy and no API container.
+- `docker-compose.yml` runs Postgres, Redis and RustFS, for local development. It has no proxy and no API container.
+- **Teacher uploads are in RustFS** ([ADR-0009](../adr/0009-teacher-uploads-in-rustfs.md)), a private bucket reached
+  through `S3_ENDPOINT`. Back it up alongside Postgres, and set real `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`: the
+  image's documented default (`rustfsadmin`) is public.
+- **Judging runs on CMS Workers in a separate VM** ([judge-vm.md](judge-vm.md),
+  [ADR-0007](../adr/0007-api-drives-cms-workers-over-rpc.md)). Every API host must reach each Worker port listed in
+  `JUDGE_VMS`, and nothing else may: the Worker RPC has no authentication. The Workers in turn must reach the API's
+  Postgres, because they read and write `fsobjects`.
 
 ## Open questions
 

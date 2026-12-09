@@ -12,8 +12,9 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
 - `packages/prisma` (`@repo/prisma`): the single Prisma 8 contract (`src/prisma/contract.prisma`) and client, shared by
   both apps
 - The CMS Worker (compile/run sandbox using isolate) runs in a separate Linux VM, not in this repo's Docker setup
-- Ollama runs Gemma 4 31B locally. Redis holds BullMQ queues and sessions. PostgreSQL holds everything else, including
-  file bytes (`fsobjects`, addressed by SHA-1)
+- Ollama runs Gemma 4 31B locally. Redis holds BullMQ queues and sessions. RustFS (self-hosted, S3-compatible) holds
+  Teacher uploads such as statement PDFs, keyed by SHA-1 (ADR 0009). PostgreSQL holds everything else, including the
+  judge's file bytes (`fsobjects`, addressed by SHA-1: sources, test data, outputs)
 - Deployment (proxy chain, API instance count): `docs/ops/deployment.md`. Read it before touching anything keyed by
   client IP or held in process memory (rate limits, caches)
 - During iteration, run scoped checks (e.g. `bunx turbo check-types lint --filter=web`); run `bun run verify` (types,
@@ -41,7 +42,8 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
   always `MANDATORY` in an `ALL_MANDATORY` classroom), `position` (teacher's order), `opensAt`, `lateAfter`,
   `allowLateSubmissions`, `latePenaltyPct`.
 - **Testcase**: `visibility` is `SAMPLE` (shown with statement) or `HIDDEN` (verdict only); `weight` is a relative
-  number (score = `maxScore` × passed weight ÷ total weight). Any testcase change bumps `Problem.testsVersion`.
+  number (score = `maxScore` × passed weight ÷ total weight); it may be 0, but at least one test case has weight > 0.
+  Any testcase change bumps `Problem.testsVersion`.
 - **Submission**: a lab Submission belongs to the user and the problem (not to an Enrollment or a SectionProblem); an
   exam Submission belongs to an examinee. **Result** is one row per testcase.
 - Best score, Tries and Solved are computed from Submissions (raw score + time) at read time, never stored, because they
