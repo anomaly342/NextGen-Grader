@@ -41,6 +41,39 @@ const BASH_QUOTED_PATTERN = /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'/g;
 const POWERSHELL_HERE_STRING_PATTERN = /@(['"])\r?\n[\s\S]*?\n\1@/g;
 const POWERSHELL_QUOTED_PATTERN = /`[\s\S]|"(?:`[\s\S]|[^"`])*"|'[^']*'/g;
 
+/** A git subcommand where a command starts, after any global options (`-C <dir>`, `--no-pager`), with its arguments. */
+const GIT_COMMAND_PATTERN =
+  /(?:^|[\n;&|({])\s*git(?:\.exe)?((?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*)\s+([\w-]+)([^\n;&|)]*)/gi;
+
+/** Whether `git <subcommand> <args>` rewrites the index or discards changes. */
+function isIndexRewrite(subcommand, args) {
+  switch (subcommand.toLowerCase()) {
+    case 'reset':
+    case 'restore':
+      return true;
+    case 'add':
+      return /(?:^|\s)(?:-N\b|--intent-to-add\b|-\w*N)/.test(args);
+    case 'checkout':
+      return /(?:^|\s)(?:--|\.)(?:\s|$)/.test(args);
+    default:
+      return false;
+  }
+}
+
+/** Whether the command rewrites the index or discards working-tree changes. Quoted text (a commit message) is data. */
+function isRewritingGitIndex(command, isPowerShell) {
+  const code = isPowerShell
+    ? command
+        .replace(POWERSHELL_HERE_STRING_PATTERN, '_')
+        .replace(POWERSHELL_QUOTED_PATTERN, '_')
+    : command
+        .replace(BASH_HEREDOC_PATTERN, '_$3')
+        .replace(BASH_QUOTED_PATTERN, '_');
+  return [...code.matchAll(GIT_COMMAND_PATTERN)].some(
+    ([, , subcommand, args]) => isIndexRewrite(subcommand, args),
+  );
+}
+
 /** Innermost `( … )`. */
 const SUBSHELL_PATTERN = /\([^()]*\)/g;
 
@@ -98,6 +131,12 @@ if (isChangingDirectory(command, toolName === 'PowerShell')) {
   block(
     'Commands already start at the repo root. Run in another directory from a Bash subshell: (cd <workspace> && …). ' +
       'From PowerShell use `bun run --cwd <workspace>` or `git -C <directory>`.',
+  );
+}
+if (isRewritingGitIndex(command, toolName === 'PowerShell')) {
+  block(
+    "The index and working tree hold the user's staged and unstaged work: leave them as they are. " +
+      'To see every change, read `git diff HEAD` and list new files with `git ls-files --others --exclude-standard`.',
   );
 }
 const writeCheckedCommand = blankQuotedSeparators(

@@ -21,6 +21,14 @@ const REFUSED = [
   ],
   ['sed -i with | inside its quoted script', "sed -i 's/a|b/c/' src/x.tsx"],
   ['plain sed -i', 'sed -i "s/a/b/" src/x.ts'],
+  ['git reset after a diff', 'git add -A; git diff HEAD; git reset -q -N'],
+  ['git reset --hard', 'git reset --hard HEAD'],
+  ['git reset with -C', 'git -C "D:/repo" reset -- GLOSSARY.md'],
+  ['git add -N', 'git add -N . && git diff HEAD --stat'],
+  ['git add --intent-to-add', 'git add --intent-to-add src/x.ts'],
+  ['git restore --staged', 'git restore --staged GLOSSARY.md'],
+  ['git checkout -- path', 'git checkout -- src/x.ts'],
+  ['git checkout .', 'git checkout .'],
 ];
 
 const LET_THROUGH = [
@@ -30,6 +38,14 @@ const LET_THROUGH = [
     'sed -i on markdown, then reading a .ts file',
     'sed -i "s/a/b/" notes.md; cat src/x.ts',
   ],
+  ['git diff HEAD', 'git diff HEAD --stat && git ls-files --others'],
+  ['git add of paths', 'git add GLOSSARY.md bun.lock'],
+  ['git checkout of a branch', 'git checkout -b feat/x'],
+  [
+    'a commit message naming git reset',
+    'git commit -m "docs: never git reset"',
+  ],
+  ['grep for git reset', 'grep -n "git reset" .claude/hooks/x.mjs'],
 ];
 
 for (const [name, command] of REFUSED) {

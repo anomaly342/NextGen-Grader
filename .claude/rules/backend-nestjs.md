@@ -44,7 +44,9 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 - Name an injected dependency after its type in camelCase, never shortened: `prismaService: PrismaService`,
   `redisService: Redis`, `jwtService: JwtService` _(checked for those three)_.
 - Persist through `PrismaService` (models come from the `@repo/prisma` contract); no entity classes. Transactions call
-  `db.transaction` from `@repo/prisma` directly; `PrismaService` does not re-expose it.
+  `db.transaction` from `@repo/prisma` directly; `PrismaService` does not re-expose it. Raw SQL (`db.execute`,
+  `db.query`, `.raw`) lives only in `src/prisma/`, for what the ORM cannot express (`fsobjects` large objects in
+  `FsObjectsService`) _(checked)_.
 - ORM queries (filters, pagination, locks, aggregates):
   `packages/prisma/.claude/skills/prisma-8/references/queries-postgres.md`. It is long: grep its `##` headings and read
   only the section for the query at hand. It imports `or` / `and` / `not`, which `apps/api` cannot; `fns` covers the

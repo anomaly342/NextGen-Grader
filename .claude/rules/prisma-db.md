@@ -12,9 +12,9 @@ paths:
   3. `bun run plan --name <short_change_name>` writes a migration under `migrations/app/`. Commit it. If the plan would
      lose data it refuses; answer with `--rename old:new` or `--delete <Model>`.
   4. Last, after review: until this step, rename by deleting the planned migration and its snapshot and planning again
-     (drop the e2e database if it ran the old one; the e2e setup creates it again). `bun run migrate` applies it to
-     `DATABASE_URL` and advances the `db` ref (`migrations/app/refs/db.json`). To migrate another database without
-     moving the ref (e.g. the e2e one): `bunx prisma db migrate --db <url> --yes`.
+     (the e2e setup rebuilds its database on every run). `bun run migrate` applies it to `DATABASE_URL` and advances the
+     `db` ref (`migrations/app/refs/db.json`). To migrate another database without moving the ref (e.g. the e2e one):
+     `bunx prisma db migrate --db <url> --yes`.
 - Every model has `updatedAt temporal.UpdatedAt` and `createdAt DateTime @default(now())`.
 - Do not add fields that can be derived from other fields on the same row (e.g. a stored skill level that follows from
   `rating` and `ratedCount`). Compute them in code instead. Ask before adding denormalized data.

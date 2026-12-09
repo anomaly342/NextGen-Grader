@@ -38,6 +38,16 @@ const CLASSROOM_ROUTE_WITHOUT_ACCESS = {
     'Put @ClassroomAccess() (or { ownerOnly: true }) on every route under classrooms/:id: services do not check the caller.',
 };
 
+/** Raw SQL outside `src/prisma/`: everything else persists through PrismaService and runs transactions with `db.transaction`. */
+const RAW_SQL_OUTSIDE_PRISMA = {
+  selector: [
+    "MemberExpression[object.name='db'][property.name!='transaction']",
+    "MemberExpression[property.name='raw']",
+  ].join(', '),
+  message:
+    'Persist through PrismaService (and db.transaction). Raw SQL lives only in src/prisma/ (e.g. FsObjectsService).',
+};
+
 export default tseslint.config(
   {
     ignores: ['eslint.config.mjs'],
@@ -81,6 +91,7 @@ export default tseslint.config(
         ERROR_CODE_COMPARISON,
         ERROR_CODE_PROPERTY,
         ROLES_ON_CONTROLLER,
+        RAW_SQL_OUTSIDE_PRISMA,
       ],
     },
   },
@@ -94,6 +105,19 @@ export default tseslint.config(
         ERROR_CODE_PROPERTY,
         ROLES_ON_CONTROLLER,
         CLASSROOM_ROUTE_WITHOUT_ACCESS,
+        RAW_SQL_OUTSIDE_PRISMA,
+      ],
+    },
+  },
+  {
+    // The one place raw SQL may live; the rest of the list repeats the block above.
+    files: ['src/prisma/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ERROR_CODE_COMPARISON,
+        ERROR_CODE_PROPERTY,
+        ROLES_ON_CONTROLLER,
       ],
     },
   },
