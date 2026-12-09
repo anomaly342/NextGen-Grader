@@ -6,10 +6,12 @@ import { Redis } from 'ioredis';
 import { Client as PostgresClient } from 'pg';
 import type { App } from 'supertest/types';
 import { AppModule } from '@/app.module';
+import { BcryptService } from '@/bcrypt/bcrypt.service';
 import { ClockService } from '@/clock/clock.service';
 import { configureApp } from '@/common/utils/configure-app.util';
 import { E2E_DATABASE_URL } from './e2e-env.constants';
 import { FakeClockService } from './fake-clock.service';
+import { FastBcryptService } from './fast-bcrypt.service';
 import { FakeGoogleOAuthService } from './fake-google-oauth.service';
 import type { E2eApp } from './interfaces/e2e-app.interface';
 
@@ -43,7 +45,7 @@ function createWebHost(app: INestApplication<App>): Server {
 
 /**
  * Boots the real AppModule against the e2e Postgres and Redis. Only Google and
- * the clock are swapped for test doubles.
+ * the clock are swapped for test doubles, and bcrypt hashes at its lowest cost.
  */
 export async function createE2eApp(): Promise<E2eApp> {
   const google = new FakeGoogleOAuthService();
@@ -53,6 +55,8 @@ export async function createE2eApp(): Promise<E2eApp> {
     .useValue(google)
     .overrideProvider(ClockService)
     .useValue(clock)
+    .overrideProvider(BcryptService)
+    .useValue(new FastBcryptService())
     .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   configureApp(app);
