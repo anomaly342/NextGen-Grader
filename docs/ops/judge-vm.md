@@ -159,7 +159,8 @@ JUDGE_VMS=192.168.56.10:26000:3
 ```
 
 Adding a VM is another entry; adding Workers to this VM is more `cms.conf` entries, units and firewall ports, and a
-larger count.
+larger count. The API checks `JUDGE_VMS` at startup and refuses to start on a malformed entry; unset, it judges nothing
+and Submissions wait in the queue. `JUDGE_BATCH_SIZE` (default 1) sets how many test cases go in one job group.
 
 ## 5. Check: judge one file
 
@@ -233,3 +234,20 @@ the text the API treats as "try the next Worker".
 **Fail:** `success: False` means the sandbox itself failed: run `isolate-check-environment` and read
 `journalctl -u cms-worker@0`. A database error at start-up means the VM cannot reach Postgres (section 3). A connection
 refused or timed out from Windows means the Worker is down or the firewall blocks the port (section 4).
+
+## 6. Judge e2e tests
+
+`apps/api/test/judge.e2e-spec.ts` judges real files (each verdict, a Compile error, Java, a busy refusal) on the first
+Worker in `JUDGE_VMS`. It is skipped, with a printed reason, when `JUDGE_VMS` is unset, so it never runs in CI.
+
+The e2e suite uses its own database, `nextgen_grader_e2e`, rebuilt on every run, and the Worker reads the files the test
+stores from whatever database its `cms.conf` names. So before running it, point that Worker's `"database"` at
+`…:5434/nextgen_grader_e2e` and restart it (`sudo systemctl restart cms-worker@0`); point it back afterwards. Then, on
+Windows:
+
+```powershell
+$env:JUDGE_VMS = "192.168.56.10:26000:1"; bun run --cwd apps/api test:e2e
+```
+
+The first job after the database is rebuilt may fail on the Worker's stale database connection; the API retries it, so
+the test still passes.

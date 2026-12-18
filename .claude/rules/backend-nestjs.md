@@ -14,24 +14,31 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   singular when uncountable or infrastructure (`auth`, `redis`, `prisma`). Types for one item stay singular
   (`SessionUser`).
 - File names are `<kebab-name>.<kind>.ts` _(checked)_. Kinds: `module`, `controller`, `service`, `guard`, `interceptor`,
-  `decorator`, `filter`, `pipe`, `middleware`, `dto`, `interface`, `constants`, `util`, `setup`, `schema`, plus
-  `.spec.ts` next to the file it tests and `.e2e-spec.ts` in `test/`.
+  `decorator`, `filter`, `pipe`, `middleware`, `processor` (a `@nestjs/bullmq` queue consumer), `dto`, `interface`,
+  `constants`, `util`, `setup`, `schema`, `class` (a plain class Nest does not inject, made with `new`, such as one
+  `CmsRpcConnection` per Worker), plus `.spec.ts` next to the file it tests and `.e2e-spec.ts` in `test/`.
 - An OpenAPI schema written by hand (for a shape Swagger cannot read from a class, such as the `User` type) is a
   `.schema.ts` in `common/swagger/schemas/` _(checked)_. It is neither a DTO nor a constant.
 - Every type named `…Dto` goes in `dto/` as `.dto.ts` _(checked)_: request bodies are class-validator classes
   (`LoginDto`), responses and their row shapes too. A DB-derived type both apps use (`User`) comes from `@repo/prisma`
   (see `prisma-db.md`); never redefine it in an app.
 - Every other data type, `type` aliases included, goes in `interfaces/` as `.interface.ts` _(checked)_.
+- Each `interfaces/` and `dto/` folder has an `index.ts` with one re-export line per file:
+  `export type * from './x.interface';` or `export * from './x.dto';`. Import from the folder (`@/cms/interfaces`,
+  `./dto`), never from a file inside it _(checked)_. Files inside `interfaces/` import each other directly
+  (`./cms-job.interface`). DTO files import other DTO files directly, even across modules
+  (`@/classrooms/sections/dto/section-summary.dto`): DTOs are classes, and going through the indexes would make a
+  runtime import cycle (`classrooms/dto` and `sections/dto` use each other). `index.ts` is allowed nowhere else.
 - A PATCH DTO built from a create DTO passes `{ skipNullProperties: false }` to `PartialType`. Its default skips every
   validator on `null`, so a `null` for a required column reaches the database as a 500 instead of a 400. Fields that
   `null` clears carry `@IsOptional()` in the create DTO.
-- One export per file; only `.constants.ts` may export several _(checked)_.
+- One export per file; only `.constants.ts` and the `index.ts` files above may export several _(checked)_.
 - A path id or number goes through `ParsePositiveIntPipe` _(checked)_.
 - Query DTOs convert with `@Type(() => Number)` and set defaults as field values. The global `ValidationPipe` returns
   the converted object even without `transform` (a side effect of `whitelist`), so a route adds no pipe of its own.
 - `src/common/` holds shared code, one folder per kind: `guards/`, `decorators/`, `middleware/`, `pipes/`, `swagger/`,
-  `utils/`. **Every** guard, decorator, middleware and pipe lives there, even one only a single module uses today; such
-  a guard may import that module's constants.
+  `utils/`, `classes/`. **Every** guard, decorator, middleware and pipe lives there, even one only a single module uses
+  today; such a guard may import that module's constants.
 - Helpers used by one class are `private` methods of it _(checked for services)_. Helpers shared across modules go in
   `src/common/utils/`.
 - `test/support/` (e2e doubles and helpers) mirrors `src/`'s layout, with shared types in `test/support/interfaces/`. A

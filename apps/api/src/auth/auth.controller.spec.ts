@@ -5,7 +5,7 @@ import { SESSION_COOKIE_NAME } from '@/sessions/sessions.constants';
 import { OAUTH_STATE_COOKIE_NAME } from './auth.constants';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import type { OAuthState } from './interfaces/oauth-state.interface';
+import type { OAuthState } from './interfaces';
 
 describe('AuthController', () => {
   let controller: AuthController;

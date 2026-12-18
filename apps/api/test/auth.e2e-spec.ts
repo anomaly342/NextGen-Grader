@@ -9,9 +9,8 @@ import { SessionsService } from '@/sessions/sessions.service';
 import { createE2eApp } from './support/e2e-app.util';
 import { PASSWORD } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
-import type { GoogleCallbackErrorCode } from '@/auth/interfaces/google-callback-error-code.interface';
-import type { E2eApp } from './support/interfaces/e2e-app.interface';
-import type { FakeGoogleProfile } from './support/interfaces/fake-google-profile.interface';
+import type { GoogleCallbackErrorCode } from '@/auth/interfaces';
+import type { E2eApp, FakeGoogleProfile } from './support/interfaces';
 
 const STUDENT_EMAIL = 's6601012345678@email.kmutnb.ac.th';
 const OTHER_STUDENT_EMAIL = 's6601098765432@email.kmutnb.ac.th';

@@ -15,8 +15,7 @@ import {
 import { ENROLLMENT_SECTION_FOREIGN_KEY } from '@/classrooms/enrollments/enrollments.constants';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { SectionDto } from './dto/section.dto';
-import type { UpdateSectionDto } from './dto/update-section.dto';
+import type { SectionDto, UpdateSectionDto } from './dto';
 import {
   JOIN_CODE_UNIQUE_CONSTRAINT,
   SECTION_NUMBER_UNIQUE_CONSTRAINT,

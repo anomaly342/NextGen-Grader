@@ -1,5 +1,5 @@
 import type TestAgent from 'supertest/lib/agent';
-import type { SectionDto } from '@/classrooms/sections/dto/section.dto';
+import type { SectionDto } from '@/classrooms/sections/dto';
 
 /** Creates a Section as `inputDevice` and returns it. */
 export async function createSection(

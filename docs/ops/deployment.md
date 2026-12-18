@@ -22,6 +22,9 @@ memory.
   [ADR-0007](../adr/0007-api-drives-cms-workers-over-rpc.md)). Every API host must reach each Worker port listed in
   `JUDGE_VMS`, and nothing else may: the Worker RPC has no authentication. The Workers in turn must reach the API's
   Postgres, because they read and write `fsobjects`.
+- **Which Worker is busy or unhealthy is held in each API instance's memory.** Several instances need no shared lock: a
+  Worker that is busy for another instance refuses the job, and the instance tries the next Worker. Each instance takes
+  as many queued Submissions (BullMQ, in Redis) at once as `JUDGE_VMS` lists Workers.
 
 ## Open questions
 

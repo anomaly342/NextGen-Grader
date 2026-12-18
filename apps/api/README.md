@@ -45,6 +45,8 @@ to Nest's `/api/v1` prefix (ADR 0002), so auth cookies stay on the web host.
 | `JWT_SECRET`                               |                                                  | Signs session cookies.                                                                                                             |
 | `NODE_ENV`                                 | `production`                                     | `production` makes auth cookies `Secure` (HTTPS only).                                                                             |
 | `DATABASE_URL`, `REDIS_URL`                |                                                  | Postgres and Redis.                                                                                                                |
+| `JUDGE_VMS`                                | `192.168.56.10:26000:3`                          | CMS Workers, `host:firstPort:count` per judge VM, comma-separated (`docs/ops/judge-vm.md`). Unset: Submissions wait in the queue.  |
+| `JUDGE_BATCH_SIZE`                         | `1`                                              | Test cases per evaluation job group. Default 1.                                                                                    |
 
 ## Compile and run the project
 
@@ -71,6 +73,7 @@ $ npm run test
 # (test/support/fake-google-oauth.service.ts) and the clock is movable
 # (test/support/fake-clock.service.ts). Override targets with
 # E2E_DATABASE_URL / E2E_REDIS_URL. Runs from apps/api or the repo root.
+# test/judge.e2e-spec.ts is skipped unless JUDGE_VMS is set (docs/ops/judge-vm.md, section 6).
 $ bun run test:e2e
 
 # test coverage

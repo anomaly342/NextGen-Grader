@@ -26,8 +26,7 @@ import { Cookies } from '@/common/decorators/cookies.decorator';
 import { CurrentSession } from '@/common/decorators/current-session.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { SkipCredentialSetup } from '@/common/decorators/skip-credential-setup.decorator';
-import type { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
-import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
+import type { SessionPayload, SessionUser } from '@/sessions/interfaces';
 import { SessionGuard } from '@/common/guards/session.guard';
 import {
   SESSION_COOKIE_NAME,
@@ -47,15 +46,19 @@ import {
 import { USER_RESPONSE_SCHEMA } from '@/common/swagger/schemas/user.schema';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import { AuthService } from './auth.service';
-import { ChangePasswordDto } from './dto/change-password.dto';
-import { ChangeUsernameDto } from './dto/change-username.dto';
-import { CheckUsernameDto } from './dto/check-username.dto';
-import { LoginDto } from './dto/login.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { SetupCredentialsDto } from './dto/setup-credentials.dto';
-import type { GoogleAuthUrl } from './interfaces/google-auth-url.interface';
-import type { GoogleCallbackErrorCode } from './interfaces/google-callback-error-code.interface';
-import type { OAuthState } from './interfaces/oauth-state.interface';
+import {
+  ChangePasswordDto,
+  ChangeUsernameDto,
+  CheckUsernameDto,
+  LoginDto,
+  ResetPasswordDto,
+  SetupCredentialsDto,
+} from './dto';
+import type {
+  GoogleAuthUrl,
+  GoogleCallbackErrorCode,
+  OAuthState,
+} from './interfaces';
 
 /** Sign-in routes: Google OAuth, Credential setup, login, username change, and password change or reset. */
 @ApiTags('Auth')

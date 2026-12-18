@@ -27,19 +27,21 @@ import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
-import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
+import type { SessionUser } from '@/sessions/interfaces';
 import { ClassroomsService } from './classrooms.service';
-import { ClassroomTeacherUserDto } from './dto/classroom-teacher-user.dto';
-import { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
-import { CreateClassroomDto } from './dto/create-classroom.dto';
-import { CreatedClassroomDto } from './dto/created-classroom.dto';
-import { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
-import { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
-import { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
-import { StudentTeachersDto } from './dto/student-teachers.dto';
-import { StudentViewDto } from './dto/student-view.dto';
-import { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
-import { UpdateClassroomDto } from './dto/update-classroom.dto';
+import {
+  ClassroomTeacherUserDto,
+  ClassroomTeacherViewDto,
+  CreateClassroomDto,
+  CreatedClassroomDto,
+  ListMyClassroomsDto,
+  MyClassroomsPageDto,
+  SearchTeacherCandidatesDto,
+  StudentTeachersDto,
+  StudentViewDto,
+  TeacherCandidatesPageDto,
+  UpdateClassroomDto,
+} from './dto';
 
 /** Classrooms: create, open, edit, close, reopen and delete, and their ClassroomTeachers. Every route needs a signed-in User who finished Credential setup. */
 @ApiTags('Classrooms')

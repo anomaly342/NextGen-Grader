@@ -11,9 +11,11 @@ import { ClockService } from '@/clock/clock.service';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { HashingService } from '@/hashing/hashing.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
-import { SessionRecord } from '@/sessions/interfaces/session-record.interface';
-import { SessionUser } from '@/sessions/interfaces/session-user.interface';
+import type {
+  SessionPayload,
+  SessionRecord,
+  SessionUser,
+} from '@/sessions/interfaces';
 import { SessionsService } from '@/sessions/sessions.service';
 import {
   ALLOWED_EMAIL_DOMAINS,
@@ -22,13 +24,14 @@ import {
   PASSWORD_RESET_WINDOW_MS,
   USERNAME_UNIQUE_CONSTRAINT,
 } from './auth.constants';
-import { ChangePasswordDto } from './dto/change-password.dto';
-import { ChangeUsernameDto } from './dto/change-username.dto';
-import { LoginDto } from './dto/login.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { SetupCredentialsDto } from './dto/setup-credentials.dto';
-import { GoogleProfile } from './interfaces/google-profile.interface';
-import { LoginResult } from './interfaces/login-result.interface';
+import {
+  ChangePasswordDto,
+  ChangeUsernameDto,
+  LoginDto,
+  ResetPasswordDto,
+  SetupCredentialsDto,
+} from './dto';
+import type { GoogleProfile, LoginResult } from './interfaces';
 
 /** Sign-in, Credential setup, username change, and password change or reset. */
 @Injectable()

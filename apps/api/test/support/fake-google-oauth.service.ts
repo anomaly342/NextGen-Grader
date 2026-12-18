@@ -3,7 +3,7 @@ import type {
   TokenPayload,
   VerifyIdTokenOptions,
 } from 'google-auth-library';
-import type { FakeGoogleProfile } from './interfaces/fake-google-profile.interface';
+import type { FakeGoogleProfile } from './interfaces';
 
 /**
  * Stands in for google-auth-library's OAuth2Client. A test registers a `code`

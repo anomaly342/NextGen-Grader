@@ -13,7 +13,7 @@ import { E2E_DATABASE_URL } from './e2e-env.constants';
 import { FakeClockService } from './fake-clock.service';
 import { FastBcryptService } from './fast-bcrypt.service';
 import { FakeGoogleOAuthService } from './fake-google-oauth.service';
-import type { E2eApp } from './interfaces/e2e-app.interface';
+import type { E2eApp } from './interfaces';
 
 /** Empties every app table in the e2e database and restarts id sequences. */
 async function truncateTables(postgresClient: PostgresClient): Promise<void> {

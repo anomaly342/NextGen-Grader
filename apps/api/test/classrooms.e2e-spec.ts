@@ -7,7 +7,7 @@ import { createE2eApp } from './support/e2e-app.util';
 import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
-import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import type { E2eApp } from './support/interfaces';
 import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';

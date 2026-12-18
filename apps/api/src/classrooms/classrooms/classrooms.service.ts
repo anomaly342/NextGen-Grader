@@ -19,18 +19,20 @@ import {
 import { ClockService } from '@/clock/clock.service';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
-import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
-import type { CreateClassroomDto } from './dto/create-classroom.dto';
-import type { CreatedClassroomDto } from './dto/created-classroom.dto';
-import type { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
-import type { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
-import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
-import type { StudentTeachersDto } from './dto/student-teachers.dto';
-import type { StudentViewDto } from './dto/student-view.dto';
-import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
-import type { UpdateClassroomDto } from './dto/update-classroom.dto';
-import type { MembershipOrder } from './interfaces/membership-order.interface';
+import type { SessionUser } from '@/sessions/interfaces';
+import type {
+  ClassroomTeacherViewDto,
+  CreateClassroomDto,
+  CreatedClassroomDto,
+  ListMyClassroomsDto,
+  MyClassroomsPageDto,
+  SearchTeacherCandidatesDto,
+  StudentTeachersDto,
+  StudentViewDto,
+  TeacherCandidatesPageDto,
+  UpdateClassroomDto,
+} from './dto';
+import type { MembershipOrder } from './interfaces';
 
 /**
  * Classrooms and their ClassroomTeachers. Who may call each method is checked

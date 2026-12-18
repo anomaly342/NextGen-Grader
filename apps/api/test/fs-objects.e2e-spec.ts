@@ -1,7 +1,7 @@
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { createE2eApp } from './support/e2e-app.util';
-import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import type { E2eApp } from './support/interfaces';
 
 /** Not valid UTF-8, with a CR LF in the middle: the bytes must come back untouched. */
 const BINARY_BYTES = new Uint8Array([0x00, 0xff, 0x0d, 0x0a, 0x80]);

@@ -3,7 +3,9 @@ import { APP_GUARD } from '@nestjs/core';
 import { CredentialSetupGuard } from '@/common/guards/credential-setup.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { SessionMiddleware } from '@/common/middleware/session.middleware';
+import { BullmqModule } from '@/bullmq/bullmq.module';
 import { ClassroomsModule } from '@/classrooms/classrooms.module';
+import { JudgeModule } from '@/judge/judge.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -18,9 +20,11 @@ import { ClockModule } from './clock/clock.module';
     ClockModule,
     PrismaModule,
     RedisModule,
+    BullmqModule,
     SessionsModule,
     AuthModule,
     ClassroomsModule,
+    JudgeModule,
   ],
   controllers: [AppController],
   providers: [

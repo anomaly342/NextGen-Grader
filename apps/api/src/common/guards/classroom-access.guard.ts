@@ -9,11 +9,10 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { CLASSROOM_ACCESS_KEY } from '@/common/decorators/classroom-access.constants';
-import type { ClassroomAccessOptions } from '@/common/decorators/interfaces/classroom-access-options.interface';
+import type { ClassroomAccessOptions } from '@/common/decorators/interfaces';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
-import type { SessionRequest } from '@/sessions/interfaces/session-request.interface';
+import type { SessionPayload, SessionRequest } from '@/sessions/interfaces';
 
 /**
  * Enforces `@ClassroomAccess` on a route under `classrooms/:id`. The session's Role picks
