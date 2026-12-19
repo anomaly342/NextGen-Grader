@@ -1,14 +1,14 @@
 // Dev seed for Student Problems and judging (spec #53), until Teacher pages exist (Spec C).
-// Usage, in packages/prisma: bun src/seeds/problems.ts [student email]
+// Usage, in packages/prisma: bun src/seeds/problems.ts
 //
 // Creates, owned by its own seed Teacher:
 // - one Classroom per language, two Sections each, six seed Students (three per Section), six Problems: Mandatory and
 //   Optional, one not opened yet, one past its late time with late allowed, one with late not allowed, Sample and
 //   Hidden test cases, a Problem with two statement PDFs, and judged Submissions with Results written directly (no judge
 //   needed);
-// - one large Classroom (200 Students × 30 Problems × 10 Submissions) for the grade queries' speed check (ADR 0008).
-// With a Student's email, also enrolls that existing Student (you, signed in with Google) in Section 1 of each language
-// Classroom, with Submissions of their own.
+// - one large Classroom (200 Students × 30 Problems × 10 Submissions) for the grade queries' speed check (ADR 0008);
+// - the dev Student `test01` / `password123` (signs in with the username form, no Google account), in Section 1 of each
+//   language Classroom with Submissions of their own.
 //
 // Writes to DATABASE_URL, and the statement PDFs to RustFS (ADR 0009): S3_ENDPOINT, S3_ACCESS_KEY_ID,
 // S3_SECRET_ACCESS_KEY and S3_BUCKET, defaulting to docker-compose.yml's dev RustFS; the bucket is created if missing.
@@ -79,6 +79,19 @@ const SEED_TEACHER = {
   googleId: 'judge-seed-teacher',
   avatarUrl: '',
   role: Role.TEACHER,
+} as const satisfies ModelCreateInput<'User'>;
+
+/** The Student a developer signs in as: `test01` / `password123`. Credentials are already set, so no setup page. */
+const DEV_STUDENT = {
+  email: `test01@${SEED_EMAIL_DOMAIN}`,
+  name: 'Test Student 01',
+  googleId: 'judge-seed-test01',
+  avatarUrl: '',
+  username: 'test01',
+  // bcrypt (cost 12, as the API) of 'password123'.
+  passwordHash: '$2b$12$r1Ll5yRQlwWpNDKH/QRUQukfdb7pm6kwfnZKzAtfp/AIPVGcLGhhu',
+  credentialsSetAt: new Date('2026-06-01T00:00:00Z'),
+  role: Role.STUDENT,
 } as const satisfies ModelCreateInput<'User'>;
 
 /** Seed Students 1–3 join Section 1, 4–6 Section 2. */
@@ -431,14 +444,12 @@ $F_n = F_{n-1} + F_{n-2}$.`,
   },
 ];
 
-const email = process.argv[2];
-const developerId = email ? await findStudentId(email) : null;
-
 await createBucketIfMissing();
 await db.transaction(async (tx) => {
   const teacherId = await findOrCreateUser(tx, SEED_TEACHER);
   await removePreviousSeed(tx, teacherId);
   const studentIds = await createSeedStudents(tx);
+  const developerId = await findOrCreateUser(tx, DEV_STUDENT);
   const members = buildMembers(studentIds, developerId);
   for (const classroom of LANGUAGE_CLASSROOMS) {
     await seedLanguageClassroom(tx, teacherId, classroom, members);
@@ -447,23 +458,10 @@ await db.transaction(async (tx) => {
 });
 
 console.log(
-  `Seeded ${LANGUAGE_CLASSROOMS.length} language Classrooms and one large Classroom` +
-    (developerId
-      ? `, with ${email} in Section 1 of each language Classroom.`
-      : '.'),
+  `Seeded ${LANGUAGE_CLASSROOMS.length} language Classrooms and one large Classroom, with ` +
+    `${DEV_STUDENT.username} / password123 in Section 1 of each language Classroom.`,
 );
 await db.close();
-
-/** The id of the existing Student with `studentEmail`; exits when there is none. */
-async function findStudentId(studentEmail: string): Promise<UserId> {
-  const student = await db.orm.public.User.where({ email: studentEmail })
-    .select('id', 'role')
-    .first();
-  if (student?.role === Role.STUDENT) return student.id;
-  console.error(`No Student with email ${studentEmail}.`);
-  await db.close();
-  process.exit(1);
-}
 
 /** The id of the User with `user.email`, created when missing. */
 async function findOrCreateUser(
@@ -517,14 +515,13 @@ async function createSeedStudents(tx: Transaction): Promise<readonly UserId[]> {
 /** The seed Students split over the two Sections, plus the developer in Section 1 with profile 0. */
 function buildMembers(
   studentIds: readonly UserId[],
-  developerUserId: UserId | null,
+  developerUserId: UserId,
 ): readonly SeedMember[] {
   const members = studentIds.map((userId, index): SeedMember => ({
     userId,
     sectionIndex: index < SEED_STUDENT_COUNT / SECTION_COUNT ? 0 : 1,
     profile: index % PROFILE_COUNT,
   }));
-  if (developerUserId === null) return members;
   return [...members, { userId: developerUserId, sectionIndex: 0, profile: 0 }];
 }
 

@@ -30,10 +30,13 @@ const ROLES_ON_CONTROLLER = {
     'Put @Roles on each route, not on the controller: a new route must never inherit access by accident.',
 };
 
-/** A route taking the Classroom `:id` without `@ClassroomAccess`: its service no longer checks membership. */
+/**
+ * A route under `classrooms/:id` without `@ClassroomAccess`: its service no longer checks membership. Matched by the
+ * `@Controller('classrooms')` class, not by folder, so it follows the route into any module.
+ */
 const CLASSROOM_ROUTE_WITHOUT_ACCESS = {
   selector:
-    "MethodDefinition:has(Decorator > CallExpression[callee.name='Param'][arguments.0.value='id']):not(:has(CallExpression[callee.name='ClassroomAccess']))",
+    "ClassDeclaration:has(Decorator > CallExpression[callee.name='Controller'][arguments.0.value='classrooms']) MethodDefinition:has(Decorator > CallExpression[callee.name='Param'][arguments.0.value='id']):not(:has(CallExpression[callee.name='ClassroomAccess']))",
   message:
     'Put @ClassroomAccess() (or { ownerOnly: true }) on every route under classrooms/:id: services do not check the caller.',
 };
@@ -97,10 +100,7 @@ export default tseslint.config(
   },
   {
     // Repeats the selectors above: a later block replaces a rule's options instead of adding to them.
-    files: [
-      'src/classrooms/**/*.controller.ts',
-      'src/problems/**/*.controller.ts',
-    ],
+    files: ['src/**/*.controller.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -113,7 +113,8 @@ export default tseslint.config(
     },
   },
   {
-    // The one place raw SQL may live; the rest of the list repeats the block above.
+    // The one place raw SQL may live; the rest of the list repeats the block above. This list changes only with the
+    // user's OK: express a query with the ORM and service code first.
     files: ['src/prisma/**/*.ts'],
     rules: {
       'no-restricted-syntax': [

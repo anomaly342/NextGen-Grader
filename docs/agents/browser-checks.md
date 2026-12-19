@@ -31,11 +31,12 @@ When neither server is running, start both in the background, `bun run dev` in `
 ready when its log says "successfully started" (a grep for `error` matches "Found 0 errors"); the web app is ready when
 `/login` answers. Stop both when done.
 
-1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in.
-2. For a list that needs data, run a seeder from `packages/prisma/src/seeds/` in `packages/prisma`, e.g.
-   `bun src/seeds/my-classrooms.ts <student email>` (local only, gitignored) or
-   `bun src/seeds/problems.ts <student email>` (committed: Problems, Section assignments and judged Submissions). Each
-   writes to the `DATABASE_URL` in `packages/prisma/.env`.
+1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in; otherwise sign in on `/login`
+   as the seeded dev Student `test01` / `password123` (no Google account needed).
+2. For a list that needs data, run a seeder from `packages/prisma/src/seeds/` in `packages/prisma`:
+   `bun src/seeds/problems.ts` (Problems, Section assignments and judged Submissions) or
+   `bun src/seeds/my-classrooms.ts` (enough Classrooms for every My Classrooms state). Each creates `test01` when
+   missing, enrols it, and writes to the `DATABASE_URL` in `packages/prisma/.env`.
 3. Walk each state the ticket names: controls, URL after each change, Back, keyboard focus. Use `getByRole('main')` when
    `snapshot main` matches more than one element. Read values with `eval` and look with `screenshot` (if Browser MCP
    `screenshot` times out, use the headless harness below).
