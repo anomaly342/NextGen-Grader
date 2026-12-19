@@ -97,7 +97,10 @@ export default tseslint.config(
   },
   {
     // Repeats the selectors above: a later block replaces a rule's options instead of adding to them.
-    files: ['src/classrooms/**/*.controller.ts'],
+    files: [
+      'src/classrooms/**/*.controller.ts',
+      'src/problems/**/*.controller.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SectionOverview } from '@/components/section/section-overview';
+import { SectionOverview } from '@/components/section/overview/section-overview';
 import { getStudentClassroom } from '@/lib/student-classroom';
 
 export const metadata: Metadata = { title: 'Section · NextGen Grader' };

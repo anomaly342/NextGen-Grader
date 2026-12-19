@@ -1,6 +1,7 @@
 import { ApiError } from '@repo/lib/api/api-error';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { parseUser } from '@/lib/parse-user';
+import type { Problems } from '@/lib/problems';
 import type {
   ClassmatesPage,
   StudentClassroom,
@@ -83,6 +84,19 @@ export class ServerClient {
       `/classrooms/${classroomId}/sections/${sectionNumber}/students?${new URLSearchParams(
         { page: String(page), pageSize: String(pageSize) },
       ).toString()}`,
+    );
+  }
+
+  /**
+   * The signed-in Student's own Section's opened Problems with their scores,
+   * or null on 404 `CLASSROOM_NOT_FOUND`. Throws ApiError on any other failure.
+   */
+  getProblems(
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+  ): Promise<Problems | null> {
+    return this.getClassroomResource<Problems>(
+      `/classrooms/${classroomId}/sections/${sectionNumber}/problems`,
     );
   }
 

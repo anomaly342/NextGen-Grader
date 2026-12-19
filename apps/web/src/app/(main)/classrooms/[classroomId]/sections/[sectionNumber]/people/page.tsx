@@ -5,7 +5,7 @@ import {
 } from '@repo/lib/url/page-number';
 import type { Metadata } from 'next';
 import { redirect, RedirectType } from 'next/navigation';
-import { SectionPeople } from '@/components/section/section-people';
+import { SectionPeople } from '@/components/section/people/section-people';
 import { getSectionPath } from '@/lib/section-path';
 import {
   getStudentClassmates,

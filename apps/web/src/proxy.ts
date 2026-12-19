@@ -1,15 +1,17 @@
 import { getAuthRedirect } from '@repo/lib/auth/auth-redirect';
 import { parsePathId } from '@repo/lib/url/parse-path-id';
 import { NextResponse, type NextRequest } from 'next/server';
-import { getSectionPath } from '@/lib/section-path';
+import { getSectionPath, SECTION_TABS } from '@/lib/section-path';
 import { ServerClient } from '@/lib/server-client';
 
 /**
  * A Classroom URL a Student opens: `/classrooms/<id>`, `…/sections/<n>` or
- * `…/sections/<n>/<tab>`. Captures the id, the number and the tab as URL text.
+ * `…/sections/<n>/<tab>`, the tab one of `SECTION_TABS`. Captures the id, the
+ * number and the tab as URL text.
  */
-const CLASSROOM_PATH_PATTERN =
-  /^\/classrooms\/([^/]+)(?:\/sections\/([^/]+)(?:\/(overview|people))?)?$/;
+const CLASSROOM_PATH_PATTERN = new RegExp(
+  `^/classrooms/([^/]+)(?:/sections/([^/]+)(?:/(${SECTION_TABS.join('|')}))?)?$`,
+);
 
 /**
  * Checks every page navigation against `GET /auth/me` and sends the User to
@@ -44,7 +46,9 @@ async function sendToOwnSection(
 ): Promise<NextResponse> {
   // The pattern always captures the id; the number and the tab are optional.
   const [pathname, classroomId = '', sectionNumber = '0', tab] = match;
-  const tabToShow = tab === 'people' ? 'people' : 'overview';
+  // The pattern captures only real tabs; none means Overview.
+  const tabToShow =
+    SECTION_TABS.find((sectionTab) => sectionTab === tab) ?? 'overview';
   const id = parsePathId(classroomId);
   if (id !== null) {
     // Any failure is left to the Section route, which loads the Classroom and shows it.

@@ -4,13 +4,18 @@ import type { ModelRow } from '@repo/prisma';
 import { Tabs, TabsList, TabsTrigger } from '@repo/ui/tabs';
 import Link from 'next/link';
 import { useSelectedLayoutSegment } from 'next/navigation';
-import { getSectionPath, type SectionTab } from '@/lib/section-path';
+import {
+  getSectionPath,
+  SECTION_TABS,
+  type SectionTab,
+} from '@/lib/section-path';
 
-/** The Section page's tabs, in order. */
-const TABS = [
-  { tab: 'overview', label: 'Overview' },
-  { tab: 'people', label: 'People' },
-] as const satisfies readonly { tab: SectionTab; label: string }[];
+/** Each Section tab's label; a new tab in `SECTION_TABS` must get one here. */
+const TAB_LABELS = {
+  overview: 'Overview',
+  problems: 'Problems',
+  people: 'People',
+} as const satisfies Record<SectionTab, string>;
 
 /**
  * The Section page's tabs. Each is a link to its own route, which loads that
@@ -33,7 +38,7 @@ export function SectionTabs({
         aria-label="Section"
         className="w-full justify-start gap-2 border-b p-0 px-2 group-data-horizontal/tabs:h-auto md:px-6"
       >
-        {TABS.map(({ tab, label }) => (
+        {SECTION_TABS.map((tab) => (
           <TabsTrigger
             key={tab}
             value={tab}
@@ -41,7 +46,7 @@ export function SectionTabs({
             render={<Link href={getSectionPath(classroom, tab)} />}
             className="text-muted-foreground data-active:text-foreground after:bg-primary min-h-13 flex-none px-2 pt-0.5 font-normal group-data-horizontal/tabs:after:bottom-0 data-active:font-medium"
           >
-            {label}
+            {TAB_LABELS[tab]}
           </TabsTrigger>
         ))}
       </TabsList>
