@@ -1,7 +1,7 @@
 import { ApiError } from '@repo/lib/api/api-error';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { parseUser } from '@/lib/parse-user';
-import type { Problems } from '@/lib/problems';
+import type { Problem, Problems, SubmissionItem } from '@/lib/problems';
 import type {
   ClassmatesPage,
   StudentClassroom,
@@ -53,9 +53,7 @@ export class ServerClient {
   getClassroom(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<StudentClassroom | null> {
-    return this.getClassroomResource<StudentClassroom>(
-      `/classrooms/${classroomId}`,
-    );
+    return this.getJsonOrNull<StudentClassroom>(`/classrooms/${classroomId}`);
   }
 
   /**
@@ -65,7 +63,7 @@ export class ServerClient {
   getTeachers(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<StudentTeachers | null> {
-    return this.getClassroomResource<StudentTeachers>(
+    return this.getJsonOrNull<StudentTeachers>(
       `/classrooms/${classroomId}/teachers`,
     );
   }
@@ -80,7 +78,7 @@ export class ServerClient {
     page: number,
     pageSize: number,
   ): Promise<ClassmatesPage | null> {
-    return this.getClassroomResource<ClassmatesPage>(
+    return this.getJsonOrNull<ClassmatesPage>(
       `/classrooms/${classroomId}/sections/${sectionNumber}/students?${new URLSearchParams(
         { page: String(page), pageSize: String(pageSize) },
       ).toString()}`,
@@ -95,7 +93,7 @@ export class ServerClient {
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<Problems | null> {
-    return this.getClassroomResource<Problems>(
+    return this.getJsonOrNull<Problems>(
       `/classrooms/${classroomId}/sections/${sectionNumber}/problems`,
     );
   }
@@ -107,18 +105,42 @@ export class ServerClient {
   async getMySectionNumber(
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<ModelRow<'Section'>['number'] | null> {
-    const answer = await this.getClassroomResource<{
+    const answer = await this.getJsonOrNull<{
       sectionNumber: ModelRow<'Section'>['number'];
     }>(`/classrooms/${classroomId}/my-section`);
     return answer?.sectionNumber ?? null;
   }
 
-  /** The JSON body of a Classroom GET, or null on 404 `CLASSROOM_NOT_FOUND`. */
-  private async getClassroomResource<Body>(path: string): Promise<Body | null> {
+  /**
+   * The Problem as the signed-in Student sees it, or null on 404
+   * `PROBLEM_NOT_FOUND` (no such Problem, or not one opened for their
+   * Section). Throws ApiError on any other failure.
+   */
+  getProblem(problemId: ModelRow<'Problem'>['id']): Promise<Problem | null> {
+    return this.getJsonOrNull<Problem>(`/problems/${problemId}`);
+  }
+
+  /**
+   * The signed-in Student's Submissions to the Problem (the newest `limit`, or
+   * all), newest first, or null on 404 `PROBLEM_NOT_FOUND`. Throws ApiError on
+   * any other failure.
+   */
+  getSubmissions(
+    problemId: ModelRow<'Problem'>['id'],
+    limit?: number,
+  ): Promise<readonly SubmissionItem[] | null> {
+    const query = limit ? `?limit=${limit}` : '';
+    return this.getJsonOrNull<readonly SubmissionItem[]>(
+      `/problems/${problemId}/submissions${query}`,
+    );
+  }
+
+  /** The JSON body of a GET, or null on 404 `CLASSROOM_NOT_FOUND` or `PROBLEM_NOT_FOUND`. */
+  private async getJsonOrNull<Body>(path: string): Promise<Body | null> {
     try {
       return await this.getJson<Body>(path);
     } catch (error) {
-      if (isClassroomNotFound(error)) return null;
+      if (isResourceNotFound(error)) return null;
       throw error;
     }
   }
@@ -139,10 +161,11 @@ export class ServerClient {
   }
 }
 
-/** Whether `error` is the API's 404 `CLASSROOM_NOT_FOUND`: no such Classroom, or no Enrollment in it. */
-function isClassroomNotFound(error: unknown): boolean {
+/** Whether `error` is the API's 404 for a Classroom or a Problem: it does not exist, or the Student may not see it. */
+function isResourceNotFound(error: unknown): boolean {
   return (
     error instanceof ApiError &&
-    error.code === API_ERROR_CODE.CLASSROOM_NOT_FOUND
+    (error.code === API_ERROR_CODE.CLASSROOM_NOT_FOUND ||
+      error.code === API_ERROR_CODE.PROBLEM_NOT_FOUND)
   );
 }

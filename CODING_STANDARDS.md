@@ -24,8 +24,9 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - A type describing a library's value comes from that library, directly or through the package that wraps it. Accept a
   hand-written one only after searching the library's `.d.ts` for its members.
 - A Prisma enum is used by its name from `@repo/prisma`, as a type (`role: Role`) and as values (`Role.TEACHER`,
-  `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). A new enum in the contract gets both
-  exports there.
+  `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). `apps/web` imports values from
+  `@repo/prisma/enums`, because `@repo/prisma` loads the database client. A new enum in the contract gets both exports
+  in `packages/prisma/src/enums.ts`.
 - A back-relation in the contract is named after what it holds (`sectionTeachers SectionTeacher[]`).
 - Mark data that doesn't change `readonly`, and literal tables `as const`.
 - Numbers with meaning are named constants (limits, windows, lengths). Tests may pin literal values on purpose: flag

@@ -20,9 +20,25 @@ describe('formatLateTime', () => {
   ])('%s', (_label, inputLateAfter, expectedText, expectedIsSoon) => {
     const actualLateTime = formatLateTime(inputLateAfter, inputNow);
 
-    expect(actualLateTime).toEqual({
+    expect(actualLateTime).toMatchObject({
       text: expectedText,
       isSoon: expectedIsSoon,
     });
   });
+
+  test.each([
+    ['later today', '2026-12-17T16:59:00.000Z', 'Today, 23:59', false],
+    ['earlier today', '2026-12-17T02:00:00.000Z', 'Today, 09:00', true],
+    ['tomorrow', '2026-12-18T16:59:00.000Z', 'Tomorrow, 23:59', false],
+    ['a past day', '2026-12-01T16:59:00.000Z', 'Tue 1 Dec, 23:59', true],
+    ['exactly now', '2026-12-17T10:00:00.000Z', 'Today, 17:00', false],
+  ])(
+    'gives the time on its own and whether it passed: %s',
+    (_label, inputLateAfter, expectedTime, expectedIsPast) => {
+      const actualLateTime = formatLateTime(inputLateAfter, inputNow);
+
+      expect(actualLateTime.time).toBe(expectedTime);
+      expect(actualLateTime.isPast).toBe(expectedIsPast);
+    },
+  );
 });

@@ -14,8 +14,8 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 - `apps/web` is the Classroom site. Route groups do not appear in the URL.
   - Public: `/login`, `/setup`
   - Student: `/classrooms`, `/classrooms/[classroomId]/sections/<section number>/...`, `/problems/[problemId]`,
-    `/submissions/[submissionId]`. `/classrooms/[classroomId]` and a Section number that is not the Student's own
-    redirect to their own Section.
+    `/problems/[problemId]/submissions`, `/submissions/[submissionId]`. `/classrooms/[classroomId]` and a Section number
+    that is not the Student's own redirect to their own Section.
   - Teacher (no pages yet): `/manage/classrooms`, `/manage/classrooms/...`
   - Each tree serves one Role. A Teacher on `/classrooms...` is sent to `/account` until the `/manage` pages exist, then
     to `/manage/classrooms`. From then on a Student on `/manage...` is sent to `/classrooms`.
@@ -112,7 +112,8 @@ validity or touched flags.
 ## Loading and errors
 
 - Each route segment has `loading.tsx` and `error.tsx`. They render `PageLoading` and `PageError` from
-  `apps/web/src/components/common/` (`PageError` takes the route's title and Next's `retry`).
+  `apps/web/src/components/common/` (`PageError` takes the route's title and Next's `retry`). Where the design draws its
+  own loading or error state (`/problems/[problemId]`), they render that.
 - Form errors show inline in the form. Mutation errors outside a form show as a toast (shadcn `sonner`).
 
 ## Seeing a change in the browser
@@ -121,7 +122,8 @@ Before reading a Claude Design link or checking a page by eye, read `docs/agents
 
 ## Uploads
 
-- Submission upload accepts only `.cpp`, max 64 KB, checked before sending. There is no in-browser code editor.
+- Submission upload accepts only the Classroom language's extension (`SOURCE_FILE_EXTENSION`), max 64 KB, checked before
+  sending. There is no in-browser code editor.
 - Show live status from the socket: Queued → Compiling → Evaluating → result.
 
 ## UI style

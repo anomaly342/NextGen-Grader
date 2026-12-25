@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from '@repo/ui/alert';
-import { ChevronRightIcon, LockIcon } from 'lucide-react';
-import Link from 'next/link';
+import { LockIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PageBreadcrumb } from '@/components/common/page-breadcrumb';
 import { SectionTabs } from '@/components/section/section-tabs';
 import type { StudentClassroom } from '@/lib/student-classroom';
 
@@ -19,24 +19,12 @@ export function SectionPage({
 }) {
   return (
     <main className="bg-background mx-auto flex w-full max-w-350 flex-1 flex-col gap-4 px-3 pt-3 pb-6 md:p-5">
-      <nav aria-label="Breadcrumb" className="px-1">
-        <ol className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
-          <li className="flex items-center">
-            <Link
-              href="/classrooms"
-              className="text-primary focus-visible:ring-ring/50 -mx-1 -my-3 inline-flex min-h-11 items-center rounded-md px-1 focus-visible:ring-3 focus-visible:outline-none"
-            >
-              Classrooms
-            </Link>
-          </li>
-          <li aria-hidden className="flex items-center">
-            <ChevronRightIcon className="size-3.5" />
-          </li>
-          <li className="min-w-0 wrap-anywhere">
-            {classroom.name} · Section {classroom.sectionNumber}
-          </li>
-        </ol>
-      </nav>
+      <PageBreadcrumb
+        items={[
+          { label: 'Classrooms', href: '/classrooms' },
+          { label: `${classroom.name} · Section ${classroom.sectionNumber}` },
+        ]}
+      />
 
       {classroom.closedAt !== null && (
         <Alert role="status" className="border-input px-4 py-3">
@@ -47,7 +35,7 @@ export function SectionPage({
         </Alert>
       )}
 
-      <div className="bg-card flex flex-1 flex-col overflow-hidden rounded-xl shadow-[0_1px_2px_rgb(22_29_43/0.06),0_6px_18px_rgb(22_29_43/0.05)]">
+      <div className="bg-card shadow-card flex flex-1 flex-col overflow-hidden rounded-xl">
         <SectionTabs
           classroom={{
             id: classroom.id,

@@ -32,11 +32,14 @@ const ROLES_ON_CONTROLLER = {
 
 /**
  * A route under `classrooms/:id` without `@ClassroomAccess`: its service no longer checks membership. Matched by the
- * `@Controller('classrooms')` class, not by folder, so it follows the route into any module.
+ * `@Controller('classrooms')` class or by a route path that starts with `classrooms/:id`, not by folder, so it follows
+ * the route into any module.
  */
 const CLASSROOM_ROUTE_WITHOUT_ACCESS = {
-  selector:
+  selector: [
     "ClassDeclaration:has(Decorator > CallExpression[callee.name='Controller'][arguments.0.value='classrooms']) MethodDefinition:has(Decorator > CallExpression[callee.name='Param'][arguments.0.value='id']):not(:has(CallExpression[callee.name='ClassroomAccess']))",
+    'MethodDefinition:has(Decorator > CallExpression[arguments.0.value=/^classrooms\\u002F:id/]):not(:has(CallExpression[callee.name="ClassroomAccess"]))',
+  ].join(', '),
   message:
     'Put @ClassroomAccess() (or { ownerOnly: true }) on every route under classrooms/:id: services do not check the caller.',
 };

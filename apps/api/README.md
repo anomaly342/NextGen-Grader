@@ -45,6 +45,8 @@ to Nest's `/api/v1` prefix (ADR 0002), so auth cookies stay on the web host.
 | `JWT_SECRET`                               |                                                  | Signs session cookies.                                                                                                             |
 | `NODE_ENV`                                 | `production`                                     | `production` makes auth cookies `Secure` (HTTPS only).                                                                             |
 | `DATABASE_URL`, `REDIS_URL`                |                                                  | Postgres and Redis.                                                                                                                |
+| `S3_ENDPOINT`, `S3_BUCKET`                 | `http://localhost:9000`, `nextgen-grader`        | RustFS and the bucket of Teacher uploads (ADR 0009).                                                                               |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` |                                                  | RustFS credentials; the local ones are in `docker-compose.yml`.                                                                    |
 | `JUDGE_VMS`                                | `192.168.56.10:26000:3`                          | CMS Workers, `host:firstPort:count` per judge VM, comma-separated (`docs/ops/judge-vm.md`). Unset: Submissions wait in the queue.  |
 | `JUDGE_BATCH_SIZE`                         | `1`                                              | Test cases per evaluation job group. Default 1.                                                                                    |
 
@@ -67,8 +69,9 @@ $ npm run start:prod
 # unit tests
 $ npm run test
 
-# e2e tests: starts Postgres + Redis with docker compose, migrates a separate
-# `nextgen_grader_e2e` database and uses Redis db 15, so dev data is never touched.
+# e2e tests: starts Postgres, Redis and RustFS with docker compose, migrates a separate
+# `nextgen_grader_e2e` database and uses Redis db 15 and its own RustFS bucket, so dev
+# data is never touched.
 # Each test starts from empty tables and an empty Redis db. Google is faked
 # (test/support/fake-google-oauth.service.ts) and the clock is movable
 # (test/support/fake-clock.service.ts). Override targets with

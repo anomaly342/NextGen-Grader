@@ -1,4 +1,5 @@
 import type { ProblemProgress } from '@repo/lib/classroom/problem-progress';
+import type { SubmitStatus } from '@repo/lib/classroom/submit-status';
 import type { GradingMode, ModelRow } from '@repo/prisma';
 import { parseAsStringLiteral } from 'nuqs';
 
@@ -27,6 +28,57 @@ export interface Problems {
   /** Mandatory first, then Optional, each in the Teacher's order. */
   readonly items: readonly ProblemItem[];
 }
+
+/** One test case on the Problem page. */
+export type ProblemTestcase = Pick<
+  ModelRow<'Testcase'>,
+  'position' | 'visibility' | 'timeLimitMs' | 'memoryLimitMb'
+> & {
+  /** Its share of the Problem's `maxScore`; may be a fraction. */
+  readonly points: number;
+  /** null when Hidden. */
+  readonly input: string | null;
+  /** The expected output; null when Hidden. */
+  readonly output: string | null;
+};
+
+/** A Problem under the Student's Section's rules (`GET /problems/:id`). */
+export type Problem = Pick<
+  ModelRow<'Problem'>,
+  | 'id'
+  | 'title'
+  | 'statement'
+  | 'statementPdfSha1s'
+  | 'timeLimitMs'
+  | 'memoryLimitMb'
+  | 'maxScore'
+> &
+  Pick<
+    ModelRow<'SectionProblem'>,
+    'problemKind' | 'allowLateSubmissions' | 'latePenaltyPct'
+  > & {
+    /** ISO UTC; null = never late. */
+    readonly lateAfter: string | null;
+    /** Whether the Student can submit now; not `OPEN` = the error code that says why not. */
+    readonly submitStatus: SubmitStatus;
+    readonly classroom: Pick<
+      ModelRow<'Classroom'>,
+      'id' | 'name' | 'language'
+    > & {
+      readonly sectionNumber: ModelRow<'Section'>['number'];
+    };
+    /** In order. */
+    readonly testcases: readonly ProblemTestcase[];
+  };
+
+/** One of the Student's Submissions to a Problem (`GET /problems/:id/submissions`). */
+export type SubmissionItem = Pick<ModelRow<'Submission'>, 'id' | 'status'> & {
+  /** ISO UTC. */
+  readonly createdAt: string;
+  /** After the late rules; null until judged. */
+  readonly score: number | null;
+  readonly isLate: boolean;
+};
 
 /** The orders the Problems tab offers: the Teacher's, or late time soonest first. */
 const PROBLEM_ORDERS = ['default', 'due'] as const;

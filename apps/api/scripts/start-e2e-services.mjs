@@ -1,5 +1,5 @@
-// Starts the Postgres and Redis containers the e2e suite needs (docker-compose.yml),
-// waiting until both are healthy. CI skips this and uses its own service containers.
+// Starts the Postgres, Redis and RustFS containers the e2e suite needs (docker-compose.yml),
+// waiting until they are up. CI skips this and starts its own.
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,9 @@ try {
   process.exit(1);
 }
 
-execSync(`docker compose -f "${composeFile}" up -d --wait postgres redis`, {
-  stdio: 'inherit',
-});
+execSync(
+  `docker compose -f "${composeFile}" up -d --wait postgres redis rustfs`,
+  {
+    stdio: 'inherit',
+  },
+);
