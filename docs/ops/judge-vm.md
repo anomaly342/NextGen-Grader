@@ -251,3 +251,57 @@ $env:JUDGE_VMS = "192.168.56.10:26000:1"; bun run --cwd apps/api test:e2e
 
 The first job after the database is rebuilt may fail on the Worker's stale database connection; the API retries it, so
 the test still passes.
+
+## 7. Load test: how long Students wait
+
+`apps/api/scripts/load-test.ts` queues many Submissions at the same moment, as a Section does just before the late time,
+and times each one. The files take turns: accepted, wrong answer, too slow (an endless loop, so it uses the whole time
+limit on every test case).
+
+1. Seed the database (`packages/prisma`): `bun src/seeds/problems.ts`. The Workers' `cms.conf` must name this database.
+2. Start one API with `JUDGE_VMS` set, on the same database and Redis (`apps/api/.env.development`). It does the
+   judging; the script only queues and watches.
+3. In another terminal, with nobody else submitting:
+
+   ```powershell
+   bun run --cwd apps/api load-test --count 60
+   ```
+
+| Flag        | Default              | Meaning                                                                           |
+| ----------- | -------------------- | --------------------------------------------------------------------------------- |
+| `--count`   | 30                   | Submissions fired at once, up to 200: each needs its own seeded Student           |
+| `--problem` | the seeded C++ A + B | A seeded A + B Problem's id; a wrong id prints the list, which has every language |
+
+The script deletes its Submissions when it ends, also after Ctrl+C. It gives up after 10 s when no API takes a
+Submission, and later when nothing changes for 3 minutes.
+
+### Reading the result
+
+- **waiting / being judged / finished**, once a second: Submissions in the queue, taken by the API, and done. At most
+  one per Worker is being judged, so `waiting` falls in steps, slower while too-slow files run. If it stands still much
+  longer than one Submission takes, the Workers are down or failing: read the API's log.
+- **first result**: from queuing to the first test case's verdict, when the Student sees that judging works.
+- **done**: from queuing to the final score. The **worst** is what the last Student in the queue waits.
+- **median / worst** cover the Submissions that got that far. Times are accurate to about 0.2 s.
+- **outcome**: accepted files must end `DONE 100`, the others `DONE 0`. A `JUDGE_ERROR` or `COMPILE_ERROR` means the VM
+  is at fault (section 5): fix it before trusting any time.
+
+### When to raise the batch size
+
+By default each test case is its own job group, so one Submission's test cases spread over every free Worker and results
+arrive one by one. A larger `JUDGE_BATCH_SIZE` sends several test cases per request. That saves the request around each
+test case, but their results arrive together, a slow Submission holds one Worker for longer, and a failure reruns the
+whole batch.
+
+Raise it only when that overhead is what Students wait for: the Problem has many quick test cases, and a run takes much
+longer than compiling and running the files should. To check:
+
+1. Run the load test three times with the default and note the `done` median and worst.
+2. Restart the API with `JUDGE_BATCH_SIZE=2` and run the same command three times. Then try 4.
+3. Keep the larger value only if `done` drops clearly, by more than the runs differ among themselves, and `first result`
+   does not get noticeably worse. Otherwise go back to 1.
+
+Two limits of this test: the seeded Problems have at most 5 test cases, so a value above 5 changes nothing, and the
+too-slow files hide part of the gain. Judge the saving on the `ACCEPTED` and `WRONG_ANSWER` lines, and expect a larger
+one on a Problem with many more quick test cases. When the queue is long because the files themselves are slow, batching
+does not help: add Workers (section 4), as long as the VM has a vCPU for each.

@@ -15,8 +15,8 @@
 // Works on an empty database; running it again replaces the previous seed (everything the seed Teacher owns, and its
 // Submissions). Never run it against a shared database.
 //
-// docs/ops/judge-vm.md finds the A + B sources and test cases by the `description` and names given here: keep them in
-// step.
+// docs/ops/judge-vm.md and apps/api/scripts/load-test.ts find the A + B sources, Problems and Students by the
+// `description`, names and emails given here: keep them in step.
 import { createHash } from 'node:crypto';
 import {
   CreateBucketCommand,
