@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { db, type ModelRow } from '@repo/prisma';
+import { db, type Db, type ModelRow } from '@repo/prisma';
 
 /**
  * Stores and reads file bytes in `fsobjects`, CMS's file table (ADR 0007):
@@ -12,17 +12,19 @@ import { db, type ModelRow } from '@repo/prisma';
 export class FsObjectsService {
   /**
    * Stores `bytes` and returns their digest. Bytes already stored keep their
-   * one row. `description` is free text for debugging.
+   * one row. `description` is free text for debugging. With `tx`, new bytes
+   * are kept only if that transaction commits.
    */
   async store(
     bytes: Uint8Array,
     description: string,
+    tx: Pick<Db, 'execute'> = db,
   ): Promise<ModelRow<'FsObject'>['digest']> {
     const digest = createHash('sha1').update(bytes).digest('hex');
     // NOT EXISTS skips creating a large object for bytes already stored;
     // ON CONFLICT covers two requests storing the same new bytes at once
     // (the loser leaves one unreferenced large object behind).
-    await db.execute(
+    await tx.execute(
       db.raw.sql`INSERT INTO fsobjects (digest, loid, description)
         SELECT ${digest}, lo_from_bytea(0, ${bytes}), ${description}
         WHERE NOT EXISTS (SELECT 1 FROM fsobjects WHERE digest = ${digest})

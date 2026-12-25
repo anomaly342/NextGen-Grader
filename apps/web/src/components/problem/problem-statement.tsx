@@ -46,13 +46,11 @@ export function ProblemStatement({
                     className={PDF_LINK_CLASS}
                   >
                     <ExternalLinkIcon aria-hidden className="cursor-pointer" />
-
-                    <span className="sr-only"> {name} in a new tab</span>
+                    <span className="sr-only">Open {name} in a new tab</span>
                   </a>
                   <a href={href} download className={PDF_LINK_CLASS}>
                     <DownloadIcon aria-hidden className="cursor-pointer" />
-
-                    <span className="sr-only"> {name}</span>
+                    <span className="sr-only">Download {name}</span>
                   </a>
                 </span>
               </li>

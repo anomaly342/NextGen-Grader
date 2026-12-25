@@ -10,6 +10,7 @@ import {
   SubmissionStatus,
   TestcaseVisibility,
   Verdict,
+  db,
   type ModelRow,
 } from '@repo/prisma';
 import {
@@ -162,22 +163,26 @@ export class ProblemsService {
         message: 'Another Submission is still being judged',
       });
     }
-    const sourceDigest = await this.fsObjectsService.store(
-      file.buffer,
-      `Source of User ${userId} for Problem ${problemId}`,
-    );
-    const { id } = await this.prismaService.Submission.select('id')
-      .create({ userId, problemId, sourceDigest, createdAt: now })
-      .catch((err: unknown) => {
-        // Another upload got in since the check above.
-        if (isConstraintViolation(err, IN_PROGRESS_UNIQUE_INDEX)) {
-          throw new ConflictException({
-            code: API_ERROR_CODE.SUBMISSION_IN_PROGRESS,
-            message: 'Another Submission is still being judged',
-          });
-        }
-        throw err;
-      });
+    // One transaction, so that a refused upload leaves no source file behind.
+    const { id } = await db.transaction(async (tx) => {
+      const sourceDigest = await this.fsObjectsService.store(
+        file.buffer,
+        `Source of User ${userId} for Problem ${problemId}`,
+        tx,
+      );
+      return tx.orm.public.Submission.select('id')
+        .create({ userId, problemId, sourceDigest, createdAt: now })
+        .catch((err: unknown) => {
+          // Another upload got in since the check above.
+          if (isConstraintViolation(err, IN_PROGRESS_UNIQUE_INDEX)) {
+            throw new ConflictException({
+              code: API_ERROR_CODE.SUBMISSION_IN_PROGRESS,
+              message: 'Another Submission is still being judged',
+            });
+          }
+          throw err;
+        });
+    });
     try {
       await this.judgeService.enqueue(id);
     } catch (err) {

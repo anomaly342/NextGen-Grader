@@ -1097,10 +1097,10 @@ describe('Problems (e2e)', () => {
         fsObjectsService,
       ) as FsObjectsService['store'];
       const mockStore = jest.spyOn(fsObjectsService, 'store');
-      mockStore.mockImplementation(async (bytes, description) => {
+      mockStore.mockImplementation(async (...storeArguments) => {
         if (mockStore.mock.calls.length === 2) mockRelease();
         await mockBothArrived;
-        return inputRealStore(bytes, description);
+        return inputRealStore(...storeArguments);
       });
       const actualResponses = await Promise.all([
         upload(student, inputProblem.id, 'int main() { return 1; }'),
@@ -1116,7 +1116,17 @@ describe('Problems (e2e)', () => {
       expect(actualRefused.body).toMatchObject({
         code: 'SUBMISSION_IN_PROGRESS',
       });
-      expect(await prismaService.Submission.all()).toHaveLength(1);
+      const actualSubmissions = await prismaService.Submission.all();
+      expect(actualSubmissions).toHaveLength(1);
+      // and only the taken one's source file is stored
+      const actualSources = await prismaService.FsObject.where((fsObject) =>
+        fsObject.description.ilike('Source of User %'),
+      )
+        .select('digest')
+        .all();
+      expect(actualSources).toEqual([
+        { digest: actualSubmissions[0].sourceDigest },
+      ]);
     });
   });
 

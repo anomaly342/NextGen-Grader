@@ -45,7 +45,9 @@ export function CopyButton({
       >
         <Icon aria-hidden className="size-3.5" />
         {label}
-        <span className="sr-only"> {description}</span>
+        <span className="sr-only">
+          {look === 'idle' && 'Copy'} {description}
+        </span>
       </button>
       {/* Outside the button: a live region inside one is not reliably announced. */}
       <span role="status" className="sr-only">
