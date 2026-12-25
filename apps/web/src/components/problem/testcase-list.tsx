@@ -87,10 +87,13 @@ function TestcaseNumber({ testcase }: { testcase: ProblemTestcase }) {
 
 /** The right side of a row: the test case's own limits, when it has any, and its points. */
 function TestcaseFacts({ testcase }: { testcase: ProblemTestcase }) {
-  const ownLimits = formatLimits(
+  const { timeLimit, memoryLimit } = formatLimits(
     testcase.timeLimitMs,
     testcase.memoryLimitMb,
-  ).join(', ');
+  );
+  const ownLimits = [timeLimit, memoryLimit]
+    .filter((limit) => limit !== null)
+    .join(', ');
   return (
     <span className="ml-auto inline-flex items-center gap-2.5 whitespace-nowrap">
       {ownLimits && (

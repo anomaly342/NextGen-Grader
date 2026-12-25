@@ -130,7 +130,7 @@ export class ProblemsService {
         rawScore === null
           ? null
           : this.applyLateRules(assignment, submission.createdAt, rawScore),
-      isLate: this.isLate(assignment, submission.createdAt),
+      isLate: this.isLate(assignment.lateAfter, submission.createdAt),
     }));
   }
 
@@ -276,7 +276,10 @@ export class ProblemsService {
     now: Date,
   ): SubmitStatus {
     if (assignment.classroom.closedAt) return SUBMIT_STATUS.CLASSROOM_CLOSED;
-    if (!assignment.allowLateSubmissions && this.isLate(assignment, now)) {
+    if (
+      !assignment.allowLateSubmissions &&
+      this.isLate(assignment.lateAfter, now)
+    ) {
       return SUBMIT_STATUS.LATE_SUBMISSIONS_CLOSED;
     }
     return SUBMIT_STATUS.OPEN;
@@ -309,7 +312,7 @@ export class ProblemsService {
 
   /** Whether `sentAt` is after the late time; without one, nothing is late. */
   private isLate(
-    { lateAfter }: Pick<ModelRow<'SectionProblem'>, 'lateAfter'>,
+    lateAfter: ModelRow<'SectionProblem'>['lateAfter'],
     sentAt: Date,
   ): boolean {
     return lateAfter !== null && sentAt > lateAfter;
@@ -456,7 +459,8 @@ export class ProblemsService {
       // A DONE Submission always has its raw score.
       score: this.applyLateRules(assignment, createdAt, rawScore ?? 0),
       isLateWhileClosed:
-        !assignment.allowLateSubmissions && this.isLate(assignment, createdAt),
+        !assignment.allowLateSubmissions &&
+        this.isLate(assignment.lateAfter, createdAt),
       isPassed: results.total > 0 && results.notAccepted === 0,
     };
   }
@@ -467,7 +471,7 @@ export class ProblemsService {
     sentAt: Date,
     rawScore: number,
   ): number {
-    if (!this.isLate(assignment, sentAt)) return rawScore;
+    if (!this.isLate(assignment.lateAfter, sentAt)) return rawScore;
     if (!assignment.allowLateSubmissions) return 0;
     return (rawScore * (100 - assignment.latePenaltyPct)) / 100;
   }

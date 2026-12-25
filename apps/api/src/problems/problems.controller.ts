@@ -1,11 +1,9 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { AUTH_ERROR_CODE } from '@repo/lib/auth/error-codes';
 import { MAX_SOURCE_FILE_BYTES } from '@repo/lib/classroom/source-file';
-import { PG_INT4_MAX } from '@repo/lib/url/parse-path-id';
 import { Role } from '@repo/prisma';
 import {
   Controller,
-  DefaultValuePipe,
   Get,
   Param,
   ParseFilePipe,
@@ -23,7 +21,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
-  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -36,6 +33,7 @@ import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces';
 import {
   CreatedSubmissionDto,
+  ListSubmissionsDto,
   ProblemDto,
   ProblemsDto,
   SubmissionItemDto,
@@ -145,25 +143,13 @@ export class ProblemsController {
     description:
       "The caller's own Submissions, newest first, scored under the late rules of their current Section as they are now.",
   })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    schema: { type: 'integer', minimum: 1 },
-    description: 'Only the newest this many; all of them without it.',
-  })
   @ApiOkResponse({ type: [SubmissionItemDto] })
   @ApiResponse(CREDENTIAL_SETUP_RESPONSE)
   @ApiResponse(PROBLEM_NOT_FOUND_RESPONSE)
   listSubmissions(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) problemId: number,
-    // Without a limit: all of them.
-    @Query(
-      'limit',
-      new DefaultValuePipe(String(PG_INT4_MAX)),
-      ParsePositiveIntPipe,
-    )
-    limit: number,
+    @Query() { limit }: ListSubmissionsDto,
   ): Promise<SubmissionItemDto[]> {
     return this.problemsService.listSubmissions(
       sessionUser.id,

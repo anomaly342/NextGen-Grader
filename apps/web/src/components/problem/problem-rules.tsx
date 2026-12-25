@@ -17,7 +17,7 @@ export function ProblemRules({
   className: string;
 }) {
   const headingId = useId();
-  const [timeLimit, memoryLimit] = formatLimits(
+  const { timeLimit, memoryLimit } = formatLimits(
     problem.timeLimitMs,
     problem.memoryLimitMb,
   );
@@ -50,7 +50,11 @@ export function ProblemRules({
           <div>
             <dt>Late Submissions</dt>
             {problem.allowLateSubmissions ? (
-              <dd>{getPenaltyText(problem.latePenaltyPct)}</dd>
+              <dd>
+                {problem.latePenaltyPct === 0
+                  ? 'Accepted, no penalty'
+                  : `Accepted, lose ${problem.latePenaltyPct}%`}
+              </dd>
             ) : (
               <dd className="text-destructive font-medium">
                 <BanIcon aria-hidden className="size-3.5 shrink-0" />
@@ -68,10 +72,4 @@ export function ProblemRules({
       )}
     </section>
   );
-}
-
-/** What a late Submission costs. */
-function getPenaltyText(latePenaltyPct: Problem['latePenaltyPct']): string {
-  if (latePenaltyPct === 0) return 'Accepted, no penalty';
-  return `Accepted, lose ${latePenaltyPct}%`;
 }

@@ -1,4 +1,5 @@
 export * from './created-submission.dto';
+export * from './list-submissions.dto';
 export * from './problem-classroom.dto';
 export * from './problem-item.dto';
 export * from './problem-testcase.dto';

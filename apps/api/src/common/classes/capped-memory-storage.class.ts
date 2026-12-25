@@ -10,6 +10,7 @@ import type { StorageEngine } from 'multer';
 export class CappedMemoryStorage implements StorageEngine {
   constructor(private readonly maxBytes: number) {}
 
+  /** Reads the file to its end and gives Multer its first `maxBytes` and its full size. */
   _handleFile(
     ...[, file, callback]: Parameters<StorageEngine['_handleFile']>
   ): void {

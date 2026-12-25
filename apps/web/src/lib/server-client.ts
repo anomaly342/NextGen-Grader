@@ -140,7 +140,13 @@ export class ServerClient {
     try {
       return await this.getJson<Body>(path);
     } catch (error) {
-      if (isResourceNotFound(error)) return null;
+      if (
+        error instanceof ApiError &&
+        (error.code === API_ERROR_CODE.CLASSROOM_NOT_FOUND ||
+          error.code === API_ERROR_CODE.PROBLEM_NOT_FOUND)
+      ) {
+        return null;
+      }
       throw error;
     }
   }
@@ -159,13 +165,4 @@ export class ServerClient {
       cache: 'no-store',
     });
   }
-}
-
-/** Whether `error` is the API's 404 for a Classroom or a Problem: it does not exist, or the Student may not see it. */
-function isResourceNotFound(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.code === API_ERROR_CODE.CLASSROOM_NOT_FOUND ||
-      error.code === API_ERROR_CODE.PROBLEM_NOT_FOUND)
-  );
 }

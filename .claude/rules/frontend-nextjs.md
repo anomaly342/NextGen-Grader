@@ -94,7 +94,9 @@ Before reading a Claude Design link or checking a page by eye, read `docs/agents
 
 - Submission upload accepts only the Classroom language's extension (`SOURCE_FILE_EXTENSION`), max 64 KB, checked before
   sending. There is no in-browser code editor.
-- Show live status from the socket: Queued → Compiling → Evaluating → result.
+- An upload of one file with no other field (`SubmitCard`) is the exception to the form and toast rules: `useState` and
+  its mutation hook, no TanStack Form, with every error inline by the Submit button.
+- Show live status from the socket: Waiting → Compiling → Judging → result.
 
 ## UI style
 
