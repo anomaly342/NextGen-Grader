@@ -39,8 +39,8 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
 - `src/common/` holds shared code, one folder per kind: `guards/`, `decorators/`, `middleware/`, `pipes/`, `swagger/`,
   `utils/`, `classes/`. **Every** guard, decorator, middleware and pipe lives there, even one only a single module uses
   today; such a guard may import that module's constants.
-- Helpers used by one class are `private` methods of it _(checked for services)_. Helpers shared across modules go in
-  `src/common/utils/`.
+- Helpers used by one class are `private` methods of it _(checked for services)_, after its last public method
+  _(checked)_. Helpers shared across modules go in `src/common/utils/`.
 - `test/support/` (e2e doubles and helpers) mirrors `src/`'s layout, with shared types in `test/support/interfaces/`. A
   helper two e2e specs need lives there; look there before writing one.
 

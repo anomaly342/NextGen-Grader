@@ -1,4 +1,4 @@
-import type { GradingMode } from '@repo/prisma';
+import { GradingMode } from '@repo/prisma/enums';
 import { formatPoints } from './points.ts';
 
 /** The Optional progress line beside the Optional heading, in two parts. */
@@ -31,7 +31,7 @@ function getGoal(
   isReached: boolean,
   target: number,
 ): string {
-  if (gradingMode === 'MANDATORY_AND_BONUS') {
+  if (gradingMode === GradingMode.MANDATORY_AND_BONUS) {
     return isReached
       ? 'full bonus reached'
       : `reach ${target} pts for the full bonus`;

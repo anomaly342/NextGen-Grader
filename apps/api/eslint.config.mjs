@@ -4,8 +4,10 @@ import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import {
+  DOUBLE_ARROW,
   ERROR_CODE_COMPARISON,
   ERROR_CODE_PROPERTY,
+  PRISMA_ENUM_LITERAL,
 } from '../../eslint.shared.mjs';
 
 /** A variable declared in an `it` (or `it.each`) callback. Helper functions, destructured names and `for (let i…` counters are free. */
@@ -78,6 +80,14 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-deprecated': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      // A private helper goes after the last public method, not beside its caller.
+      '@typescript-eslint/member-ordering': [
+        'error',
+        {
+          default: 'never',
+          classes: ['public-method', 'protected-method', 'private-method'],
+        },
+      ],
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
       // `const { passwordHash: _, ...rest } = row` drops a field on purpose.
@@ -96,6 +106,8 @@ export default tseslint.config(
         'error',
         ERROR_CODE_COMPARISON,
         ERROR_CODE_PROPERTY,
+        PRISMA_ENUM_LITERAL,
+        DOUBLE_ARROW,
         ROLES_ON_CONTROLLER,
         RAW_SQL_OUTSIDE_PRISMA,
       ],
@@ -109,6 +121,8 @@ export default tseslint.config(
         'error',
         ERROR_CODE_COMPARISON,
         ERROR_CODE_PROPERTY,
+        PRISMA_ENUM_LITERAL,
+        DOUBLE_ARROW,
         ROLES_ON_CONTROLLER,
         CLASSROOM_ROUTE_WITHOUT_ACCESS,
         RAW_SQL_OUTSIDE_PRISMA,
@@ -124,6 +138,8 @@ export default tseslint.config(
         'error',
         ERROR_CODE_COMPARISON,
         ERROR_CODE_PROPERTY,
+        PRISMA_ENUM_LITERAL,
+        DOUBLE_ARROW,
         ROLES_ON_CONTROLLER,
       ],
     },

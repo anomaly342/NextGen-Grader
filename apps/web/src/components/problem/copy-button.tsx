@@ -3,9 +3,6 @@
 import { CheckIcon, CircleAlertIcon, CopyIcon } from 'lucide-react';
 import { useState } from 'react';
 
-/** How long the result shows before the button is "Copy" again. */
-const RESULT_MS = 1600;
-
 /** What the button shows before a copy and after one. */
 const COPY_LOOKS = {
   idle: { label: '', icon: CopyIcon, className: 'text-primary' },
@@ -17,7 +14,7 @@ const COPY_LOOKS = {
   },
 } as const;
 
-/** Copies `text`, then says for a moment whether it worked. */
+/** Copies `text`, then says whether it worked. */
 export function CopyButton({
   text,
   description,
@@ -26,7 +23,6 @@ export function CopyButton({
   /** What is copied, for screen readers: "input of test case 1". */
   description: string;
 }) {
-  // A new object for each copy, so copying again restarts the timer.
   const [result, setResult] = useState<{ look: 'copied' | 'failed' } | null>(
     null,
   );

@@ -1,8 +1,8 @@
 import type { Db } from './prisma/db.ts';
 
-// The contract's enums, without the database client: `apps/web` imports their
-// values from `@repo/prisma/enums`, because `@repo/prisma` itself loads
-// Postgres. `satisfies` fails to compile when a member is missing here or is
+// The contract's enums, without the database client: `apps/web` and
+// `packages/lib` import their values from `@repo/prisma/enums`, because
+// `@repo/prisma` itself loads Postgres. `satisfies` fails to compile when a member is missing here or is
 // not in the contract.
 //
 // Each enum is exported twice under one name: the runtime values

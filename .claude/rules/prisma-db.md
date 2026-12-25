@@ -27,7 +27,8 @@ paths:
   ProblemKind, Difficulty, Language, RecommendationReason, ChatRole, Verdict, CheckStatus, SubmissionStatus,
   TestcaseVisibility.
 - `src/enums.ts` (`@repo/prisma/enums`) writes out each enum's values, checked against the contract by `satisfies`. It
-  never imports the database client at runtime, so `apps/web` can use it. `src/index.ts` re-exports it.
+  never imports the database client at runtime, so `apps/web` and `packages/lib` can use it. `src/index.ts` re-exports
+  it.
 - `src/index.ts` exports only DB-derived types: `ModelRow`, `ModelCreateInput`, each enum (value and type), and, for a
   model with server-only columns (a hash, an id from another service), one type of the columns safe to send to a client,
   named after the model and picked, not omitted (`User`; next `Examinee`). Every other model is used as `ModelRow<'X'>`,

@@ -2,6 +2,7 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import {
+  DOUBLE_ARROW,
   NAMED_PROPS_TYPE,
   UI_COMPONENTS_IMPORT,
 } from '../../eslint.shared.mjs';
@@ -24,6 +25,8 @@ export default tseslint.config(
   },
   {
     files: ['**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['error', NAMED_PROPS_TYPE] },
+    rules: {
+      'no-restricted-syntax': ['error', NAMED_PROPS_TYPE, DOUBLE_ARROW],
+    },
   },
 );

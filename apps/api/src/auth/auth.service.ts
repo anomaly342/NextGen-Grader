@@ -164,23 +164,6 @@ export class AuthService {
     return this.toUser(sessionUser, row);
   }
 
-  /** Writes the new username; null if the User row is gone. A taken username is 409. */
-  private async renameUser(
-    userId: number,
-    username: string,
-  ): Promise<Pick<User, 'username' | 'credentialsSetAt'> | null> {
-    try {
-      return await this.prismaService.User.where({ id: userId })
-        .select('username', 'credentialsSetAt')
-        .update({ username });
-    } catch (error) {
-      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
-        throw this.createUsernameTakenError();
-      }
-      throw error;
-    }
-  }
-
   /**
    * Replaces the password when `currentPassword` matches.
    * A wrong current password is 401 and leaves the hash as it was.
@@ -228,6 +211,23 @@ export class AuthService {
   /** Deletes the session behind `cookieId` and its pointer when it is still current. */
   async logout(cookieId: string): Promise<void> {
     await this.sessionsService.destroySession(cookieId);
+  }
+
+  /** Writes the new username; null if the User row is gone. A taken username is 409. */
+  private async renameUser(
+    userId: number,
+    username: string,
+  ): Promise<Pick<User, 'username' | 'credentialsSetAt'> | null> {
+    try {
+      return await this.prismaService.User.where({ id: userId })
+        .select('username', 'credentialsSetAt')
+        .update({ username });
+    } catch (error) {
+      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
+        throw this.createUsernameTakenError();
+      }
+      throw error;
+    }
   }
 
   /** Stores a new password hash. Does not touch the session. */

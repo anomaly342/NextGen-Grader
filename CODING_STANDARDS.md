@@ -14,6 +14,11 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - A component or function that only fixes some props or arguments of another is written out at its call sites instead.
   That includes a method that only builds an exception (`new NotFoundException({ code, message })`): throw it where it
   happens. It earns its own name when it adds behaviour.
+- A private method or module-level helper with one caller is written inline in that caller. It stays separate when the
+  caller would grow past about 20 statements or mix levels of abstraction.
+- What is generic by nature stays generic: an infrastructure service takes a key (`S3Service.openFile(key)`, not
+  `openStatementPdf`) and a shared UI piece takes data (`PageBreadcrumb items`, not `ProblemBreadcrumb problem`). The
+  feature that calls it builds the key or the items.
 
 ### Types and data
 
@@ -24,9 +29,9 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - A type describing a library's value comes from that library, directly or through the package that wraps it. Accept a
   hand-written one only after searching the library's `.d.ts` for its members.
 - A Prisma enum is used by its name from `@repo/prisma`, as a type (`role: Role`) and as values (`Role.TEACHER`,
-  `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). `apps/web` imports values from
-  `@repo/prisma/enums`, because `@repo/prisma` loads the database client. A new enum in the contract gets both exports
-  in `packages/prisma/src/enums.ts`.
+  `Object.values(Role)`), not through a column (`ModelRow<'User'>['role']`). `apps/web` and `packages/lib` import values
+  from `@repo/prisma/enums`, because `@repo/prisma` loads the database client. A new enum in the contract gets both
+  exports in `packages/prisma/src/enums.ts`.
 - A back-relation in the contract is named after what it holds (`sectionTeachers SectionTeacher[]`).
 - Mark data that doesn't change `readonly`, and literal tables `as const`.
 - Numbers with meaning are named constants (limits, windows, lengths). Tests may pin literal values on purpose: flag
@@ -38,6 +43,8 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - Name starts with a verb. Boolean-returning: `isX` / `hasX` / `canX`. Boolean variables read the same way.
 - Prefer early returns and `map` / `filter` / `reduce` over nested blocks. Arrow functions for one-liners, named
   functions otherwise.
+- A function takes the values it uses, not the object that holds them: `formatLimits(timeLimitMs, memoryLimitMb)`, not
+  `formatLimits(problem)`. A component may take a `Pick` of a model.
 - Default parameter values rather than `null` / `undefined` checks.
 - An object a function computes (a form validator's result, a mapper's output) reads at a glance. A short ternary for a
   key is fine. When a key's condition takes a second read, build the object with `if`s and one final `return`, and leave

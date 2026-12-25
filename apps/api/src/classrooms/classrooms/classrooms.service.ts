@@ -151,6 +151,46 @@ export class ClassroomsService {
   }
 
   /**
+   * The Classroom as its enrolled Student sees it, open or closed. 404 CLASSROOM_NOT_FOUND
+   * when another request removed the Enrollment after the access check.
+   */
+  async getStudentView(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<StudentViewDto> {
+    const enrollment = await this.prismaService.Enrollment.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('classroom', (classroom) =>
+        classroom.select(
+          'id',
+          'courseCode',
+          'name',
+          'description',
+          'academicYear',
+          'semester',
+          'language',
+          'closedAt',
+        ),
+      )
+      .include('section', (section) => section.select('number'))
+      .first();
+    if (!enrollment) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    // Both `!` are required foreign keys; the ORM types every N:1 include as nullable.
+    return {
+      ...enrollment.classroom!,
+      sectionNumber: enrollment.section!.number,
+    };
+  }
+
+  /**
    * The ClassroomTeachers and the Section teachers of the Student's own
    * Section, open or closed. 404 CLASSROOM_NOT_FOUND when another request
    * removed the Enrollment after the access check.
@@ -614,46 +654,6 @@ export class ClassroomsService {
       joinedAt: [({ createdAt }) => createdAt[order]()],
     };
     return [...orders[sort], ({ classroomId }) => classroomId[order]()];
-  }
-
-  /**
-   * The Classroom as its enrolled Student sees it, open or closed. 404 CLASSROOM_NOT_FOUND
-   * when another request removed the Enrollment after the access check.
-   */
-  async getStudentView(
-    userId: ModelRow<'User'>['id'],
-    classroomId: ModelRow<'Classroom'>['id'],
-  ): Promise<StudentViewDto> {
-    const enrollment = await this.prismaService.Enrollment.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .include('classroom', (classroom) =>
-        classroom.select(
-          'id',
-          'courseCode',
-          'name',
-          'description',
-          'academicYear',
-          'semester',
-          'language',
-          'closedAt',
-        ),
-      )
-      .include('section', (section) => section.select('number'))
-      .first();
-    if (!enrollment) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
-    // Both `!` are required foreign keys; the ORM types every N:1 include as nullable.
-    return {
-      ...enrollment.classroom!,
-      sectionNumber: enrollment.section!.number,
-    };
   }
 
   /**

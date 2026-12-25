@@ -1,4 +1,5 @@
 import type { ModelRow } from '@repo/prisma';
+import { Role } from '@repo/prisma/enums';
 import { HOME_PATH, LOGIN_PATH, SETUP_PATH, withNext } from './next-path.ts';
 import { isUnderPath } from '../url/is-under-path.ts';
 
@@ -37,7 +38,7 @@ export function getAuthRedirect({
   }
   if (pathname === LOGIN_PATH || pathname === SETUP_PATH) return HOME_PATH;
   if (pathname === HOME_PATH) return getLandingPath(user.role);
-  if (user.role === 'TEACHER' && isUnderPath(pathname, CLASSROOMS_PATH)) {
+  if (user.role === Role.TEACHER && isUnderPath(pathname, CLASSROOMS_PATH)) {
     return ACCOUNT_PATH;
   }
   return null;
@@ -46,9 +47,9 @@ export function getAuthRedirect({
 /** Where `/` takes a User. A Teacher lands on `/account` until the `/manage` pages exist. */
 function getLandingPath(role: SignedInUser['role']): string {
   switch (role) {
-    case 'STUDENT':
+    case Role.STUDENT:
       return CLASSROOMS_PATH;
-    case 'TEACHER':
+    case Role.TEACHER:
       return ACCOUNT_PATH;
   }
 }
