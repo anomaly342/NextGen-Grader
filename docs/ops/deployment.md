@@ -26,8 +26,8 @@ memory.
   Worker that is busy for another instance refuses the job, and the instance tries the next Worker. Each instance takes
   as many queued Submissions (BullMQ, in Redis) at once as `JUDGE_VMS` lists Workers.
 - **Live Submission results go over Socket.IO, with its Redis adapter.** Every API instance connects to `REDIS_URL` for
-  it, so an event from the instance that judges a Submission reaches a page connected to another one. Redis pub/sub
-  ignores the database number: two deployments must not share one Redis server, or their Users' events mix.
+  it, so an event from the instance that judges a Submission reaches a page connected to another one. Two deployments
+  may share one Redis server only on different database numbers.
 - **Every proxy in front must let WebSocket upgrades through** on `/api/socket.io` (the web host, which rewrites it to
   the API's `/api/v1/socket.io`). Socket.IO's long-polling is off, so no sticky sessions are needed. Without the
   WebSocket the page still works, but updates only every 30 seconds.

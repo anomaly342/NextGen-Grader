@@ -21,6 +21,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node scripts/start-e2e-services.mjs && bun run test:e2e:run",
     "test:e2e:run": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "test:e2e:parallel": "node scripts/start-e2e-services.mjs && node scripts/run-e2e-parallel.mjs",
+    "live-check": "node scripts/start-e2e-services.mjs && bun scripts/live-check.ts",
     "load-test": "bun --env-file=.env.development scripts/load-test.ts"
   },
   "dependencies": {

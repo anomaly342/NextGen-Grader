@@ -38,6 +38,10 @@ const LET_THROUGH = [
     'sed -i on markdown, then reading a .ts file',
     'sed -i "s/a/b/" notes.md; cat src/x.ts',
   ],
+  [
+    'sed -i on markdown, then a .ts file on the next line',
+    'sed -i s/a/b/ notes.md\nbunx prettier --check src/x.ts',
+  ],
   ['git diff HEAD', 'git diff HEAD --stat && git ls-files --others'],
   ['git add of paths', 'git add GLOSSARY.md bun.lock'],
   ['git checkout of a branch', 'git checkout -b feat/x'],

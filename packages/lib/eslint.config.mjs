@@ -32,4 +32,37 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/hooks/use-socket.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'socket.io-client',
+              message:
+                "Open the socket through useSocket ('src/hooks/use-socket.ts'). Its types may be imported anywhere.",
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Last, so it wins: a misplaced hook file is reported once, on the whole file.
+    files: ['src/**/use-*.{ts,tsx}'],
+    ignores: ['src/hooks/*'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Program',
+          message: "Shared hooks belong in 'src/hooks/', whatever their area.",
+        },
+      ],
+    },
+  },
 );

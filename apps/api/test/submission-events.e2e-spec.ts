@@ -1,11 +1,13 @@
 import { SUBMISSION_EVENT } from '@repo/lib/submission/submission-events';
 import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
+import { Redis } from 'ioredis';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
 import { createE2eApp } from './support/e2e-app.util';
+import { E2E_REDIS_URL } from './support/e2e-env.constants';
 import { FakeCmsWorker } from './support/fake-cms-worker.class';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
@@ -22,6 +24,8 @@ describe('Submission events (e2e)', () => {
   let e2e: E2eApp;
   /** A second API instance on the same Postgres and Redis. */
   let otherInstance: E2eApp;
+  /** An API of another deployment: the same Redis server, another database number. */
+  let otherDeployment: E2eApp;
 
   /** Opens a socket the way the web app does, through the web host, with the device's cookies. */
   const openSocket = (
@@ -82,6 +86,10 @@ describe('Submission events (e2e)', () => {
     process.env['JUDGE_VMS'] = await fakeCmsWorker.listen();
     e2e = await createE2eApp();
     otherInstance = await createE2eApp();
+    const otherRedisUrl = new URL(E2E_REDIS_URL);
+    otherRedisUrl.pathname = '/9';
+    process.env['REDIS_URL'] = otherRedisUrl.toString();
+    otherDeployment = await createE2eApp();
     for (const { webHost } of [e2e, otherInstance]) {
       webHost.listen(0);
       await once(webHost, 'listening');
@@ -97,7 +105,7 @@ describe('Submission events (e2e)', () => {
   });
 
   afterAll(async () => {
-    for (const instance of [e2e, otherInstance]) {
+    for (const instance of [e2e, otherInstance, otherDeployment]) {
       instance.webHost.close();
       await instance.close();
     }
@@ -212,6 +220,31 @@ describe('Submission events (e2e)', () => {
       .emitToUser(await getUserId(inputStudent), 'own', { position: 1 });
     // Then I get it
     expect(await actualEvent).toEqual({ position: 1 });
+  });
+
+  it('hears nothing from a deployment on another database number of the same Redis', async () => {
+    // Given my connection here
+    const inputStudent = await signInStudent(
+      e2e,
+      's6601012345678@email.kmutnb.ac.th',
+    );
+    const inputSocket = openSocket(inputStudent);
+    await waitForConnect(inputSocket);
+    const actualEventNames: string[] = [];
+    inputSocket.onAny((name: string) => actualEventNames.push(name));
+    // When the other deployment sends an event to its own User with my id, before this one sends me one
+    const inputUserId = await getUserId(inputStudent);
+    otherDeployment.app
+      .get(SocketsGateway)
+      .emitToUser(inputUserId, 'theirs', {});
+    await otherDeployment.app.get(Redis).ping();
+    const expectedOwn = new Promise((resolve) =>
+      inputSocket.once('own', resolve),
+    );
+    otherInstance.app.get(SocketsGateway).emitToUser(inputUserId, 'own', {});
+    await expectedOwn;
+    // Then I get only the one from here
+    expect(actualEventNames).toEqual(['own']);
   });
 
   it('closes my connection when I sign in on another device', async () => {

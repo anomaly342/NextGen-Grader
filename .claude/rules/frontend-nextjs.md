@@ -58,8 +58,7 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 - Socket events land in the Query cache: `setQueryData` when the event carries the full data, `invalidateQueries` when
   it only says something changed. One subscription hook per resource (`useSubmissionEvents(submissionId)`) says what its
   events do to the cache and gives `useSocket` a `refetch` that invalidates its resource's queries, run on every
-  reconnect to catch missed events. Only `useSocket` opens or manages the connection. Both live in
-  `packages/lib/src/hooks/`. Components read from Query only.
+  reconnect to catch missed events. Only `useSocket` opens the connection _(checked)_. Components read from Query only.
 - Switch on the backend's error `code`, not on message text. Keep a map from code to user-facing text. Compare against
   `AUTH_ERROR_CODE` from `@repo/lib/auth/error-codes` or `API_ERROR_CODE` from `@repo/lib/api/error-codes`, the two
   lists the API throws with. Only codes in `AUTH_ERROR_CODE` are auth errors.

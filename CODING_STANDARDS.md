@@ -13,7 +13,8 @@ in `.claude/rules/` and the linters, so they're not repeated here.
   that callback instead.
 - A component or function that only fixes some props or arguments of another is written out at its call sites instead.
   That includes a method that only builds an exception (`new NotFoundException({ code, message })`): throw it where it
-  happens. It earns its own name when it adds behaviour.
+  happens, and a function that only wraps one `.includes()` (`isInProgress(status)`). It earns its own name when it adds
+  behaviour.
 - A private method or module-level helper with one caller is written inline in that caller. It stays separate when the
   caller would grow past about 20 statements or mix levels of abstraction.
 - What is generic by nature stays generic: an infrastructure service takes a key (`S3Service.openFile(key)`, not
@@ -89,6 +90,8 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 
 ## apps/api only
 
+- A route belongs to the module of what it returns, not of its URL: `GET /problems/:id/submissions` is in
+  `SubmissionsController`, its query in `SubmissionsService`.
 - Validate request input in DTO classes, not inside functions. A DTO checks each field on its own with class-validator's
   built-in decorators; it has no custom validator decorators. A rule that ties several fields together, or that needs
   stored values (a PATCH merged with the current row), is a private service method that the service runs before writing,

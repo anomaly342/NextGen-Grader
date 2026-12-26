@@ -25,6 +25,9 @@ export class FakeCmsWorker {
   });
   private readonly sockets = new Set<Socket>();
 
+  /** `replyDelayMs` keeps each status on screen for that long. */
+  constructor(private readonly replyDelayMs = 0) {}
+
   /** Starts listening; resolves with the `JUDGE_VMS` value that names it. */
   async listen(): Promise<string> {
     this.server.listen(0, '127.0.0.1');
@@ -57,7 +60,9 @@ export class FakeCmsWorker {
           },
           __error: null,
         };
-        socket.write(JSON.stringify(reply) + CMS_RPC_TERMINATOR);
+        setTimeout(() => {
+          socket.write(JSON.stringify(reply) + CMS_RPC_TERMINATOR);
+        }, this.replyDelayMs);
       }
     });
   }

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 /** Ways a shell command writes a TypeScript file. The shell drops backslashes and a failed rewrite goes unnoticed. */
 const WRITE_PATTERNS = [
   // sed -i, sed -Ei, sed --in-place … file.ts
-  /\bsed\s[^|;&\n]*?(?:-[a-zA-Z]*i\b|--in-place)[^|;&]*\.tsx?\b/,
+  /\bsed\s[^|;&\n]*?(?:-[a-zA-Z]*i\b|--in-place)[^|;&\n]*\.tsx?\b/,
   // > file.ts, >> "dir with space/file.ts" (not =>, ->, 2>, >&)
   /(?<![-=<\d&])>{1,2}\s*(?:"[^"\n]*\.tsx?"|'[^'\n]*\.tsx?'|[^\s"'|;&<>()]+\.tsx?\b)/,
   /\btee\s[^|;&\n]*\.tsx?\b/,

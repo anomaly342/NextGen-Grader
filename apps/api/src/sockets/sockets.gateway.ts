@@ -48,7 +48,9 @@ export class SocketsGateway
 
   /** Connects the instances through Redis and lets in only connections with a User session. */
   afterInit(server: Server): void {
-    server.adapter(createAdapter(this.publisher, this.subscriber));
+    // Redis pub/sub ignores the database number: without it in the channel names, deployments that share a server would mix.
+    const key = `socket.io-${this.publisher.options.db ?? 0}`;
+    server.adapter(createAdapter(this.publisher, this.subscriber, { key }));
     server.engine.use(cookieParser());
     server.use((socket, next) => {
       this.joinOwnRoom(socket).then(() => next(), next);

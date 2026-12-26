@@ -50,6 +50,18 @@ a second `next dev` refuses to start. From `apps/web`: run the fake API with `PO
 port) overrides a cookie set from JS. Set the test cookie with `document.cookie`, and delete it and stop both servers
 afterwards. Never touch the user's own `localhost` cookies.
 
+## Checking live judging
+
+`bun run --cwd apps/api live-check`, in the background, starts the web app and the API with a fake Worker that takes 3 s
+per reply, so each status stays on screen. It has its own ports, builds and seeded database, so the user's dev servers
+keep running. About 45 seconds later it prints "Ready:" with the URL and the sign-in.
+
+The fake Worker accepts every source. To submit without the upload form, `eval` on a signed-in page: `POST` a `FormData`
+with a `file` to `/api/problems/<id>/submissions`, then go to `/submissions/<id>` with the id it returns.
+
+Ctrl+C deletes the data. Stopping the background task leaves the database `ngg_live_check_e2e`, which the next run
+replaces.
+
 ## Headless screenshots (390px and desktop)
 
 Chrome windows do not go below about 500px wide. For exact 390px and desktop screenshots — or when Browser MCP

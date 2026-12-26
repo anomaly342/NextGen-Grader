@@ -5,6 +5,8 @@ const API_INTERNAL_URL =
   process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
+  // Set by apps/api/scripts/live-check.ts, so its build leaves a running `next dev` alone.
+  distDir: process.env['NEXT_DIST_DIR'] ?? '.next',
   transpilePackages: ['@repo/lib', '@repo/prisma', '@repo/ui'],
   // The browser talks to Nest only through `/api` (ADR 0002), so auth cookies such as
   // `ngg.sid` are first-party on this host. A rewrite, never a redirect: a redirect
