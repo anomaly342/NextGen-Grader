@@ -41,17 +41,6 @@ code-analysis services.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  Browser -->|pages, /api, WebSocket| Web[Next.js web app]
-  Web -->|rewrites /api| API[NestJS API]
-  API --> Postgres[(PostgreSQL)]
-  API --> Redis[(Redis)]
-  API --> RustFS[(RustFS)]
-  API -->|judging jobs| Workers[CMS Workers in a Linux VM]
-  Workers -->|source and test files| Postgres
-```
-
 | Part        | Role                                                                                 |
 | ----------- | ------------------------------------------------------------------------------------ |
 | Web app     | Next.js, React, Tailwind CSS, shadcn/ui, TanStack Query                              |
