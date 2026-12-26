@@ -1,7 +1,7 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Response } from 'express';
 import { readCookie } from '@/common/utils/read-cookie.util';
-import type { SessionRequest } from '@/sessions/interfaces/session-request.interface';
+import type { SessionRequest } from '@/sessions/interfaces';
 import { SESSION_COOKIE_NAME } from '@/sessions/sessions.constants';
 import { SessionsService } from '@/sessions/sessions.service';
 

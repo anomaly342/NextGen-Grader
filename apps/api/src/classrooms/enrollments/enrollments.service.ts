@@ -7,14 +7,16 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { PageQueryDto } from '@/classrooms/classrooms/dto/page-query.dto';
+import type { PageQueryDto } from '@/classrooms/classrooms/dto';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { ClassmatesPageDto } from './dto/classmates-page.dto';
-import type { ClassroomStudentsPageDto } from './dto/classroom-students-page.dto';
-import type { JoinedClassroomDto } from './dto/joined-classroom.dto';
-import type { MySectionDto } from './dto/my-section.dto';
-import type { SectionStudentsPageDto } from './dto/section-students-page.dto';
+import type {
+  ClassmatesPageDto,
+  ClassroomStudentsPageDto,
+  JoinedClassroomDto,
+  MySectionDto,
+  SectionStudentsPageDto,
+} from './dto';
 import {
   ENROLLMENT_CLASSROOM_FOREIGN_KEY,
   ENROLLMENT_SECTION_FOREIGN_KEY,

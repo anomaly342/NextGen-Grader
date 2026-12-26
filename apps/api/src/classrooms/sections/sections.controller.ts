@@ -19,13 +19,12 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { ClassroomTeacherUserDto } from '@/classrooms/classrooms/dto/classroom-teacher-user.dto';
+import { ClassroomTeacherUserDto } from '@/classrooms/classrooms/dto';
 import { ClassroomAccess } from '@/common/decorators/classroom-access.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
-import { SectionDto } from './dto/section.dto';
-import { UpdateSectionDto } from './dto/update-section.dto';
+import { SectionDto, UpdateSectionDto } from './dto';
 import { SectionsService } from './sections.service';
 
 /** The Sections of a Classroom: create, open, close joining, regenerate the Join code, list Section teachers and remove. Every route needs a signed-in User who finished Credential setup. */

@@ -31,6 +31,13 @@ const ERROR_MESSAGES: Readonly<Record<KnownErrorCode, string>> = {
   ALREADY_ENROLLED: 'You are already in this Classroom.',
   CLASSROOM_NOT_EMPTY: 'A Classroom with Students cannot be deleted.',
   SECTION_NOT_EMPTY: 'A Section with Students cannot be deleted.',
+  PROBLEM_NOT_FOUND: 'Problem not found.',
+  LATE_SUBMISSIONS_CLOSED: 'Late Submissions are closed for this Problem.',
+  FILE_TYPE_NOT_ALLOWED: "This file is not in your Classroom's language.",
+  FILE_TOO_LARGE: 'This file is over 64 KB.',
+  JAVA_MAIN_CLASS_MISSING: 'Your file has no public class Main.',
+  SUBMISSION_IN_PROGRESS: 'Wait for your last Submission to finish judging.',
+  SUBMISSION_NOT_FOUND: 'Submission not found.',
 };
 
 const FALLBACK_MESSAGE = 'Something went wrong. Try again.';

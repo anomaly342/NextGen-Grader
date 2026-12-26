@@ -10,7 +10,8 @@ to stay loadable by all three of them.
 - Relative imports keep the `.ts` suffix (`'./api-error.ts'`). Node needs it to load the source at runtime.
 - Erasable syntax only (`erasableSyntaxOnly` in the tsconfig): no `enum`, `namespace` or parameter properties. Node
   strips types; it does not compile.
-- Types from the database come from `@repo/prisma` (`ModelRow<'User'>`), imported with `import type`.
+- Types from the database come from `@repo/prisma` (`ModelRow<'User'>`), imported with `import type`. Enum values for a
+  browser or a page come from `@repo/prisma/enums`, which does not load the database client.
 
 ## How each app loads a package
 

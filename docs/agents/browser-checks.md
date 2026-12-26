@@ -31,10 +31,12 @@ When neither server is running, start both in the background, `bun run dev` in `
 ready when its log says "successfully started" (a grep for `error` matches "Found 0 errors"); the web app is ready when
 `/login` answers. Stop both when done.
 
-1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in.
-2. For a list that needs data, run a local seeder from `packages/prisma/src/seeds/` (gitignored, local only), e.g.
-   `bun src/seeds/my-classrooms.ts <student email>` in `packages/prisma`. It writes to the `DATABASE_URL` in
-   `packages/prisma/.env`.
+1. Open `http://localhost:3000/<page>` in a new tab. The user's own session signs it in; otherwise sign in on `/login`
+   as the seeded dev Student `test01` / `password123` (no Google account needed).
+2. For a list that needs data, run a seeder from `packages/prisma/src/seeds/` in `packages/prisma`:
+   `bun src/seeds/problems.ts` (Problems, Section assignments and judged Submissions) or
+   `bun src/seeds/my-classrooms.ts` (enough Classrooms for every My Classrooms state). Each creates `test01` when
+   missing, enrols it, and writes to the `DATABASE_URL` in `packages/prisma/.env`.
 3. Walk each state the ticket names: controls, URL after each change, Back, keyboard focus. Use `getByRole('main')` when
    `snapshot main` matches more than one element. Read values with `eval` and look with `screenshot` (if Browser MCP
    `screenshot` times out, use the headless harness below).
@@ -47,6 +49,18 @@ a second `next dev` refuses to start. From `apps/web`: run the fake API with `PO
 `next start -p 3123`. Open `http://127.0.0.1:3123`, not `localhost`: the user's HttpOnly `ngg.sid` for `localhost` (any
 port) overrides a cookie set from JS. Set the test cookie with `document.cookie`, and delete it and stop both servers
 afterwards. Never touch the user's own `localhost` cookies.
+
+## Checking live judging
+
+`bun run --cwd apps/api live-check`, in the background, starts the web app and the API with a fake Worker that takes 3 s
+per reply, so each status stays on screen. It has its own ports, builds and seeded database, so the user's dev servers
+keep running. About 45 seconds later it prints "Ready:" with the URL and the sign-in.
+
+The fake Worker accepts every source. To submit without the upload form, `eval` on a signed-in page: `POST` a `FormData`
+with a `file` to `/api/problems/<id>/submissions`, then go to `/submissions/<id>` with the id it returns.
+
+Ctrl+C deletes the data. Stopping the background task leaves the database `ngg_live_check_e2e`, which the next run
+replaces.
 
 ## Headless screenshots (390px and desktop)
 

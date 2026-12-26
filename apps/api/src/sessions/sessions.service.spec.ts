@@ -1,8 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Redis } from 'ioredis';
-import { SessionRecord } from './interfaces/session-record.interface';
-import { SessionUser } from './interfaces/session-user.interface';
+import type { SessionRecord, SessionUser } from './interfaces';
 import { SESSION_KEY_PREFIX, SESSION_TTL_SECONDS } from './sessions.constants';
 import { SessionsService } from './sessions.service';
 

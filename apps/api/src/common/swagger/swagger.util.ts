@@ -1,4 +1,4 @@
-import type { SchemaObject } from './interfaces/schema-object.interface';
+import type { SchemaObject } from './interfaces';
 
 /**
  * OpenAPI schema of an error body with a machine-readable `code`, plus any

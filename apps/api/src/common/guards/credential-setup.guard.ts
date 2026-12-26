@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SKIP_CREDENTIAL_SETUP_KEY } from '@/common/decorators/skip-credential-setup.constants';
-import type { SessionRequest } from '@/sessions/interfaces/session-request.interface';
+import type { SessionRequest } from '@/sessions/interfaces';
 
 /**
  * While a User session says Credential setup is not done, every route returns

@@ -14,12 +14,15 @@ const KINDS = [
   'filter',
   'pipe',
   'middleware',
+  'processor',
+  'gateway',
   'dto',
   'interface',
   'constants',
   'util',
   'setup',
   'schema',
+  'class',
 ];
 const NAME_PATTERN = new RegExp(
   `^[a-z0-9]+(-[a-z0-9]+)*\\.(${KINDS.join('|')})(\\.(e2e-)?spec)?\\.ts$|^[a-z0-9]+(-[a-z0-9]+)*\\.e2e-spec\\.ts$`,
@@ -51,6 +54,11 @@ function toPosix(file) {
 function findNameProblem(path) {
   const name = path.split('/').pop();
   if (ALLOWED.has(path)) return null;
+  if (name === 'index.ts') {
+    return /\/(interfaces|dto)\/index\.ts$/.test(path)
+      ? null
+      : `${path}: index.ts is only for interfaces/ and dto/`;
+  }
   if (!NAME_PATTERN.test(name))
     return `${path}: expected <kebab-name>.<kind>.ts`;
   if (/\.dto\.ts$/.test(name) && !path.includes('/dto/'))
@@ -118,6 +126,39 @@ function findTextProblems(path, text) {
   }
   if (path.startsWith('src/') && /from ['"]\.\.\//.test(text)) {
     problems.push(`${path}: import across modules with @/, not ../`);
+  }
+  if (path.endsWith('/interfaces/index.ts')) {
+    for (const line of text.split('\n')) {
+      if (
+        line.trim() &&
+        !/^export type \* from '\.\/[\w-]+\.interface';$/.test(line)
+      ) {
+        problems.push(
+          `${path}: interfaces/index.ts only re-exports (export type * from './x.interface')`,
+        );
+      }
+    }
+    return problems;
+  }
+  if (path.endsWith('/dto/index.ts')) {
+    for (const line of text.split('\n')) {
+      if (line.trim() && !/^export \* from '\.\/[\w-]+\.dto';$/.test(line)) {
+        problems.push(
+          `${path}: dto/index.ts only re-exports (export * from './x.dto')`,
+        );
+      }
+    }
+    return problems;
+  }
+  // A type comes through its folder's index.ts. Files inside interfaces/ import
+  // each other as './x.interface', which this does not match. DTO files import
+  // other DTO files directly, even across modules: going through the indexes
+  // would make a runtime import cycle between classrooms/ and sections/ DTOs.
+  for (const match of text.matchAll(
+    /from ['"]([^'"]+\/(?:interfaces|dto))\/[^'"]+['"]/g,
+  )) {
+    if (match[1].endsWith('/dto') && path.includes('/dto/')) continue;
+    problems.push(`${path}: import from '${match[1]}', not a file inside it`);
   }
   const isSpec = /\.(e2e-)?spec\.ts$/.test(path);
   if (!isSpec && !path.endsWith('.constants.ts')) {

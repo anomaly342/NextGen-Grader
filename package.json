@@ -10,10 +10,11 @@
   ],
   "scripts": {
     "dev": "node scripts/check-node-version.mjs && turbo dev",
-    "verify": "turbo check-types lint test --ui=stream && bun run format:check",
+    "verify": "turbo check-types lint test --ui=stream && bun run test:hooks && bun run format:check",
     "check-types": "turbo check-types",
     "lint": "turbo lint",
     "test": "turbo test",
+    "test:hooks": "node --test \".claude/hooks/*.test.mjs\"",
     "test:e2e": "turbo test:e2e --ui=stream",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

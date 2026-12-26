@@ -11,15 +11,26 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const PAGES = {
-  classrooms: { href: '/classrooms', label: 'Classrooms', Icon: SchoolIcon },
-  account: { href: '/account', label: 'Account', Icon: UserRoundIcon },
+  classrooms: {
+    href: '/classrooms',
+    // Problems and Submissions are reached through a Classroom, though their URLs are not under it.
+    paths: ['/classrooms', '/problems', '/submissions'],
+    label: 'Classrooms',
+    Icon: SchoolIcon,
+  },
+  account: {
+    href: '/account',
+    paths: ['/account'],
+    label: 'Account',
+    Icon: UserRoundIcon,
+  },
 } as const;
 
-/** A sidebar link, marked as current on its page and every page under it. */
+/** A sidebar link, marked as current on every page under one of its paths. */
 export function SidebarNavItem({ page }: { page: keyof typeof PAGES }) {
   const pathname = usePathname();
-  const { href, label, Icon } = PAGES[page];
-  const isCurrent = isUnderPath(pathname, href);
+  const { href, paths, label, Icon } = PAGES[page];
+  const isCurrent = paths.some((path) => isUnderPath(pathname, path));
 
   return (
     <SidebarMenu>

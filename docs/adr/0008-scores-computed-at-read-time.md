@@ -13,7 +13,7 @@ a wrong grade with no error.
 ## Decision
 
 A Submission stores only its raw score (weights passed, before any penalty) and its time. Best score, Tries, Solved and
-the grade totals are computed in SQL when a page asks for them, using the current Section assignment. There is no
+the grade totals are computed by the API when a page asks for them, using the current Section assignment. There is no
 `ProblemProgress` table for this.
 
 ## Consequences

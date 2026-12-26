@@ -4,6 +4,7 @@ import type { ModelRow } from '@repo/prisma';
 import { cacheLife } from 'next/cache';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import type { Problems } from '@/lib/problems';
 import { ServerClient } from '@/lib/server-client';
 
 /**
@@ -94,6 +95,24 @@ export async function getStudentTeachers(
   const teachers = await new ServerClient(cookie).getTeachers(id);
   if (!teachers) notFound();
   return teachers;
+}
+
+/**
+ * The signed-in Student's opened Problems in `sectionNumber` (always from the
+ * API's Classroom answer, never from the URL). Shows the not-found page when
+ * the API answers 404 `CLASSROOM_NOT_FOUND`.
+ */
+export async function getStudentProblems(
+  classroomId: ModelRow<'Classroom'>['id'],
+  sectionNumber: ModelRow<'Section'>['number'],
+): Promise<Problems> {
+  const cookie = (await headers()).get('cookie');
+  const problems = await new ServerClient(cookie).getProblems(
+    classroomId,
+    sectionNumber,
+  );
+  if (!problems) notFound();
+  return problems;
 }
 
 /**

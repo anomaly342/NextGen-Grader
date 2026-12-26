@@ -1,7 +1,7 @@
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import { PASSWORD } from './e2e-data.constants';
-import type { E2eApp } from './interfaces/e2e-app.interface';
+import type { E2eApp } from './interfaces';
 import { signInWithGoogle } from './sign-in-with-google.util';
 
 /** A signed-in Student device that finished Credential setup. */

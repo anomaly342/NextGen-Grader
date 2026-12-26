@@ -1,6 +1,6 @@
 import type TestAgent from 'supertest/lib/agent';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { E2eApp } from './interfaces/e2e-app.interface';
+import type { E2eApp } from './interfaces';
 import { signInStudent } from './sign-in-student.util';
 import { signInWithGoogle } from './sign-in-with-google.util';
 

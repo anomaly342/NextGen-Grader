@@ -5,7 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { SessionRequest } from '@/sessions/interfaces/session-request.interface';
+import type { SessionRequest } from '@/sessions/interfaces';
 
 /**
  * Lets a request through only when SessionMiddleware attached a current User

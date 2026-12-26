@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { OAuth2Client as GoogleOAuthService } from 'google-auth-library';
 import { HashingModule } from '@/hashing/hashing.module';
 import { SessionsModule } from '@/sessions/sessions.module';
+import { SocketsModule } from '@/sockets/sockets.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
@@ -10,7 +11,7 @@ import { AuthService } from './auth.service';
  * (`<web host>/api/auth/google/callback`, through the web host's `/api` rewrite).
  */
 @Module({
-  imports: [SessionsModule, HashingModule],
+  imports: [SessionsModule, HashingModule, SocketsModule],
   controllers: [AuthController],
   providers: [
     AuthService,

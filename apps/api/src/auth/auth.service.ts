@@ -11,10 +11,13 @@ import { ClockService } from '@/clock/clock.service';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { HashingService } from '@/hashing/hashing.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
-import { SessionRecord } from '@/sessions/interfaces/session-record.interface';
-import { SessionUser } from '@/sessions/interfaces/session-user.interface';
+import type {
+  SessionPayload,
+  SessionRecord,
+  SessionUser,
+} from '@/sessions/interfaces';
 import { SessionsService } from '@/sessions/sessions.service';
+import { SocketsGateway } from '@/sockets/sockets.gateway';
 import {
   ALLOWED_EMAIL_DOMAINS,
   GOOGLE_HD_HINT,
@@ -22,13 +25,14 @@ import {
   PASSWORD_RESET_WINDOW_MS,
   USERNAME_UNIQUE_CONSTRAINT,
 } from './auth.constants';
-import { ChangePasswordDto } from './dto/change-password.dto';
-import { ChangeUsernameDto } from './dto/change-username.dto';
-import { LoginDto } from './dto/login.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { SetupCredentialsDto } from './dto/setup-credentials.dto';
-import { GoogleProfile } from './interfaces/google-profile.interface';
-import { LoginResult } from './interfaces/login-result.interface';
+import {
+  ChangePasswordDto,
+  ChangeUsernameDto,
+  LoginDto,
+  ResetPasswordDto,
+  SetupCredentialsDto,
+} from './dto';
+import type { GoogleProfile, LoginResult } from './interfaces';
 
 /** Sign-in, Credential setup, username change, and password change or reset. */
 @Injectable()
@@ -39,6 +43,7 @@ export class AuthService {
     private readonly sessionsService: SessionsService,
     private readonly clockService: ClockService,
     private readonly hashingService: HashingService,
+    private readonly socketsGateway: SocketsGateway,
   ) {}
 
   /** Returns the Google consent-screen URL carrying `state`. */
@@ -161,23 +166,6 @@ export class AuthService {
     return this.toUser(sessionUser, row);
   }
 
-  /** Writes the new username; null if the User row is gone. A taken username is 409. */
-  private async renameUser(
-    userId: number,
-    username: string,
-  ): Promise<Pick<User, 'username' | 'credentialsSetAt'> | null> {
-    try {
-      return await this.prismaService.User.where({ id: userId })
-        .select('username', 'credentialsSetAt')
-        .update({ username });
-    } catch (error) {
-      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
-        throw this.createUsernameTakenError();
-      }
-      throw error;
-    }
-  }
-
   /**
    * Replaces the password when `currentPassword` matches.
    * A wrong current password is 401 and leaves the hash as it was.
@@ -222,9 +210,27 @@ export class AuthService {
     await this.replacePassword(session.id, newPassword);
   }
 
-  /** Deletes the session behind `cookieId` and its pointer when it is still current. */
-  async logout(cookieId: string): Promise<void> {
+  /** Ends the User's current session, the one behind `cookieId`, and closes their live connections. */
+  async logout(userId: User['id'], cookieId: string): Promise<void> {
     await this.sessionsService.destroySession(cookieId);
+    this.socketsGateway.disconnectUser(userId);
+  }
+
+  /** Writes the new username; null if the User row is gone. A taken username is 409. */
+  private async renameUser(
+    userId: number,
+    username: string,
+  ): Promise<Pick<User, 'username' | 'credentialsSetAt'> | null> {
+    try {
+      return await this.prismaService.User.where({ id: userId })
+        .select('username', 'credentialsSetAt')
+        .update({ username });
+    } catch (error) {
+      if (isConstraintViolation(error, USERNAME_UNIQUE_CONSTRAINT)) {
+        throw this.createUsernameTakenError();
+      }
+      throw error;
+    }
   }
 
   /** Stores a new password hash. Does not touch the session. */
@@ -388,13 +394,13 @@ export class AuthService {
     );
   }
 
-  /** Opens a User session, ending whatever session this User had. */
-  private openUserSession(
+  /** Opens a User session, ending whatever session this User had and its live connections. */
+  private async openUserSession(
     user: User,
     startedBy: SessionRecord['startedBy'],
     lastLoginAt: Date | null,
   ): Promise<string> {
-    return this.sessionsService.createSession({
+    const cookieId = await this.sessionsService.createSession({
       kind: 'USER',
       id: user.id,
       user: this.toSessionUser(user),
@@ -402,6 +408,8 @@ export class AuthService {
       startedBy,
       lastLoginAt,
     });
+    this.socketsGateway.disconnectUser(user.id);
+    return cookieId;
   }
 
   /** The user body stored in the session JWT. */

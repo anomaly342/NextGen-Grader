@@ -22,20 +22,22 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
-import { PageQueryDto } from '@/classrooms/classrooms/dto/page-query.dto';
+import { PageQueryDto } from '@/classrooms/classrooms/dto';
 import { ClassroomAccess } from '@/common/decorators/classroom-access.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
-import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
-import { ClassmatesPageDto } from './dto/classmates-page.dto';
-import { ClassroomStudentsPageDto } from './dto/classroom-students-page.dto';
-import { JoinClassroomDto } from './dto/join-classroom.dto';
-import { JoinedClassroomDto } from './dto/joined-classroom.dto';
-import { MoveStudentDto } from './dto/move-student.dto';
-import { MySectionDto } from './dto/my-section.dto';
-import { SectionStudentsPageDto } from './dto/section-students-page.dto';
+import type { SessionUser } from '@/sessions/interfaces';
+import {
+  ClassmatesPageDto,
+  ClassroomStudentsPageDto,
+  JoinClassroomDto,
+  JoinedClassroomDto,
+  MoveStudentDto,
+  MySectionDto,
+  SectionStudentsPageDto,
+} from './dto';
 import { EnrollmentsService } from './enrollments.service';
 
 /** Enrollments: join a Section with its Join code, and list, move and remove Students. Every route needs a signed-in User who finished Credential setup. */

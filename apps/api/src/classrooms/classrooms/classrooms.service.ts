@@ -19,18 +19,20 @@ import {
 import { ClockService } from '@/clock/clock.service';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { SessionUser } from '@/sessions/interfaces/session-user.interface';
-import type { ClassroomTeacherViewDto } from './dto/classroom-teacher-view.dto';
-import type { CreateClassroomDto } from './dto/create-classroom.dto';
-import type { CreatedClassroomDto } from './dto/created-classroom.dto';
-import type { ListMyClassroomsDto } from './dto/list-my-classrooms.dto';
-import type { MyClassroomsPageDto } from './dto/my-classrooms-page.dto';
-import type { SearchTeacherCandidatesDto } from './dto/search-teacher-candidates.dto';
-import type { StudentTeachersDto } from './dto/student-teachers.dto';
-import type { StudentViewDto } from './dto/student-view.dto';
-import type { TeacherCandidatesPageDto } from './dto/teacher-candidates-page.dto';
-import type { UpdateClassroomDto } from './dto/update-classroom.dto';
-import type { MembershipOrder } from './interfaces/membership-order.interface';
+import type { SessionUser } from '@/sessions/interfaces';
+import type {
+  ClassroomTeacherViewDto,
+  CreateClassroomDto,
+  CreatedClassroomDto,
+  ListMyClassroomsDto,
+  MyClassroomsPageDto,
+  SearchTeacherCandidatesDto,
+  StudentTeachersDto,
+  StudentViewDto,
+  TeacherCandidatesPageDto,
+  UpdateClassroomDto,
+} from './dto';
+import type { MembershipOrder } from './interfaces';
 
 /**
  * Classrooms and their ClassroomTeachers. Who may call each method is checked
@@ -145,6 +147,46 @@ export class ClassroomsService {
         userId,
         ...user!,
       })),
+    };
+  }
+
+  /**
+   * The Classroom as its enrolled Student sees it, open or closed. 404 CLASSROOM_NOT_FOUND
+   * when another request removed the Enrollment after the access check.
+   */
+  async getStudentView(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+  ): Promise<StudentViewDto> {
+    const enrollment = await this.prismaService.Enrollment.where({
+      classroomId,
+      userId,
+    })
+      .select('id')
+      .include('classroom', (classroom) =>
+        classroom.select(
+          'id',
+          'courseCode',
+          'name',
+          'description',
+          'academicYear',
+          'semester',
+          'language',
+          'closedAt',
+        ),
+      )
+      .include('section', (section) => section.select('number'))
+      .first();
+    if (!enrollment) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+        message: 'Classroom not found',
+      });
+    }
+    // Both `!` are required foreign keys; the ORM types every N:1 include as nullable.
+    return {
+      ...enrollment.classroom!,
+      sectionNumber: enrollment.section!.number,
     };
   }
 
@@ -612,46 +654,6 @@ export class ClassroomsService {
       joinedAt: [({ createdAt }) => createdAt[order]()],
     };
     return [...orders[sort], ({ classroomId }) => classroomId[order]()];
-  }
-
-  /**
-   * The Classroom as its enrolled Student sees it, open or closed. 404 CLASSROOM_NOT_FOUND
-   * when another request removed the Enrollment after the access check.
-   */
-  async getStudentView(
-    userId: ModelRow<'User'>['id'],
-    classroomId: ModelRow<'Classroom'>['id'],
-  ): Promise<StudentViewDto> {
-    const enrollment = await this.prismaService.Enrollment.where({
-      classroomId,
-      userId,
-    })
-      .select('id')
-      .include('classroom', (classroom) =>
-        classroom.select(
-          'id',
-          'courseCode',
-          'name',
-          'description',
-          'academicYear',
-          'semester',
-          'language',
-          'closedAt',
-        ),
-      )
-      .include('section', (section) => section.select('number'))
-      .first();
-    if (!enrollment) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
-        message: 'Classroom not found',
-      });
-    }
-    // Both `!` are required foreign keys; the ORM types every N:1 include as nullable.
-    return {
-      ...enrollment.classroom!,
-      sectionNumber: enrollment.section!.number,
-    };
   }
 
   /**

@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
-import { SessionPayload } from './interfaces/session-payload.interface';
-import { SessionRecord } from './interfaces/session-record.interface';
+import type { SessionPayload, SessionRecord } from './interfaces';
 import { SESSION_KEY_PREFIX, SESSION_TTL_SECONDS } from './sessions.constants';
 
 /**

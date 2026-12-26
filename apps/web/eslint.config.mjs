@@ -2,8 +2,11 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import {
+  DOUBLE_ARROW,
   ERROR_CODE_COMPARISON,
   NAMED_PROPS_TYPE,
+  OWN_CSS_IMPORT,
+  PRISMA_ENUM_LITERAL,
   UI_COMPONENTS_IMPORT,
 } from '../../eslint.shared.mjs';
 
@@ -28,7 +31,14 @@ const eslintConfig = defineConfig([
   {
     rules: {
       'no-restricted-imports': ['error', { patterns: [UI_COMPONENTS_IMPORT] }],
-      'no-restricted-syntax': ['error', ERROR_CODE_COMPARISON],
+      'no-restricted-syntax': [
+        'error',
+        ERROR_CODE_COMPARISON,
+        PRISMA_ENUM_LITERAL,
+        DOUBLE_ARROW,
+      ],
+      // eslint-config-next only warns.
+      '@typescript-eslint/no-unused-vars': 'error',
     },
   },
   {
@@ -74,18 +84,20 @@ const eslintConfig = defineConfig([
                 "Use TanStack Query from a hook in 'src/hooks/' (or 'src/providers/'), not from a component.",
             },
           ],
-          patterns: [UI_COMPONENTS_IMPORT],
+          patterns: [UI_COMPONENTS_IMPORT, OWN_CSS_IMPORT],
         },
       ],
     },
   },
   {
-    // A later no-restricted-syntax replaces the earlier one, so repeat the shared entry.
+    // A later no-restricted-syntax replaces the earlier one, so repeat the shared entries.
     files: ['**/*.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
         ERROR_CODE_COMPARISON,
+        PRISMA_ENUM_LITERAL,
+        DOUBLE_ARROW,
         NAMED_PROPS_TYPE,
       ],
     },

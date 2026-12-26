@@ -8,8 +8,9 @@ import { OAuth2Client as GoogleOAuthService } from 'google-auth-library';
 import { ClockService } from '@/clock/clock.service';
 import { HashingService } from '@/hashing/hashing.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { SessionPayload } from '@/sessions/interfaces/session-payload.interface';
+import type { SessionPayload } from '@/sessions/interfaces';
 import { SessionsService } from '@/sessions/sessions.service';
+import { SocketsGateway } from '@/sockets/sockets.gateway';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -105,6 +106,7 @@ describe('AuthService', () => {
           },
         },
         { provide: HashingService, useValue: mockHashing },
+        { provide: SocketsGateway, useValue: { disconnectUser: jest.fn() } },
         ClockService,
       ],
     }).compile();
@@ -428,7 +430,7 @@ describe('AuthService', () => {
 
   describe('logout', () => {
     it('deletes the session', async () => {
-      await service.logout('cookie-id');
+      await service.logout(1, 'cookie-id');
       expect(mockDestroySession).toHaveBeenCalledWith('cookie-id');
     });
   });

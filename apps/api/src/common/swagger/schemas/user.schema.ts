@@ -1,4 +1,4 @@
-import type { SchemaObject } from '@/common/swagger/interfaces/schema-object.interface';
+import type { SchemaObject } from '@/common/swagger/interfaces';
 
 /** OpenAPI schema of a `User` (interfaces have no runtime shape for Swagger to read). */
 export const USER_RESPONSE_SCHEMA: SchemaObject = {

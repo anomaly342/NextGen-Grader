@@ -1,5 +1,5 @@
 import type TestAgent from 'supertest/lib/agent';
-import type { E2eApp } from './interfaces/e2e-app.interface';
+import type { E2eApp } from './interfaces';
 
 /** Runs the whole Google flow on `inputDevice` as `email`. */
 export async function signInWithGoogle(

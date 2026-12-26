@@ -13,18 +13,22 @@ export const API_BASE_PATH = '/api';
 
 /**
  * Calls `API_BASE_PATH + path` and returns the parsed JSON body (undefined on
- * 204 or an empty body). Throws ApiError on any non-2xx answer.
+ * 204 or an empty body). A `FormData` body goes as multipart, any other as
+ * JSON. Throws ApiError on any non-2xx answer.
  */
 export async function apiRequest<T>(
   path: string,
   init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const hasBody = init.body !== undefined;
+  const { body } = init;
+  const isForm = body instanceof FormData;
+  const isJson = body !== undefined && !isForm;
   const res = await fetch(`${API_BASE_PATH}${path}`, {
     method: init.method ?? 'GET',
     credentials: 'same-origin',
-    headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
-    body: hasBody ? JSON.stringify(init.body) : undefined,
+    // The browser sets a form's own Content-Type: only it knows the boundary.
+    headers: isJson ? { 'Content-Type': 'application/json' } : undefined,
+    body: isForm ? body : JSON.stringify(body),
     signal: init.signal,
   });
   if (!res.ok) throw await ApiError.fromResponse(res);

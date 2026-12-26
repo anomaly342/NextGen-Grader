@@ -26,6 +26,21 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-divider: var(--divider);
+  --color-icon-well: var(--icon-well);
+  --color-warning-muted: var(--warning-muted);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-upload-border: var(--upload-border);
+  --color-upload-dash: var(--upload-dash);
+  --color-upload-zone: var(--upload-zone);
+  --color-badge-foreground: var(--badge-foreground);
+  --shadow-card:
+    0 1px 2px rgb(22 29 43 / 0.06), 0 6px 18px rgb(22 29 43 / 0.05);
+  --shadow-upload:
+    0 2px 4px rgb(36 73 184 / 0.06), 0 12px 32px rgb(36 73 184 / 0.12);
+  --color-toggle-track: var(--toggle-track);
+  --color-optional-muted: var(--optional-muted);
+  --color-optional: var(--optional);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
   --color-success: var(--success);
@@ -70,6 +85,24 @@
   --destructive: #b3332c;
   --warning: #9a5b00;
   --success: #16794a;
+  /* Optional-problem accent, and its light tint (progress track). */
+  --optional: #d0612a;
+  --optional-muted: #f6e3d8;
+  /* Behind a segmented control's options. */
+  --toggle-track: #f1f3f6;
+  /* Between list rows; lighter than --border. */
+  --divider: #eef0f3;
+  /* The circle behind an empty state's icon. */
+  --icon-well: #eef1f7;
+  /* Light tints behind a warning (notice, "late" pill) and an error icon. */
+  --warning-muted: #fdf4e7;
+  --destructive-muted: #fbeeed;
+  /* The Submit card: its border, and its drop zone's dashes and fill. */
+  --upload-border: #b9c7ee;
+  --upload-dash: #9db0e3;
+  --upload-zone: #f5f7fd;
+  /* Text of a small neutral badge on --divider. */
+  --badge-foreground: #3a4354;
   --border: #e4e7ec;
   --input: #cfd5de;
   --ring: #2449b8;
@@ -105,6 +138,17 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --optional: #d0612a;
+  --optional-muted: oklch(0.269 0 0);
+  --toggle-track: oklch(0.269 0 0);
+  --divider: oklch(1 0 0 / 10%);
+  --icon-well: oklch(0.269 0 0);
+  --warning-muted: oklch(0.269 0 0);
+  --destructive-muted: oklch(0.269 0 0);
+  --upload-border: oklch(1 0 0 / 15%);
+  --upload-dash: oklch(0.556 0 0);
+  --upload-zone: oklch(0.269 0 0);
+  --badge-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);

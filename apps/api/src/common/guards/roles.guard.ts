@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Roles } from '@/common/decorators/roles.decorator';
-import type { SessionRequest } from '@/sessions/interfaces/session-request.interface';
+import type { SessionRequest } from '@/sessions/interfaces';
 
 /**
  * Enforces `@Roles` on a route handler. Only the handler is read: `@Roles` on

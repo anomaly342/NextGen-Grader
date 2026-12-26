@@ -4,7 +4,7 @@ import { ApiResponse } from '@nestjs/swagger';
 import { ClassroomAccessGuard } from '@/common/guards/classroom-access.guard';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import { CLASSROOM_ACCESS_KEY } from './classroom-access.constants';
-import type { ClassroomAccessOptions } from './interfaces/classroom-access-options.interface';
+import type { ClassroomAccessOptions } from './interfaces';
 
 /**
  * Lets only callers in the Classroom of `:id` through, as ClassroomAccessGuard describes:

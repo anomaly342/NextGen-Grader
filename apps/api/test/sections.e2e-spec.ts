@@ -1,14 +1,13 @@
 import type { Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
-import type { SectionDto } from '@/classrooms/sections/dto/section.dto';
-import type { SectionSummaryDto } from '@/classrooms/sections/dto/section-summary.dto';
+import type { SectionDto, SectionSummaryDto } from '@/classrooms/sections/dto';
 import { SectionsService } from '@/classrooms/sections/sections.service';
 import { createClassroom } from './support/create-classroom.util';
 import { createSection } from './support/create-section.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
-import type { E2eApp } from './support/interfaces/e2e-app.interface';
+import type { E2eApp } from './support/interfaces';
 import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';

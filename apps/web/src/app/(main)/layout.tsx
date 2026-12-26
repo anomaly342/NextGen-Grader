@@ -1,3 +1,4 @@
+import { Role } from '@repo/prisma/enums';
 import { SidebarProvider } from '@repo/ui/sidebar';
 import { TooltipProvider } from '@repo/ui/tooltip';
 import { Suspense, type ReactNode } from 'react';
@@ -33,7 +34,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
 /** The page links for the signed-in User's Role. A Teacher has no pages here yet. */
 async function CurrentUserNav() {
   const user = await requireCurrentUser();
-  return user.role === 'STUDENT' && <SidebarNavItem page="classrooms" />;
+  return user.role === Role.STUDENT && <SidebarNavItem page="classrooms" />;
 }
 
 /** The user menu for the signed-in User. The proxy already sent everyone else to `/login`. */

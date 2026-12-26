@@ -33,6 +33,25 @@ services:
       timeout: 5s
       retries: 10
 
+  # Teacher uploads (statement PDFs), S3-compatible (ADR 0009). Console on http://localhost:9001.
+  # Pinned: bump on purpose, after reading the release notes.
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    container_name: rustfs
+    restart: unless-stopped
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    environment:
+      # Dev-only credentials; never the well-known rustfsadmin default.
+      RUSTFS_ACCESS_KEY: nextgen-dev
+      RUSTFS_SECRET_KEY: nextgen-dev-secret
+      RUSTFS_CONSOLE_ENABLE: 'true'
+    command: ['/data']
+    volumes:
+      - rustfs_data:/data
+
 volumes:
   postgres_data:
   redis_data:
+  rustfs_data:

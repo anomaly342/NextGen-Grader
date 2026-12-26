@@ -1,7 +1,7 @@
 import type TestAgent from 'supertest/lib/agent';
 import { PrismaService } from '@/prisma/prisma.service';
 import { getUserId } from './get-user-id.util';
-import type { E2eApp } from './interfaces/e2e-app.interface';
+import type { E2eApp } from './interfaces';
 import { signInTeacher } from './sign-in-teacher.util';
 
 /** A signed-in Teacher device added to the Classroom through Prisma as a ClassroomTeacher who is not the owner. */

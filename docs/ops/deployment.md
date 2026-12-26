@@ -14,7 +14,23 @@ memory.
   [ADR-0001](../adr/0001-login-rate-limit-via-nestjs-throttler.md) was removed). If rate limiting is added later, decide
   whether counters belong in Redis or at the reverse proxy.
 - **Sessions are in Redis** (`REDIS_URL`), so they are shared across instances.
-- `docker-compose.yml` runs only Postgres and Redis, for local development. It has no proxy and no API container.
+- `docker-compose.yml` runs Postgres, Redis and RustFS, for local development. It has no proxy and no API container.
+- **Teacher uploads are in RustFS** ([ADR-0009](../adr/0009-teacher-uploads-in-rustfs.md)), a private bucket reached
+  through `S3_ENDPOINT`. Back it up alongside Postgres, and set real `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`: the
+  image's documented default (`rustfsadmin`) is public.
+- **Judging runs on CMS Workers in a separate VM** ([judge-vm.md](judge-vm.md),
+  [ADR-0007](../adr/0007-api-drives-cms-workers-over-rpc.md)). Every API host must reach each Worker port listed in
+  `JUDGE_VMS`, and nothing else may: the Worker RPC has no authentication. The Workers in turn must reach the API's
+  Postgres, because they read and write `fsobjects`.
+- **Which Worker is busy or unhealthy is held in each API instance's memory.** Several instances need no shared lock: a
+  Worker that is busy for another instance refuses the job, and the instance tries the next Worker. Each instance takes
+  as many queued Submissions (BullMQ, in Redis) at once as `JUDGE_VMS` lists Workers.
+- **Live Submission results go over Socket.IO, with its Redis adapter.** Every API instance connects to `REDIS_URL` for
+  it, so an event from the instance that judges a Submission reaches a page connected to another one. Two deployments
+  may share one Redis server only on different database numbers.
+- **Every proxy in front must let WebSocket upgrades through** on `/api/socket.io` (the web host, which rewrites it to
+  the API's `/api/v1/socket.io`). Socket.IO's long-polling is off, so no sticky sessions are needed. Without the
+  WebSocket the page still works, but updates only every 30 seconds.
 
 ## Open questions
 
