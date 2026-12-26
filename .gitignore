@@ -1,2 +1,7 @@
 node_modules
 .turbo
+.agents
+.cursor
+.claude/skills
+learn
+.scratch

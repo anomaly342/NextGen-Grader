@@ -4,14 +4,16 @@ services:
     container_name: postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      # Host 5434: 5432/5433 are taken by native Windows PostgreSQL 16/17 services.
+      - '5434:5432'
     environment:
-      
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nextgen_grader
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d nextgen_grader']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -21,16 +23,35 @@ services:
     container_name: redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "redis"]
+      - '6379:6379'
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', 'redis']
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "redis", "ping"]
+      test: ['CMD', 'redis-cli', '--no-auth-warning', '-a', 'redis', 'ping']
       interval: 5s
       timeout: 5s
       retries: 10
 
+  # Teacher uploads (statement PDFs), S3-compatible (ADR 0009). Console on http://localhost:9001.
+  # Pinned: bump on purpose, after reading the release notes.
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    container_name: rustfs
+    restart: unless-stopped
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    environment:
+      # Dev-only credentials; never the well-known rustfsadmin default.
+      RUSTFS_ACCESS_KEY: nextgen-dev
+      RUSTFS_SECRET_KEY: nextgen-dev-secret
+      RUSTFS_CONSOLE_ENABLE: 'true'
+    command: ['/data']
+    volumes:
+      - rustfs_data:/data
+
 volumes:
   postgres_data:
   redis_data:
+  rustfs_data:

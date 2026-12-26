@@ -1,0 +1,1784 @@
+[
+  {
+    "id": "table.Problem",
+    "label": "Create table \"Problem\"",
+    "summary": "Creates table \"Problem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Problem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Problem\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Problem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Problem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Problem\"",
+        "sql": "CREATE TABLE \"public\".\"Problem\" (\n  \"classroomId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"maxScore\" int4 DEFAULT 100 NOT NULL,\n  \"memoryLimitMb\" int4 DEFAULT 256 NOT NULL,\n  \"statement\" text,\n  \"statementPdfSha1s\" text[] DEFAULT '{}' NOT NULL,\n  \"testsVersion\" int4 DEFAULT 1 NOT NULL,\n  \"timeLimitMs\" int4 DEFAULT 1000 NOT NULL,\n  \"title\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Problem_statementPdfSha1s_elem_not_null_8b978f99\" CHECK (array_position(\"statementPdfSha1s\", NULL) IS NULL),\n  CONSTRAINT \"Problem_statement_present_5e416b0e\" CHECK (\"statement\" IS NOT NULL OR cardinality(\"statementPdfSha1s\") > 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Problem\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Problem\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Problem\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Result",
+    "label": "Create table \"Result\"",
+    "summary": "Creates table \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Result\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Result\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Result\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Result\"",
+        "sql": "CREATE TABLE \"public\".\"Result\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"memoryKb\" int4 NOT NULL,\n  \"outputDigest\" character varying,\n  \"submissionId\" int4 NOT NULL,\n  \"testcaseId\" int4 NOT NULL,\n  \"timeMs\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"verdict\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Result_outputDigest_not_tombstone_bae1eff4\" CHECK (\"outputDigest\" <> 'x'),\n  CONSTRAINT \"Result_verdict_check_16804082\" CHECK (\"verdict\" IN ('ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT', 'MEMORY_LIMIT', 'RUNTIME_ERROR'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Result\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Result\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Result\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.SectionProblem",
+    "label": "Create table \"SectionProblem\"",
+    "summary": "Creates table \"SectionProblem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "SectionProblem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"SectionProblem\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SectionProblem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"SectionProblem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"SectionProblem\"",
+        "sql": "CREATE TABLE \"public\".\"SectionProblem\" (\n  \"allowLateSubmissions\" bool DEFAULT false NOT NULL,\n  \"classroomId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"lateAfter\" timestamptz(3),\n  \"latePenaltyPct\" int4 DEFAULT 0 NOT NULL,\n  \"opensAt\" timestamptz(3) NOT NULL,\n  \"position\" int4 NOT NULL,\n  \"problemId\" int4 NOT NULL,\n  \"problemKind\" text NOT NULL,\n  \"sectionId\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"SectionProblem_latePenaltyPct_range_f9037389\" CHECK (\"latePenaltyPct\" BETWEEN 0 AND 100),\n  CONSTRAINT \"SectionProblem_problemKind_check_46d5565a\" CHECK (\"problemKind\" IN ('MANDATORY', 'OPTIONAL'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"SectionProblem\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"SectionProblem\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"SectionProblem\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Submission",
+    "label": "Create table \"Submission\"",
+    "summary": "Creates table \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Submission\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Submission\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Submission\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Submission\"",
+        "sql": "CREATE TABLE \"public\".\"Submission\" (\n  \"compilerMessage\" text,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"problemId\" int4 NOT NULL,\n  \"rawScore\" float8,\n  \"sourceDigest\" character varying NOT NULL,\n  \"status\" text DEFAULT 'QUEUED' NOT NULL,\n  \"testsVersion\" int4,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Submission_sourceDigest_not_tombstone_4839f84f\" CHECK (\"sourceDigest\" <> 'x'),\n  CONSTRAINT \"Submission_status_check_44d6946b\" CHECK (\"status\" IN ('QUEUED', 'COMPILING', 'JUDGING', 'DONE', 'COMPILE_ERROR', 'JUDGE_ERROR'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Submission\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Submission\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Submission\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Testcase",
+    "label": "Create table \"Testcase\"",
+    "summary": "Creates table \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Testcase\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Testcase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Testcase\"",
+        "sql": "CREATE TABLE \"public\".\"Testcase\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"inputDigest\" character varying NOT NULL,\n  \"memoryLimitMb\" int4,\n  \"outputDigest\" character varying NOT NULL,\n  \"position\" int4 NOT NULL,\n  \"problemId\" int4 NOT NULL,\n  \"timeLimitMs\" int4,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"visibility\" text DEFAULT 'HIDDEN' NOT NULL,\n  \"weight\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Testcase_digests_not_tombstone_77ccce49\" CHECK (\"inputDigest\" <> 'x' AND \"outputDigest\" <> 'x'),\n  CONSTRAINT \"Testcase_visibility_check_af65f02e\" CHECK (\"visibility\" IN ('SAMPLE', 'HIDDEN')),\n  CONSTRAINT \"Testcase_weight_not_negative_257e1cee\" CHECK (\"weight\" >= 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Testcase\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Testcase\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.fsobjects",
+    "label": "Create table \"fsobjects\"",
+    "summary": "Creates table \"fsobjects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "fsobjects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"fsobjects\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"fsobjects\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"fsobjects\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"fsobjects\"",
+        "sql": "CREATE TABLE \"public\".\"fsobjects\" (\n  \"description\" character varying,\n  \"digest\" character varying NOT NULL,\n  \"loid\" oid NOT NULL,\n  PRIMARY KEY (\"digest\"),\n  CONSTRAINT \"fsobjects_digest_format_6f7e2503\" CHECK (\"digest\" ~ '^([0-9a-f]{40}|x)$')\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"fsobjects\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"fsobjects\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"fsobjects\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.Problem.Problem_id_classroomId_key",
+    "label": "Add unique constraint on \"Problem\" (id, classroomId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Problem_id_classroomId_key",
+        "table": "Problem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Problem_id_classroomId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Problem_id_classroomId_key",
+          "public",
+          "\"public\".\"Problem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Problem_id_classroomId_key\" on \"Problem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Problem_id_classroomId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Problem\" ADD CONSTRAINT \"Problem_id_classroomId_key\" UNIQUE (\"id\", \"classroomId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Problem_id_classroomId_key\" exists on (id, classroomId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Problem_id_classroomId_key",
+          "public",
+          "\"public\".\"Problem\"",
+          "u",
+          "[\"id\",\"classroomId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Result.Result_submissionId_testcaseId_key",
+    "label": "Add unique constraint on \"Result\" (submissionId, testcaseId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Result_submissionId_testcaseId_key",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Result_submissionId_testcaseId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Result_submissionId_testcaseId_key",
+          "public",
+          "\"public\".\"Result\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Result_submissionId_testcaseId_key\" on \"Result\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Result_submissionId_testcaseId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Result\" ADD CONSTRAINT \"Result_submissionId_testcaseId_key\" UNIQUE (\"submissionId\", \"testcaseId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Result_submissionId_testcaseId_key\" exists on (submissionId, testcaseId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Result_submissionId_testcaseId_key",
+          "public",
+          "\"public\".\"Result\"",
+          "u",
+          "[\"submissionId\",\"testcaseId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.SectionProblem.SectionProblem_sectionId_problemId_key",
+    "label": "Add unique constraint on \"SectionProblem\" (sectionId, problemId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "SectionProblem_sectionId_problemId_key",
+        "table": "SectionProblem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"SectionProblem_sectionId_problemId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SectionProblem_sectionId_problemId_key",
+          "public",
+          "\"public\".\"SectionProblem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"SectionProblem_sectionId_problemId_key\" on \"SectionProblem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"SectionProblem_sectionId_problemId_key\"",
+        "sql": "ALTER TABLE \"public\".\"SectionProblem\" ADD CONSTRAINT \"SectionProblem_sectionId_problemId_key\" UNIQUE (\"sectionId\", \"problemId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"SectionProblem_sectionId_problemId_key\" exists on (sectionId, problemId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "SectionProblem_sectionId_problemId_key",
+          "public",
+          "\"public\".\"SectionProblem\"",
+          "u",
+          "[\"sectionId\",\"problemId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Testcase.Testcase_problemId_position_key",
+    "label": "Add unique constraint on \"Testcase\" (problemId, position)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Testcase_problemId_position_key",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Testcase_problemId_position_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Testcase_problemId_position_key",
+          "public",
+          "\"public\".\"Testcase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Testcase_problemId_position_key\" on \"Testcase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Testcase_problemId_position_key\"",
+        "sql": "ALTER TABLE \"public\".\"Testcase\" ADD CONSTRAINT \"Testcase_problemId_position_key\" UNIQUE (\"problemId\", \"position\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Testcase_problemId_position_key\" exists on (problemId, position)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Testcase_problemId_position_key",
+          "public",
+          "\"public\".\"Testcase\"",
+          "u",
+          "[\"problemId\",\"position\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Problem.Problem_classroomId_idx_e4a392d3",
+    "label": "Create index \"Problem_classroomId_idx_e4a392d3\" on \"Problem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Problem_classroomId_idx_e4a392d3",
+        "table": "Problem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Problem_classroomId_idx_e4a392d3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Problem_classroomId_idx_e4a392d3\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Problem_classroomId_idx_e4a392d3\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Problem_classroomId_idx_e4a392d3\"",
+        "sql": "CREATE INDEX \"Problem_classroomId_idx_e4a392d3\" ON \"public\".\"Problem\" (\"classroomId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Problem_classroomId_idx_e4a392d3\" exists on \"Problem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Problem_classroomId_idx_e4a392d3\"",
+          "i",
+          "I",
+          "\"public\".\"Problem\"",
+          "btree",
+          "[\"classroomId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Result.Result_outputDigest_idx_01ebceb1",
+    "label": "Create index \"Result_outputDigest_idx_01ebceb1\" on \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Result_outputDigest_idx_01ebceb1",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Result_outputDigest_idx_01ebceb1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Result_outputDigest_idx_01ebceb1\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Result_outputDigest_idx_01ebceb1\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Result_outputDigest_idx_01ebceb1\"",
+        "sql": "CREATE INDEX \"Result_outputDigest_idx_01ebceb1\" ON \"public\".\"Result\" (\"outputDigest\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Result_outputDigest_idx_01ebceb1\" exists on \"Result\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Result_outputDigest_idx_01ebceb1\"",
+          "i",
+          "I",
+          "\"public\".\"Result\"",
+          "btree",
+          "[\"outputDigest\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Result.Result_submissionId_idx_89cd3f4e",
+    "label": "Create index \"Result_submissionId_idx_89cd3f4e\" on \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Result_submissionId_idx_89cd3f4e",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Result_submissionId_idx_89cd3f4e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Result_submissionId_idx_89cd3f4e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Result_submissionId_idx_89cd3f4e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Result_submissionId_idx_89cd3f4e\"",
+        "sql": "CREATE INDEX \"Result_submissionId_idx_89cd3f4e\" ON \"public\".\"Result\" (\"submissionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Result_submissionId_idx_89cd3f4e\" exists on \"Result\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Result_submissionId_idx_89cd3f4e\"",
+          "i",
+          "I",
+          "\"public\".\"Result\"",
+          "btree",
+          "[\"submissionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Result.Result_testcaseId_idx_24dfd331",
+    "label": "Create index \"Result_testcaseId_idx_24dfd331\" on \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Result_testcaseId_idx_24dfd331",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Result_testcaseId_idx_24dfd331\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Result_testcaseId_idx_24dfd331\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Result_testcaseId_idx_24dfd331\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Result_testcaseId_idx_24dfd331\"",
+        "sql": "CREATE INDEX \"Result_testcaseId_idx_24dfd331\" ON \"public\".\"Result\" (\"testcaseId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Result_testcaseId_idx_24dfd331\" exists on \"Result\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Result_testcaseId_idx_24dfd331\"",
+          "i",
+          "I",
+          "\"public\".\"Result\"",
+          "btree",
+          "[\"testcaseId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SectionProblem.SectionProblem_problemId_classroomId_idx_dbb526ed",
+    "label": "Create index \"SectionProblem_problemId_classroomId_idx_dbb526ed\" on \"SectionProblem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "SectionProblem_problemId_classroomId_idx_dbb526ed",
+        "table": "SectionProblem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SectionProblem_problemId_classroomId_idx_dbb526ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SectionProblem_problemId_classroomId_idx_dbb526ed\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SectionProblem_problemId_classroomId_idx_dbb526ed\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SectionProblem_problemId_classroomId_idx_dbb526ed\"",
+        "sql": "CREATE INDEX \"SectionProblem_problemId_classroomId_idx_dbb526ed\" ON \"public\".\"SectionProblem\" (\"problemId\", \"classroomId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SectionProblem_problemId_classroomId_idx_dbb526ed\" exists on \"SectionProblem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"SectionProblem_problemId_classroomId_idx_dbb526ed\"",
+          "i",
+          "I",
+          "\"public\".\"SectionProblem\"",
+          "btree",
+          "[\"problemId\",\"classroomId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SectionProblem.SectionProblem_sectionId_classroomId_idx_dc39f82a",
+    "label": "Create index \"SectionProblem_sectionId_classroomId_idx_dc39f82a\" on \"SectionProblem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "SectionProblem_sectionId_classroomId_idx_dc39f82a",
+        "table": "SectionProblem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SectionProblem_sectionId_classroomId_idx_dc39f82a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SectionProblem_sectionId_classroomId_idx_dc39f82a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SectionProblem_sectionId_classroomId_idx_dc39f82a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SectionProblem_sectionId_classroomId_idx_dc39f82a\"",
+        "sql": "CREATE INDEX \"SectionProblem_sectionId_classroomId_idx_dc39f82a\" ON \"public\".\"SectionProblem\" (\"sectionId\", \"classroomId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SectionProblem_sectionId_classroomId_idx_dc39f82a\" exists on \"SectionProblem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"SectionProblem_sectionId_classroomId_idx_dc39f82a\"",
+          "i",
+          "I",
+          "\"public\".\"SectionProblem\"",
+          "btree",
+          "[\"sectionId\",\"classroomId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Submission.Submission_problemId_idx_0024556d",
+    "label": "Create index \"Submission_problemId_idx_0024556d\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Submission_problemId_idx_0024556d",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Submission_problemId_idx_0024556d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_problemId_idx_0024556d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Submission_problemId_idx_0024556d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Submission_problemId_idx_0024556d\"",
+        "sql": "CREATE INDEX \"Submission_problemId_idx_0024556d\" ON \"public\".\"Submission\" (\"problemId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Submission_problemId_idx_0024556d\" exists on \"Submission\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_problemId_idx_0024556d\"",
+          "i",
+          "I",
+          "\"public\".\"Submission\"",
+          "btree",
+          "[\"problemId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Submission.Submission_sourceDigest_idx_d6d27fa0",
+    "label": "Create index \"Submission_sourceDigest_idx_d6d27fa0\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Submission_sourceDigest_idx_d6d27fa0",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Submission_sourceDigest_idx_d6d27fa0\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_sourceDigest_idx_d6d27fa0\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Submission_sourceDigest_idx_d6d27fa0\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Submission_sourceDigest_idx_d6d27fa0\"",
+        "sql": "CREATE INDEX \"Submission_sourceDigest_idx_d6d27fa0\" ON \"public\".\"Submission\" (\"sourceDigest\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Submission_sourceDigest_idx_d6d27fa0\" exists on \"Submission\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_sourceDigest_idx_d6d27fa0\"",
+          "i",
+          "I",
+          "\"public\".\"Submission\"",
+          "btree",
+          "[\"sourceDigest\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Submission.Submission_userId_idx_a489d58a",
+    "label": "Create index \"Submission_userId_idx_a489d58a\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Submission_userId_idx_a489d58a",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Submission_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Submission_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Submission_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"Submission_userId_idx_a489d58a\" ON \"public\".\"Submission\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Submission_userId_idx_a489d58a\" exists on \"Submission\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"Submission\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Submission.Submission_userId_in_progress_ca6d2d0c",
+    "label": "Create index \"Submission_userId_in_progress_ca6d2d0c\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Submission_userId_in_progress_ca6d2d0c",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Submission_userId_in_progress_ca6d2d0c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_userId_in_progress_ca6d2d0c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Submission_userId_in_progress_ca6d2d0c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Submission_userId_in_progress_ca6d2d0c\"",
+        "sql": "CREATE UNIQUE INDEX \"Submission_userId_in_progress_ca6d2d0c\" ON \"public\".\"Submission\" (\"userId\") WHERE (\"status\" IN ('QUEUED', 'COMPILING', 'JUDGING'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Submission_userId_in_progress_ca6d2d0c\" exists on \"Submission\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_userId_in_progress_ca6d2d0c\"",
+          "i",
+          "I",
+          "\"public\".\"Submission\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Submission.Submission_userId_problemId_idx_db00dc45",
+    "label": "Create index \"Submission_userId_problemId_idx_db00dc45\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Submission_userId_problemId_idx_db00dc45",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Submission_userId_problemId_idx_db00dc45\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_userId_problemId_idx_db00dc45\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Submission_userId_problemId_idx_db00dc45\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Submission_userId_problemId_idx_db00dc45\"",
+        "sql": "CREATE INDEX \"Submission_userId_problemId_idx_db00dc45\" ON \"public\".\"Submission\" (\"userId\", \"problemId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Submission_userId_problemId_idx_db00dc45\" exists on \"Submission\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Submission_userId_problemId_idx_db00dc45\"",
+          "i",
+          "I",
+          "\"public\".\"Submission\"",
+          "btree",
+          "[\"userId\",\"problemId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Testcase.Testcase_inputDigest_idx_6a5c4dbe",
+    "label": "Create index \"Testcase_inputDigest_idx_6a5c4dbe\" on \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Testcase_inputDigest_idx_6a5c4dbe",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Testcase_inputDigest_idx_6a5c4dbe\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase_inputDigest_idx_6a5c4dbe\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Testcase_inputDigest_idx_6a5c4dbe\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Testcase_inputDigest_idx_6a5c4dbe\"",
+        "sql": "CREATE INDEX \"Testcase_inputDigest_idx_6a5c4dbe\" ON \"public\".\"Testcase\" (\"inputDigest\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Testcase_inputDigest_idx_6a5c4dbe\" exists on \"Testcase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase_inputDigest_idx_6a5c4dbe\"",
+          "i",
+          "I",
+          "\"public\".\"Testcase\"",
+          "btree",
+          "[\"inputDigest\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Testcase.Testcase_outputDigest_idx_01ebceb1",
+    "label": "Create index \"Testcase_outputDigest_idx_01ebceb1\" on \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Testcase_outputDigest_idx_01ebceb1",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Testcase_outputDigest_idx_01ebceb1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase_outputDigest_idx_01ebceb1\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Testcase_outputDigest_idx_01ebceb1\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Testcase_outputDigest_idx_01ebceb1\"",
+        "sql": "CREATE INDEX \"Testcase_outputDigest_idx_01ebceb1\" ON \"public\".\"Testcase\" (\"outputDigest\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Testcase_outputDigest_idx_01ebceb1\" exists on \"Testcase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase_outputDigest_idx_01ebceb1\"",
+          "i",
+          "I",
+          "\"public\".\"Testcase\"",
+          "btree",
+          "[\"outputDigest\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Testcase.Testcase_problemId_idx_0024556d",
+    "label": "Create index \"Testcase_problemId_idx_0024556d\" on \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Testcase_problemId_idx_0024556d",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Testcase_problemId_idx_0024556d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase_problemId_idx_0024556d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Testcase_problemId_idx_0024556d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Testcase_problemId_idx_0024556d\"",
+        "sql": "CREATE INDEX \"Testcase_problemId_idx_0024556d\" ON \"public\".\"Testcase\" (\"problemId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Testcase_problemId_idx_0024556d\" exists on \"Testcase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Testcase_problemId_idx_0024556d\"",
+          "i",
+          "I",
+          "\"public\".\"Testcase\"",
+          "btree",
+          "[\"problemId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Problem.Problem_classroomId_fkey",
+    "label": "Add foreign key \"Problem_classroomId_fkey\" on \"Problem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Problem_classroomId_fkey",
+        "table": "Problem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Problem_classroomId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Problem_classroomId_fkey",
+          "public",
+          "\"public\".\"Problem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Problem_classroomId_fkey\" on \"Problem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Problem_classroomId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Problem\"\nADD CONSTRAINT \"Problem_classroomId_fkey\"\nFOREIGN KEY (\"classroomId\")\nREFERENCES \"public\".\"Classroom\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Problem_classroomId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Problem_classroomId_fkey",
+          "public",
+          "\"public\".\"Problem\"",
+          "f",
+          "[\"classroomId\"]",
+          "\"public\".\"Classroom\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Result.Result_submissionId_fkey",
+    "label": "Add foreign key \"Result_submissionId_fkey\" on \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Result_submissionId_fkey",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Result_submissionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Result_submissionId_fkey",
+          "public",
+          "\"public\".\"Result\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Result_submissionId_fkey\" on \"Result\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Result_submissionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Result\"\nADD CONSTRAINT \"Result_submissionId_fkey\"\nFOREIGN KEY (\"submissionId\")\nREFERENCES \"public\".\"Submission\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Result_submissionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Result_submissionId_fkey",
+          "public",
+          "\"public\".\"Result\"",
+          "f",
+          "[\"submissionId\"]",
+          "\"public\".\"Submission\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Result.Result_testcaseId_fkey",
+    "label": "Add foreign key \"Result_testcaseId_fkey\" on \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Result_testcaseId_fkey",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Result_testcaseId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Result_testcaseId_fkey",
+          "public",
+          "\"public\".\"Result\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Result_testcaseId_fkey\" on \"Result\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Result_testcaseId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Result\"\nADD CONSTRAINT \"Result_testcaseId_fkey\"\nFOREIGN KEY (\"testcaseId\")\nREFERENCES \"public\".\"Testcase\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Result_testcaseId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Result_testcaseId_fkey",
+          "public",
+          "\"public\".\"Result\"",
+          "f",
+          "[\"testcaseId\"]",
+          "\"public\".\"Testcase\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Result.Result_outputDigest_fkey",
+    "label": "Add foreign key \"Result_outputDigest_fkey\" on \"Result\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Result_outputDigest_fkey",
+        "table": "Result"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Result_outputDigest_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Result_outputDigest_fkey",
+          "public",
+          "\"public\".\"Result\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Result_outputDigest_fkey\" on \"Result\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Result_outputDigest_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Result\"\nADD CONSTRAINT \"Result_outputDigest_fkey\"\nFOREIGN KEY (\"outputDigest\")\nREFERENCES \"public\".\"fsobjects\" (\"digest\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Result_outputDigest_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Result_outputDigest_fkey",
+          "public",
+          "\"public\".\"Result\"",
+          "f",
+          "[\"outputDigest\"]",
+          "\"public\".\"fsobjects\"",
+          "[\"digest\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.SectionProblem.SectionProblem_sectionId_classroomId_fkey",
+    "label": "Add foreign key \"SectionProblem_sectionId_classroomId_fkey\" on \"SectionProblem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "SectionProblem_sectionId_classroomId_fkey",
+        "table": "SectionProblem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"SectionProblem_sectionId_classroomId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SectionProblem_sectionId_classroomId_fkey",
+          "public",
+          "\"public\".\"SectionProblem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"SectionProblem_sectionId_classroomId_fkey\" on \"SectionProblem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"SectionProblem_sectionId_classroomId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"SectionProblem\"\nADD CONSTRAINT \"SectionProblem_sectionId_classroomId_fkey\"\nFOREIGN KEY (\"sectionId\", \"classroomId\")\nREFERENCES \"public\".\"Section\" (\"id\", \"classroomId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"SectionProblem_sectionId_classroomId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "SectionProblem_sectionId_classroomId_fkey",
+          "public",
+          "\"public\".\"SectionProblem\"",
+          "f",
+          "[\"sectionId\",\"classroomId\"]",
+          "\"public\".\"Section\"",
+          "[\"id\",\"classroomId\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.SectionProblem.SectionProblem_problemId_classroomId_fkey",
+    "label": "Add foreign key \"SectionProblem_problemId_classroomId_fkey\" on \"SectionProblem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "SectionProblem_problemId_classroomId_fkey",
+        "table": "SectionProblem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"SectionProblem_problemId_classroomId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SectionProblem_problemId_classroomId_fkey",
+          "public",
+          "\"public\".\"SectionProblem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"SectionProblem_problemId_classroomId_fkey\" on \"SectionProblem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"SectionProblem_problemId_classroomId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"SectionProblem\"\nADD CONSTRAINT \"SectionProblem_problemId_classroomId_fkey\"\nFOREIGN KEY (\"problemId\", \"classroomId\")\nREFERENCES \"public\".\"Problem\" (\"id\", \"classroomId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"SectionProblem_problemId_classroomId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "SectionProblem_problemId_classroomId_fkey",
+          "public",
+          "\"public\".\"SectionProblem\"",
+          "f",
+          "[\"problemId\",\"classroomId\"]",
+          "\"public\".\"Problem\"",
+          "[\"id\",\"classroomId\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Submission.Submission_userId_fkey",
+    "label": "Add foreign key \"Submission_userId_fkey\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Submission_userId_fkey",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Submission_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Submission_userId_fkey",
+          "public",
+          "\"public\".\"Submission\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Submission_userId_fkey\" on \"Submission\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Submission_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Submission\"\nADD CONSTRAINT \"Submission_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Submission_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Submission_userId_fkey",
+          "public",
+          "\"public\".\"Submission\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Submission.Submission_problemId_fkey",
+    "label": "Add foreign key \"Submission_problemId_fkey\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Submission_problemId_fkey",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Submission_problemId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Submission_problemId_fkey",
+          "public",
+          "\"public\".\"Submission\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Submission_problemId_fkey\" on \"Submission\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Submission_problemId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Submission\"\nADD CONSTRAINT \"Submission_problemId_fkey\"\nFOREIGN KEY (\"problemId\")\nREFERENCES \"public\".\"Problem\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Submission_problemId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Submission_problemId_fkey",
+          "public",
+          "\"public\".\"Submission\"",
+          "f",
+          "[\"problemId\"]",
+          "\"public\".\"Problem\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Submission.Submission_sourceDigest_fkey",
+    "label": "Add foreign key \"Submission_sourceDigest_fkey\" on \"Submission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Submission_sourceDigest_fkey",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Submission_sourceDigest_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Submission_sourceDigest_fkey",
+          "public",
+          "\"public\".\"Submission\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Submission_sourceDigest_fkey\" on \"Submission\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Submission_sourceDigest_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Submission\"\nADD CONSTRAINT \"Submission_sourceDigest_fkey\"\nFOREIGN KEY (\"sourceDigest\")\nREFERENCES \"public\".\"fsobjects\" (\"digest\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Submission_sourceDigest_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Submission_sourceDigest_fkey",
+          "public",
+          "\"public\".\"Submission\"",
+          "f",
+          "[\"sourceDigest\"]",
+          "\"public\".\"fsobjects\"",
+          "[\"digest\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Testcase.Testcase_problemId_fkey",
+    "label": "Add foreign key \"Testcase_problemId_fkey\" on \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Testcase_problemId_fkey",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Testcase_problemId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Testcase_problemId_fkey",
+          "public",
+          "\"public\".\"Testcase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Testcase_problemId_fkey\" on \"Testcase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Testcase_problemId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Testcase\"\nADD CONSTRAINT \"Testcase_problemId_fkey\"\nFOREIGN KEY (\"problemId\")\nREFERENCES \"public\".\"Problem\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Testcase_problemId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Testcase_problemId_fkey",
+          "public",
+          "\"public\".\"Testcase\"",
+          "f",
+          "[\"problemId\"]",
+          "\"public\".\"Problem\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Testcase.Testcase_inputDigest_fkey",
+    "label": "Add foreign key \"Testcase_inputDigest_fkey\" on \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Testcase_inputDigest_fkey",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Testcase_inputDigest_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Testcase_inputDigest_fkey",
+          "public",
+          "\"public\".\"Testcase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Testcase_inputDigest_fkey\" on \"Testcase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Testcase_inputDigest_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Testcase\"\nADD CONSTRAINT \"Testcase_inputDigest_fkey\"\nFOREIGN KEY (\"inputDigest\")\nREFERENCES \"public\".\"fsobjects\" (\"digest\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Testcase_inputDigest_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Testcase_inputDigest_fkey",
+          "public",
+          "\"public\".\"Testcase\"",
+          "f",
+          "[\"inputDigest\"]",
+          "\"public\".\"fsobjects\"",
+          "[\"digest\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Testcase.Testcase_outputDigest_fkey",
+    "label": "Add foreign key \"Testcase_outputDigest_fkey\" on \"Testcase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Testcase_outputDigest_fkey",
+        "table": "Testcase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Testcase_outputDigest_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Testcase_outputDigest_fkey",
+          "public",
+          "\"public\".\"Testcase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Testcase_outputDigest_fkey\" on \"Testcase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Testcase_outputDigest_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Testcase\"\nADD CONSTRAINT \"Testcase_outputDigest_fkey\"\nFOREIGN KEY (\"outputDigest\")\nREFERENCES \"public\".\"fsobjects\" (\"digest\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Testcase_outputDigest_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Testcase_outputDigest_fkey",
+          "public",
+          "\"public\".\"Testcase\"",
+          "f",
+          "[\"outputDigest\"]",
+          "\"public\".\"fsobjects\"",
+          "[\"digest\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]
