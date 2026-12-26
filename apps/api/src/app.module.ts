@@ -7,6 +7,7 @@ import { BullmqModule } from '@/bullmq/bullmq.module';
 import { ClassroomsModule } from '@/classrooms/classrooms.module';
 import { JudgeModule } from '@/judge/judge.module';
 import { ProblemsModule } from '@/problems/problems.module';
+import { SubmissionsModule } from '@/submissions/submissions.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -27,6 +28,7 @@ import { ClockModule } from './clock/clock.module';
     ClassroomsModule,
     ProblemsModule,
     JudgeModule,
+    SubmissionsModule,
   ],
   controllers: [AppController],
   providers: [

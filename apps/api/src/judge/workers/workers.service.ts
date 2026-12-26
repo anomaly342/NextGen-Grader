@@ -9,7 +9,7 @@ import {
   PING_TIMEOUT_MS,
   REFUSED_WORKER_WAIT_MS,
   UNHEALTHY_AFTER_FAILURES,
-} from './judge-workers.constants';
+} from './workers.constants';
 import type {
   SubmissionJudging,
   WaitingJobGroup,
@@ -25,8 +25,8 @@ import type {
  * of its groups is sent or resolved again.
  */
 @Injectable()
-export class JudgeWorkersService implements OnModuleDestroy {
-  private readonly logger = new Logger(JudgeWorkersService.name);
+export class WorkersService implements OnModuleDestroy {
+  private readonly logger = new Logger(WorkersService.name);
   private readonly workerStates: readonly WorkerState[];
   private readonly waiting: WaitingJobGroup[] = [];
 
@@ -69,6 +69,11 @@ export class JudgeWorkersService implements OnModuleDestroy {
       });
       this.dispatch();
     });
+  }
+
+  /** Whether any Worker is in use; false as well when none is configured. */
+  hasHealthyWorker(): boolean {
+    return this.workerStates.some(({ pingTimer }) => pingTimer === null);
   }
 
   /** Stops pinging unhealthy Workers when Nest shuts down. */

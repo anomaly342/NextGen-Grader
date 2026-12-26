@@ -4,7 +4,7 @@ import type { JudgedTestcase } from './judged-testcase.interface';
 /** A Submission with what judging it needs, read in one query. */
 export interface SubmissionToJudge extends Pick<
   ModelRow<'Submission'>,
-  'id' | 'sourceDigest'
+  'id' | 'userId' | 'sourceDigest'
 > {
   readonly problem: Pick<
     ModelRow<'Problem'>,
@@ -13,6 +13,6 @@ export interface SubmissionToJudge extends Pick<
     readonly classroom: Pick<ModelRow<'Classroom'>, 'language'>;
     /** In `position` order. */
     readonly testcases: readonly (JudgedTestcase &
-      Pick<ModelRow<'Testcase'>, 'id' | 'weight'>)[];
+      Pick<ModelRow<'Testcase'>, 'id' | 'position' | 'weight'>)[];
   };
 }

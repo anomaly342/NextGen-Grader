@@ -13,8 +13,8 @@ import { usePathname } from 'next/navigation';
 const PAGES = {
   classrooms: {
     href: '/classrooms',
-    // A Problem is reached through its Classroom, though its URL is not under it.
-    paths: ['/classrooms', '/problems'],
+    // Problems and Submissions are reached through a Classroom, though their URLs are not under it.
+    paths: ['/classrooms', '/problems', '/submissions'],
     label: 'Classrooms',
     Icon: SchoolIcon,
   },

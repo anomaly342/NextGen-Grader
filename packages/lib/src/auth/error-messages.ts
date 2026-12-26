@@ -37,6 +37,7 @@ const ERROR_MESSAGES: Readonly<Record<KnownErrorCode, string>> = {
   FILE_TOO_LARGE: 'This file is over 64 KB.',
   JAVA_MAIN_CLASS_MISSING: 'Your file has no public class Main.',
   SUBMISSION_IN_PROGRESS: 'Wait for your last Submission to finish judging.',
+  SUBMISSION_NOT_FOUND: 'Submission not found.',
 };
 
 const FALLBACK_MESSAGE = 'Something went wrong. Try again.';

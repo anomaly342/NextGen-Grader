@@ -27,6 +27,7 @@
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "shiki": "^4.8.2",
     "sonner": "^2.0.8"
   },
   "devDependencies": {

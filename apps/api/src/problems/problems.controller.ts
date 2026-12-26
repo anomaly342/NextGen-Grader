@@ -8,7 +8,6 @@ import {
   Param,
   ParseFilePipe,
   Post,
-  Query,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -31,13 +30,7 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces';
-import {
-  CreatedSubmissionDto,
-  ListSubmissionsDto,
-  ProblemDto,
-  ProblemsDto,
-  SubmissionItemDto,
-} from './dto';
+import { CreatedSubmissionDto, ProblemDto, ProblemsDto } from './dto';
 import {
   CREDENTIAL_SETUP_RESPONSE,
   PROBLEM_NOT_FOUND_RESPONSE,
@@ -132,29 +125,6 @@ export class ProblemsController {
       sessionUser.id,
       problemId,
       sha1,
-    );
-  }
-
-  /** A Student lists their own Submissions to a Problem. */
-  @Get('problems/:id/submissions')
-  @Roles([Role.STUDENT, Role.TEACHER])
-  @ApiOperation({
-    summary: 'List my Submissions to a Problem',
-    description:
-      "The caller's own Submissions, newest first, scored under the late rules of their current Section as they are now.",
-  })
-  @ApiOkResponse({ type: [SubmissionItemDto] })
-  @ApiResponse(CREDENTIAL_SETUP_RESPONSE)
-  @ApiResponse(PROBLEM_NOT_FOUND_RESPONSE)
-  listSubmissions(
-    @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParsePositiveIntPipe) problemId: number,
-    @Query() { limit }: ListSubmissionsDto,
-  ): Promise<SubmissionItemDto[]> {
-    return this.problemsService.listSubmissions(
-      sessionUser.id,
-      problemId,
-      limit,
     );
   }
 

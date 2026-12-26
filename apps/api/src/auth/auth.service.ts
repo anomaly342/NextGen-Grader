@@ -17,6 +17,7 @@ import type {
   SessionUser,
 } from '@/sessions/interfaces';
 import { SessionsService } from '@/sessions/sessions.service';
+import { SocketsGateway } from '@/sockets/sockets.gateway';
 import {
   ALLOWED_EMAIL_DOMAINS,
   GOOGLE_HD_HINT,
@@ -42,6 +43,7 @@ export class AuthService {
     private readonly sessionsService: SessionsService,
     private readonly clockService: ClockService,
     private readonly hashingService: HashingService,
+    private readonly socketsGateway: SocketsGateway,
   ) {}
 
   /** Returns the Google consent-screen URL carrying `state`. */
@@ -208,9 +210,10 @@ export class AuthService {
     await this.replacePassword(session.id, newPassword);
   }
 
-  /** Deletes the session behind `cookieId` and its pointer when it is still current. */
-  async logout(cookieId: string): Promise<void> {
+  /** Ends the User's current session, the one behind `cookieId`, and closes their live connections. */
+  async logout(userId: User['id'], cookieId: string): Promise<void> {
     await this.sessionsService.destroySession(cookieId);
+    this.socketsGateway.disconnectUser(userId);
   }
 
   /** Writes the new username; null if the User row is gone. A taken username is 409. */
@@ -391,13 +394,13 @@ export class AuthService {
     );
   }
 
-  /** Opens a User session, ending whatever session this User had. */
-  private openUserSession(
+  /** Opens a User session, ending whatever session this User had and its live connections. */
+  private async openUserSession(
     user: User,
     startedBy: SessionRecord['startedBy'],
     lastLoginAt: Date | null,
   ): Promise<string> {
-    return this.sessionsService.createSession({
+    const cookieId = await this.sessionsService.createSession({
       kind: 'USER',
       id: user.id,
       user: this.toSessionUser(user),
@@ -405,6 +408,8 @@ export class AuthService {
       startedBy,
       lastLoginAt,
     });
+    this.socketsGateway.disconnectUser(user.id);
+    return cookieId;
   }
 
   /** The user body stored in the session JWT. */

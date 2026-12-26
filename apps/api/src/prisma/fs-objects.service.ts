@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import type { CutText } from '@repo/lib/submission/submission';
 import { db, type Db, type ModelRow } from '@repo/prisma';
 
 /**
@@ -44,5 +45,26 @@ export class FsObjectsService {
         .build(),
     );
     return row.bytes;
+  }
+
+  /** The file stored under `digest` as UTF-8 text, cut short after `maxBytes`; the rest is never read. */
+  async readCutText(
+    digest: ModelRow<'FsObject'>['digest'],
+    maxBytes: number,
+  ): Promise<CutText> {
+    const [{ bytes }] = await db.query(
+      db.raw
+        .sql`SELECT lo_get(loid, 0, ${maxBytes + 1}) AS bytes FROM fsobjects WHERE digest = ${digest}`
+        .returnsRow({ bytes: 'pg/bytea@1' })
+        .build(),
+    );
+    const isCut = bytes.length > maxBytes;
+    return {
+      // `stream` drops a character the cut split instead of showing U+FFFD.
+      text: new TextDecoder().decode(bytes.subarray(0, maxBytes), {
+        stream: isCut,
+      }),
+      isCut,
+    };
   }
 }

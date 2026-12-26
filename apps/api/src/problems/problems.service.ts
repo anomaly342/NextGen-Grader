@@ -23,18 +23,19 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { ClockService } from '@/clock/clock.service';
+import { getPoints } from '@/common/utils/get-points.util';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { S3Service } from '@/s3/s3.service';
 import { JudgeService } from '@/judge/judge.service';
+import type { SubmissionItemDto } from '@/submissions/dto';
 import type {
   CreatedSubmissionDto,
   ProblemDto,
   ProblemItemDto,
   ProblemsDto,
   ProblemTestcaseDto,
-  SubmissionItemDto,
 } from './dto';
 import type { LateRules, StudentAssignment } from './interfaces';
 import {
@@ -107,32 +108,80 @@ export class ProblemsService {
     });
   }
 
-  /** `userId`'s newest `limit` Submissions to the Problem, newest first, scored under their current Section's late rules. */
-  async listSubmissions(
-    userId: ModelRow<'User'>['id'],
-    problemId: ModelRow<'Problem'>['id'],
-    limit: number,
-  ): Promise<SubmissionItemDto[]> {
-    const assignment = await this.findAssignment(userId, problemId);
-    const submissions = await this.prismaService.Submission.where({
-      userId,
-      problemId,
-    })
-      .select('id', 'status', 'createdAt', 'rawScore')
-      .orderBy([
-        (submission) => submission.createdAt.desc(),
-        (submission) => submission.id.desc(),
-      ])
-      .limit(limit)
-      .all();
-    return submissions.map(({ rawScore, ...submission }) => ({
-      ...submission,
+  /** A Submission's score under the assignment's late rules as they are now (null while it has no raw score), and whether it was late. */
+  scoreSubmission(
+    assignment: LateRules,
+    sentAt: Date,
+    rawScore: ModelRow<'Submission'>['rawScore'],
+  ): Pick<SubmissionItemDto, 'score' | 'isLate'> {
+    return {
       score:
         rawScore === null
           ? null
-          : this.applyLateRules(assignment, submission.createdAt, rawScore),
-      isLate: this.isLate(assignment.lateAfter, submission.createdAt),
-    }));
+          : this.applyLateRules(assignment, sentAt, rawScore),
+      isLate: this.isLate(assignment.lateAfter, sentAt),
+    };
+  }
+
+  /**
+   * The Problem's assignment to the Section `userId` is enrolled in, opened by
+   * now. The one access rule for a single Problem and the Submissions to it:
+   * 404 PROBLEM_NOT_FOUND, the same whether it does not exist, is not assigned
+   * to that Section, has not opened, or the User has no Enrollment (a Teacher
+   * never has one).
+   */
+  async findAssignment(
+    userId: ModelRow<'User'>['id'],
+    problemId: ModelRow<'Problem'>['id'],
+  ): Promise<StudentAssignment> {
+    const assignment = await this.prismaService.SectionProblem.select(
+      'problemKind',
+      'lateAfter',
+      'allowLateSubmissions',
+      'latePenaltyPct',
+    )
+      .where((sectionProblem, { fns }) =>
+        fns.and(
+          sectionProblem.problemId.eq(problemId),
+          sectionProblem.opensAt.lte(this.clockService.now()),
+          sectionProblem.section.some((section) =>
+            section.enrollments.some((enrollment) =>
+              enrollment.userId.eq(userId),
+            ),
+          ),
+        ),
+      )
+      .include('section', (section) => section.select('number'))
+      .include('problem', (problem) =>
+        problem
+          .select(
+            'id',
+            'title',
+            'statement',
+            'statementPdfSha1s',
+            'timeLimitMs',
+            'memoryLimitMb',
+            'maxScore',
+          )
+          .include('classroom', (classroom) =>
+            classroom.select('id', 'name', 'language', 'closedAt'),
+          ),
+      )
+      .first();
+    if (!assignment) {
+      throw new NotFoundException({
+        code: API_ERROR_CODE.PROBLEM_NOT_FOUND,
+        message: 'Problem not found',
+      });
+    }
+    // Required foreign keys; the ORM types every N:1 include as nullable.
+    const { classroom, ...problem } = assignment.problem!;
+    return {
+      ...assignment,
+      section: assignment.section!,
+      problem,
+      classroom: classroom!,
+    };
   }
 
   /** Stores the uploaded source file as a QUEUED Submission, queues it for judging and returns its id. */
@@ -215,66 +264,6 @@ export class ProblemsService {
     };
   }
 
-  /**
-   * The Problem's assignment to the Section `userId` is enrolled in, opened by
-   * now. The one access rule for a single Problem: 404 PROBLEM_NOT_FOUND, the
-   * same whether it does not exist, is not assigned to that Section, has not
-   * opened, or the User has no Enrollment (a Teacher never has one).
-   */
-  private async findAssignment(
-    userId: ModelRow<'User'>['id'],
-    problemId: ModelRow<'Problem'>['id'],
-  ): Promise<StudentAssignment> {
-    const assignment = await this.prismaService.SectionProblem.select(
-      'problemKind',
-      'lateAfter',
-      'allowLateSubmissions',
-      'latePenaltyPct',
-    )
-      .where((sectionProblem, { fns }) =>
-        fns.and(
-          sectionProblem.problemId.eq(problemId),
-          sectionProblem.opensAt.lte(this.clockService.now()),
-          sectionProblem.section.some((section) =>
-            section.enrollments.some((enrollment) =>
-              enrollment.userId.eq(userId),
-            ),
-          ),
-        ),
-      )
-      .include('section', (section) => section.select('number'))
-      .include('problem', (problem) =>
-        problem
-          .select(
-            'id',
-            'title',
-            'statement',
-            'statementPdfSha1s',
-            'timeLimitMs',
-            'memoryLimitMb',
-            'maxScore',
-          )
-          .include('classroom', (classroom) =>
-            classroom.select('id', 'name', 'language', 'closedAt'),
-          ),
-      )
-      .first();
-    if (!assignment) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.PROBLEM_NOT_FOUND,
-        message: 'Problem not found',
-      });
-    }
-    // Required foreign keys; the ORM types every N:1 include as nullable.
-    const { classroom, ...problem } = assignment.problem!;
-    return {
-      ...assignment,
-      section: assignment.section!,
-      problem,
-      classroom: classroom!,
-    };
-  }
-
   /** Whether a Submission is taken at `now`, whatever the file; a closed Classroom comes before the late time. */
   private getSubmitStatus(
     assignment: StudentAssignment,
@@ -347,7 +336,7 @@ export class ProblemsService {
           const isSample = testcase.visibility === TestcaseVisibility.SAMPLE;
           return {
             ...testcase,
-            points: totalWeight ? (maxScore * weight) / totalWeight : 0,
+            points: getPoints(maxScore, weight, totalWeight),
             input: isSample ? await this.readText(inputDigest) : null,
             output: isSample ? await this.readText(outputDigest) : null,
           };

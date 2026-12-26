@@ -185,8 +185,13 @@ describe('AuthController', () => {
   });
 
   it('POST /auth/logout deletes the session and clears only ngg.sid', async () => {
-    await controller.logout('cookie-id', mockRes as unknown as Response);
-    expect(mockAuth.logout).toHaveBeenCalledWith('cookie-id');
+    const inputSession = { id: 1 } as never;
+    await controller.logout(
+      inputSession,
+      'cookie-id',
+      mockRes as unknown as Response,
+    );
+    expect(mockAuth.logout).toHaveBeenCalledWith(1, 'cookie-id');
     expect(mockRes.clearCookie).toHaveBeenCalledWith(
       'ngg.sid',
       expect.objectContaining({ path: '/' }),

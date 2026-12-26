@@ -420,10 +420,11 @@ export class AuthController {
     schema: errorSchema(AUTH_ERROR_CODE.NOT_SIGNED_IN),
   })
   async logout(
+    @CurrentSession() { id }: SessionPayload,
     @Cookies(SESSION_COOKIE_NAME) cookieId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    await this.authService.logout(cookieId);
+    await this.authService.logout(id, cookieId);
     this.clearSessionCookie(res);
   }
 

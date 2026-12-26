@@ -56,9 +56,10 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
 - Username and password rules come from `packages/lib`, shared with the API. The API has the final say.
 - Query keys are arrays starting with the resource: `['classroom', id]`, `['submissions', { problemId }]`.
 - Socket events land in the Query cache: `setQueryData` when the event carries the full data, `invalidateQueries` when
-  it only says something changed. One subscription hook per resource (`useSubmissionEvents(submissionId)`) lives in
-  `packages/lib` beside the socket; on reconnect it invalidates its resource's queries to catch missed events.
-  Components read from Query only.
+  it only says something changed. One subscription hook per resource (`useSubmissionEvents(submissionId)`) says what its
+  events do to the cache and gives `useSocket` a `refetch` that invalidates its resource's queries, run on every
+  reconnect to catch missed events. Only `useSocket` opens or manages the connection. Both live in
+  `packages/lib/src/hooks/`. Components read from Query only.
 - Switch on the backend's error `code`, not on message text. Keep a map from code to user-facing text. Compare against
   `AUTH_ERROR_CODE` from `@repo/lib/auth/error-codes` or `API_ERROR_CODE` from `@repo/lib/api/error-codes`, the two
   lists the API throws with. Only codes in `AUTH_ERROR_CODE` are auth errors.
@@ -83,7 +84,7 @@ Before writing or changing a form (fields, validation, submit), read `.claude/ru
 
 - Each route segment has `loading.tsx` and `error.tsx`. They render `PageLoading` and `PageError` from
   `apps/web/src/components/common/` (`PageError` takes the route's title and Next's `retry`). Where the design draws its
-  own loading or error state (`/problems/[problemId]`), they render that.
+  own loading or error state (`/problems/[problemId]`, `/submissions/[submissionId]`), they render that.
 - Form errors show inline in the form. Mutation errors outside a form show as a toast (shadcn `sonner`).
 
 ## Seeing a change in the browser

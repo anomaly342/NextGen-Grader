@@ -18,7 +18,7 @@ export const IN_PROGRESS_STATUSES = [
 export const IN_PROGRESS_UNIQUE_INDEX =
   'Submission_userId_in_progress_ca6d2d0c';
 
-/** OpenAPI: the 403 of every `problems/:id` route. */
+/** OpenAPI: the 403 of every `problems/:id` and `submissions/:id` route. */
 export const CREDENTIAL_SETUP_RESPONSE: ApiResponseOptions = {
   status: 403,
   description: 'Credential setup is not finished.',

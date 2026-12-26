@@ -15,6 +15,7 @@ const KINDS = [
   'pipe',
   'middleware',
   'processor',
+  'gateway',
   'dto',
   'interface',
   'constants',

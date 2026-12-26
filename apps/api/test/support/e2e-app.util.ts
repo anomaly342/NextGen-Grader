@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { createServer, type RequestListener, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { Test } from '@nestjs/testing';
 import { OAuth2Client as GoogleOAuthService } from 'google-auth-library';
 import { Redis } from 'ioredis';
@@ -27,19 +27,27 @@ async function truncateTables(postgresClient: PostgresClient): Promise<void> {
   );
 }
 
+/** Turns `/api/...` into `/api/v1/...`, like the rewrite in `next.config.ts`. */
+function rewriteUrl(req: IncomingMessage): void {
+  if (req.url?.startsWith('/api/')) {
+    req.url = `/api/v1/${req.url.slice('/api/'.length)}`;
+  }
+}
+
 /**
- * Stands in for the web host: forwards every request to Nest, turning `/api/...`
- * into `/api/v1/...` like the `next.config.ts` rewrite (a rewrite, not a
- * redirect). The browser only ever sees the web host's paths, so cookie paths
- * are checked the way a real browser checks them.
+ * Stands in for the web host: forwards every request and WebSocket upgrade to
+ * Nest under the rewritten path (a rewrite, not a redirect). The browser only
+ * ever sees the web host's paths, so cookie paths are checked the way a real
+ * browser checks them.
  */
 function createWebHost(app: INestApplication<App>): Server {
-  const nestHandler = app.getHttpAdapter().getInstance() as RequestListener;
+  const nestServer = app.getHttpServer() as Server;
   return createServer((req, res) => {
-    if (req.url?.startsWith('/api/')) {
-      req.url = `/api/v1/${req.url.slice('/api/'.length)}`;
-    }
-    nestHandler(req, res);
+    rewriteUrl(req);
+    nestServer.emit('request', req, res);
+  }).on('upgrade', (req, socket, head) => {
+    rewriteUrl(req);
+    nestServer.emit('upgrade', req, socket, head);
   });
 }
 

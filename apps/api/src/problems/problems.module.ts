@@ -4,10 +4,11 @@ import { S3Module } from '@/s3/s3.module';
 import { ProblemsController } from './problems.controller';
 import { ProblemsService } from './problems.service';
 
-/** Problems, their statement PDFs, and the caller's Submissions and scores on them. */
+/** Problems, their statement PDFs, the caller's scores on them, and submitting to them. */
 @Module({
   imports: [S3Module, JudgeModule],
   controllers: [ProblemsController],
   providers: [ProblemsService],
+  exports: [ProblemsService],
 })
 export class ProblemsModule {}

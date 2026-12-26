@@ -1,5 +1,6 @@
 import { ApiError } from '@repo/lib/api/api-error';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
+import type { Submission } from '@repo/lib/submission/submission';
 import { parseUser } from '@/lib/parse-user';
 import type { Problem, Problems, SubmissionItem } from '@/lib/problems';
 import type {
@@ -14,6 +15,13 @@ const DEFAULT_API_INTERNAL_URL = 'http://localhost:4000';
 
 /** Nest's global prefix. */
 const API_PREFIX = '/api/v1';
+
+/** The errors that mean "not there for this User"; a page shows its not-found page for them. */
+const NOT_FOUND_CODES = [
+  API_ERROR_CODE.CLASSROOM_NOT_FOUND,
+  API_ERROR_CODE.PROBLEM_NOT_FOUND,
+  API_ERROR_CODE.SUBMISSION_NOT_FOUND,
+] as const;
 
 /**
  * The server-only client, for the proxy (middleware) and server components.
@@ -135,27 +143,37 @@ export class ServerClient {
     );
   }
 
-  /** The JSON body of a GET, or null on 404 `CLASSROOM_NOT_FOUND` or `PROBLEM_NOT_FOUND`. */
-  private async getJsonOrNull<Body>(path: string): Promise<Body | null> {
-    try {
-      return await this.getJson<Body>(path);
-    } catch (error) {
-      if (
-        error instanceof ApiError &&
-        (error.code === API_ERROR_CODE.CLASSROOM_NOT_FOUND ||
-          error.code === API_ERROR_CODE.PROBLEM_NOT_FOUND)
-      ) {
-        return null;
-      }
-      throw error;
-    }
+  /**
+   * One of the signed-in Student's own Submissions, or null on 404
+   * `SUBMISSION_NOT_FOUND` (no such Submission, or not theirs) or
+   * `PROBLEM_NOT_FOUND` (its Problem is not opened for their Section). Throws
+   * ApiError on any other failure.
+   */
+  getSubmission(submissionId: Submission['id']): Promise<Submission | null> {
+    return this.getJsonOrNull<Submission>(`/submissions/${submissionId}`);
   }
 
-  /** The JSON body of a GET of `path`. Throws ApiError when the answer is not 2xx. */
-  private async getJson<Body>(path: string): Promise<Body> {
+  /** The source file of a Submission as text, or null like `getSubmission`. */
+  async getSubmissionSource(
+    submissionId: Submission['id'],
+  ): Promise<string | null> {
+    const res = await this.getOrNull(`/submissions/${submissionId}/source`);
+    return res && res.text();
+  }
+
+  /** The JSON body of a GET, or null like `getOrNull`. */
+  private async getJsonOrNull<Body>(path: string): Promise<Body | null> {
+    const res = await this.getOrNull(path);
+    return res && ((await res.json()) as Body);
+  }
+
+  /** The 2xx answer to a GET, or null on a 404 with one of `NOT_FOUND_CODES`. Throws ApiError on any other failure. */
+  private async getOrNull(path: string): Promise<Response | null> {
     const res = await this.get(path);
-    if (!res.ok) throw await ApiError.fromResponse(res);
-    return (await res.json()) as Body;
+    if (res.ok) return res;
+    const error = await ApiError.fromResponse(res);
+    if (NOT_FOUND_CODES.some((code) => code === error.code)) return null;
+    throw error;
   }
 
   /** A GET of `path` under Nest's prefix, with the cookie and never cached. */

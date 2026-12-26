@@ -7,7 +7,7 @@ import {
   CollapsibleTrigger,
 } from '@repo/ui/collapsible';
 import { ChevronRightIcon } from 'lucide-react';
-import { CopyButton } from '@/components/problem/copy-button';
+import { CopyButton } from '@/components/common/copy-button';
 import type { Problem, ProblemTestcase } from '@/lib/problems';
 
 /** Every test case in order with its points. A Sample one opens to its input and expected output; a Hidden one is a plain row. */
