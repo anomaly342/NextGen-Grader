@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@repo/ui/button';
+import { HideBreadcrumb } from '@/components/common/hide-breadcrumb';
 
 /** Full-page message for a route's `error.tsx`: what failed, and "Try again". */
 export function PageError({
@@ -14,6 +15,7 @@ export function PageError({
 }) {
   return (
     <main className="bg-background flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+      <HideBreadcrumb />
       <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
       <p className="text-muted-foreground">
         Check your connection and try again.

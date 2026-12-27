@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { HideBreadcrumb } from '@/components/common/hide-breadcrumb';
 
 /** The page in place of a Problem that did not load or was not found: a card with an icon, what happened, and one action. */
 export function ProblemMessage({
@@ -18,6 +19,7 @@ export function ProblemMessage({
 }) {
   return (
     <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-3 pb-6 md:p-5">
+      <HideBreadcrumb />
       <div
         role={isError ? 'alert' : undefined}
         className={`bg-card shadow-card flex flex-col items-center gap-2.5 rounded-xl px-4 text-center ${isError ? 'py-16' : 'py-22'}`}

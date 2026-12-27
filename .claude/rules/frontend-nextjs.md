@@ -30,6 +30,12 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   People also calls `GET /classrooms/:id/teachers` and `GET /classrooms/:id/sections/:n/students`; Problems calls
   `GET /classrooms/:id/sections/:n/problems` and Grades `GET /classrooms/:id/sections/:n/grades`), so a tab click loads
   that tab only. Hide the Practice tab when the Classroom is all-mandatory.
+- The breadcrumb is a slot of the main layout, `src/app/(main)/@breadcrumb`, not part of a page. Every page in `(main)`
+  needs its route there too, returning null for no breadcrumb. No top-level catch-all or `default.tsx` instead: a
+  catch-all also matches `/login`, which then answers 404 in `next dev`. A slot shares the page's API request through
+  `'use cache: private'` and returns null when it fails. Every route there passes its own crumbs to the one generic
+  `PageBreadcrumb`, which keeps the previous page's shared crumbs on screen while they load; never make a breadcrumb
+  component for one area. An error or not-found page renders `HideBreadcrumb`.
 - The exam-room network does not route to the Classroom host. That filter is outside this repo.
 
 ## Data

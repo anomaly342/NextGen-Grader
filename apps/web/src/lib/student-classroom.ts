@@ -66,6 +66,17 @@ export async function getStudentClassroom(
 }
 
 /**
+ * `getStudentClassroom` for the breadcrumb: null for any failure, which the
+ * page itself reports.
+ */
+export async function findStudentClassroom(
+  classroomId: string,
+): Promise<StudentClassroom | null> {
+  const id = parsePathId(classroomId);
+  return id === null ? null : fetchStudentClassroom(id).catch(() => null);
+}
+
+/**
  * `GET /classrooms/:id`, once per page request. `React.cache` would not be
  * enough: with `partialPrefetching`, Next renders the page a second time
  * after the response render (a runtime prerender for the client's prefetch

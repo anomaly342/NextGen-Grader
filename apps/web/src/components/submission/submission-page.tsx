@@ -2,10 +2,8 @@ import { getLanguageLabel } from '@repo/lib/classroom/labels';
 import { formatDateTime } from '@repo/lib/date/date-time';
 import type { Submission } from '@repo/lib/submission/submission';
 import Link from 'next/link';
-import { PageBreadcrumb } from '@/components/common/page-breadcrumb';
 import { SourceCard } from '@/components/submission/source-card';
 import { SubmissionResults } from '@/components/submission/submission-results';
-import { getSectionPath } from '@/lib/section-path';
 
 /**
  * The Submission page: the result and test cases on the left, live while it
@@ -21,27 +19,13 @@ export function SubmissionPage({
   source: string;
 }) {
   const { id, createdAt, problem, classroom } = submission;
-  const problemPath = `/problems/${problem.id}`;
   return (
-    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-3 pb-6 md:p-5">
+    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-4 pb-6 md:px-5 md:pb-5">
       <div className="@container flex flex-col gap-4">
-        <PageBreadcrumb
-          items={[
-            { label: 'Classrooms', href: '/classrooms' },
-            {
-              label: classroom.name,
-              href: getSectionPath(classroom, 'overview'),
-            },
-            { label: 'Problems', href: getSectionPath(classroom, 'problems') },
-            { label: problem.title, href: problemPath },
-            { label: `Submission #${id}` },
-          ]}
-        />
-
         <header className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-1">
           <h1 className="text-2xl leading-tight font-medium tracking-[-0.01em] wrap-anywhere md:text-[28px]">
             <Link
-              href={problemPath}
+              href={`/problems/${problem.id}`}
               className="focus-visible:ring-ring/50 rounded-md underline-offset-3 hover:underline focus-visible:ring-3 focus-visible:outline-none"
             >
               {problem.title}
