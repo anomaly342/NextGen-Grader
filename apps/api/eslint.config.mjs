@@ -8,6 +8,7 @@ import {
   ERROR_CODE_COMPARISON,
   ERROR_CODE_PROPERTY,
   PRISMA_ENUM_LITERAL,
+  REPO_PLUGIN,
 } from '../../eslint.shared.mjs';
 
 /** A variable declared in an `it` (or `it.each`) callback. Helper functions, destructured names and `for (let i…` counters are free. */
@@ -77,7 +78,9 @@ export default tseslint.config(
     },
   },
   {
+    plugins: { repo: REPO_PLUGIN },
     rules: {
+      'repo/no-repeated-filter': 'error',
       '@typescript-eslint/no-deprecated': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       // A private helper goes after the last public method, not beside its caller.

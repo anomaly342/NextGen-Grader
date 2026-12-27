@@ -8,7 +8,6 @@ import { formatPoints } from '@repo/lib/classroom/points';
 import type { ProblemProgress } from '@repo/lib/classroom/problem-progress';
 import { formatLateTime, type LateTimeLabel } from '@repo/lib/date/late-time';
 import { LATE_CLOSED_MESSAGE } from '@repo/lib/submission/submission-message';
-import { ProblemKind } from '@repo/prisma/enums';
 import {
   Collapsible,
   CollapsibleContent,
@@ -88,11 +87,9 @@ export function ProblemList({ problems }: { problems: Problems }) {
 
   if (problems.items.length === 0) return <ProblemsEmptyState />;
 
-  const mandatory = problems.items.filter(
-    ({ problemKind }) => problemKind === ProblemKind.MANDATORY,
-  );
-  const optional = problems.items.filter(
-    ({ problemKind }) => problemKind === ProblemKind.OPTIONAL,
+  const { MANDATORY: mandatory = [], OPTIONAL: optional = [] } = Object.groupBy(
+    problems.items,
+    ({ problemKind }) => problemKind,
   );
   const now = new Date();
   const progress = describeOptionalProgress(problems);
