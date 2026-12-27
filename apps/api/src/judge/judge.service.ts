@@ -11,10 +11,12 @@ import { db, SubmissionStatus, Verdict, type ModelRow } from '@repo/prisma';
 import { getPoints } from '@/common/utils/get-points.util';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import { IN_PROGRESS_STATUSES } from '@/problems/problems.constants';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
 import type { SubmissionResultDto } from '@/submissions/dto';
-import { MAX_SHOWN_TEXT_BYTES } from '@/submissions/submissions.constants';
+import {
+  IN_PROGRESS_STATUSES,
+  MAX_SHOWN_TEXT_BYTES,
+} from '@/submissions/submissions.constants';
 import { MS_PER_SECOND } from '@/cms/cms.constants';
 import { CmsJobsService } from '@/cms/cms-jobs.service';
 import type {

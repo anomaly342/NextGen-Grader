@@ -1,36 +1,21 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { AUTH_ERROR_CODE } from '@repo/lib/auth/error-codes';
-import { MAX_SOURCE_FILE_BYTES } from '@repo/lib/classroom/source-file';
 import { Role } from '@repo/prisma';
+import { Controller, Get, Param, StreamableFile } from '@nestjs/common';
 import {
-  Controller,
-  Get,
-  Param,
-  ParseFilePipe,
-  Post,
-  StreamableFile,
-  UploadedFile,
-  UseInterceptors,
-} from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { CappedMemoryStorage } from '@/common/classes/capped-memory-storage.class';
 import { ClassroomAccess } from '@/common/decorators/classroom-access.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ParsePositiveIntPipe } from '@/common/pipes/parse-positive-int.pipe';
 import { errorSchema } from '@/common/swagger/swagger.util';
 import type { SessionUser } from '@/sessions/interfaces';
-import { CreatedSubmissionDto, ProblemDto, ProblemsDto } from './dto';
+import { ProblemDto, ProblemsDto } from './dto';
 import {
   CREDENTIAL_SETUP_RESPONSE,
   PROBLEM_NOT_FOUND_RESPONSE,
@@ -125,66 +110,6 @@ export class ProblemsController {
       sessionUser.id,
       problemId,
       sha1,
-    );
-  }
-
-  /** A Student submits a source file to a Problem. */
-  @Post('problems/:id/submissions')
-  @Roles([Role.STUDENT, Role.TEACHER])
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: new CappedMemoryStorage(MAX_SOURCE_FILE_BYTES),
-    }),
-  )
-  @ApiOperation({
-    summary: 'Submit a source file',
-    description:
-      "One file, in the Classroom's language; its name does not matter beyond the extension. Creates a QUEUED Submission and queues it for judging.",
-  })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: { file: { type: 'string', format: 'binary' } },
-    },
-  })
-  @ApiCreatedResponse({ type: CreatedSubmissionDto })
-  @ApiResponse({ status: 400, description: 'No file in the request.' })
-  @ApiResponse(CREDENTIAL_SETUP_RESPONSE)
-  @ApiResponse(PROBLEM_NOT_FOUND_RESPONSE)
-  @ApiResponse({
-    status: 409,
-    description:
-      '`CLASSROOM_CLOSED`, `LATE_SUBMISSIONS_CLOSED` (past the late time, and the Section takes no late Submissions), or, after the checks on the file, `SUBMISSION_IN_PROGRESS` (another Submission of the caller, to any Problem, is waiting or being judged).',
-    schema: errorSchema(API_ERROR_CODE.SUBMISSION_IN_PROGRESS),
-  })
-  @ApiResponse({
-    status: 415,
-    description:
-      "The file's extension is not the Classroom language's (`.c`, `.cpp`, `.java`, `.py`).",
-    schema: errorSchema(API_ERROR_CODE.FILE_TYPE_NOT_ALLOWED),
-  })
-  @ApiResponse({
-    status: 413,
-    description: 'The file is over 64 KB.',
-    schema: errorSchema(API_ERROR_CODE.FILE_TOO_LARGE),
-  })
-  @ApiResponse({
-    status: 422,
-    description: 'A Java file without a `public class Main`.',
-    schema: errorSchema(API_ERROR_CODE.JAVA_MAIN_CLASS_MISSING),
-  })
-  createSubmission(
-    @CurrentUser() sessionUser: SessionUser,
-    @Param('id', ParsePositiveIntPipe) problemId: number,
-    @UploadedFile(new ParseFilePipe())
-    file: Express.Multer.File,
-  ): Promise<CreatedSubmissionDto> {
-    return this.problemsService.createSubmission(
-      sessionUser.id,
-      problemId,
-      file,
     );
   }
 }

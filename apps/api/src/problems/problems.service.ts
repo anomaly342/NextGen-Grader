@@ -1,37 +1,19 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import {
-  hasPublicMainClass,
-  isSourceFileName,
-  MAX_SOURCE_FILE_BYTES,
-} from '@repo/lib/classroom/source-file';
-import {
-  Language,
   ProblemKind,
   SubmissionStatus,
   TestcaseVisibility,
   Verdict,
-  db,
   type ModelRow,
 } from '@repo/prisma';
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  PayloadTooLargeException,
-  StreamableFile,
-  UnprocessableEntityException,
-  UnsupportedMediaTypeException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
 import { ClockService } from '@/clock/clock.service';
 import { getPoints } from '@/common/utils/get-points.util';
-import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { S3Service } from '@/s3/s3.service';
-import { JudgeService } from '@/judge/judge.service';
 import type { SubmissionItemDto } from '@/submissions/dto';
 import type {
-  CreatedSubmissionDto,
   ProblemDto,
   ProblemItemDto,
   ProblemsDto,
@@ -42,11 +24,7 @@ import type {
   ScoredAssignment,
   StudentAssignment,
 } from './interfaces';
-import {
-  IN_PROGRESS_STATUSES,
-  IN_PROGRESS_UNIQUE_INDEX,
-  STATEMENTS_FOLDER,
-} from './problems.constants';
+import { STATEMENTS_FOLDER } from './problems.constants';
 import {
   GRADE_STATUS,
   type GradeStatus,
@@ -69,7 +47,6 @@ export class ProblemsService {
     private readonly fsObjectsService: FsObjectsService,
     private readonly clockService: ClockService,
     private readonly s3Service: S3Service,
-    private readonly judgeService: JudgeService,
   ) {}
 
   /** The Problem with its limits, late rules and test cases; only Sample ones carry their input and output. */
@@ -192,62 +169,16 @@ export class ProblemsService {
     };
   }
 
-  /** Stores the uploaded source file as a QUEUED Submission, queues it for judging and returns its id. */
-  async createSubmission(
-    userId: ModelRow<'User'>['id'],
-    problemId: ModelRow<'Problem'>['id'],
-    file: Express.Multer.File,
-  ): Promise<CreatedSubmissionDto> {
-    const assignment = await this.findAssignment(userId, problemId);
-    const now = this.clockService.now();
-    const submitStatus = this.getSubmitStatus(assignment, now);
-    if (submitStatus !== SUBMIT_STATUS.OPEN) {
-      throw new ConflictException({
-        code: submitStatus,
-        message: 'Submissions to this Problem are closed',
-      });
+  /** Whether a Submission is taken at `now`, whatever the file; a closed Classroom comes before the late time. */
+  getSubmitStatus(assignment: StudentAssignment, now: Date): SubmitStatus {
+    if (assignment.classroom.closedAt) return SUBMIT_STATUS.CLASSROOM_CLOSED;
+    if (
+      !assignment.allowLateSubmissions &&
+      this.isLate(assignment.lateAfter, now)
+    ) {
+      return SUBMIT_STATUS.LATE_SUBMISSIONS_CLOSED;
     }
-    this.checkSourceFile(file, assignment.classroom.language);
-    const inProgress = await this.prismaService.Submission.where((submission) =>
-      submission.status.in(IN_PROGRESS_STATUSES),
-    )
-      .where({ userId })
-      .select('id')
-      .first();
-    if (inProgress) {
-      throw new ConflictException({
-        code: API_ERROR_CODE.SUBMISSION_IN_PROGRESS,
-        message: 'Another Submission is still being judged',
-      });
-    }
-    // One transaction, so that a refused upload leaves no source file behind.
-    const { id } = await db.transaction(async (tx) => {
-      const sourceDigest = await this.fsObjectsService.store(
-        file.buffer,
-        `Source of User ${userId} for Problem ${problemId}`,
-        tx,
-      );
-      return tx.orm.public.Submission.select('id')
-        .create({ userId, problemId, sourceDigest, createdAt: now })
-        .catch((err: unknown) => {
-          // Another upload got in since the check above.
-          if (isConstraintViolation(err, IN_PROGRESS_UNIQUE_INDEX)) {
-            throw new ConflictException({
-              code: API_ERROR_CODE.SUBMISSION_IN_PROGRESS,
-              message: 'Another Submission is still being judged',
-            });
-          }
-          throw err;
-        });
-    });
-    try {
-      await this.judgeService.enqueue(id);
-    } catch (err) {
-      // The Student gets an error, so the Submission must not be judged later.
-      await this.prismaService.Submission.where({ id }).delete();
-      throw err;
-    }
-    return { id };
+    return SUBMIT_STATUS.OPEN;
   }
 
   /** The Section's opened assignments in the Teacher's order, with `userId`'s scores, and the Classroom's grading mode. */
@@ -367,46 +298,6 @@ export class ProblemsService {
         }),
       };
     });
-  }
-
-  /** Whether a Submission is taken at `now`, whatever the file; a closed Classroom comes before the late time. */
-  private getSubmitStatus(
-    assignment: StudentAssignment,
-    now: Date,
-  ): SubmitStatus {
-    if (assignment.classroom.closedAt) return SUBMIT_STATUS.CLASSROOM_CLOSED;
-    if (
-      !assignment.allowLateSubmissions &&
-      this.isLate(assignment.lateAfter, now)
-    ) {
-      return SUBMIT_STATUS.LATE_SUBMISSIONS_CLOSED;
-    }
-    return SUBMIT_STATUS.OPEN;
-  }
-
-  /** Refuses a source file the judge could not take, whatever the Student's code does. */
-  private checkSourceFile(file: Express.Multer.File, language: Language): void {
-    if (!isSourceFileName(file.originalname, language)) {
-      throw new UnsupportedMediaTypeException({
-        code: API_ERROR_CODE.FILE_TYPE_NOT_ALLOWED,
-        message: "The file is not in the Classroom's language",
-      });
-    }
-    if (file.size > MAX_SOURCE_FILE_BYTES) {
-      throw new PayloadTooLargeException({
-        code: API_ERROR_CODE.FILE_TOO_LARGE,
-        message: 'The file is over 64 KB',
-      });
-    }
-    if (
-      language === Language.JAVA &&
-      !hasPublicMainClass(new TextDecoder().decode(file.buffer))
-    ) {
-      throw new UnprocessableEntityException({
-        code: API_ERROR_CODE.JAVA_MAIN_CLASS_MISSING,
-        message: 'The file has no public class Main',
-      });
-    }
   }
 
   /** Whether `sentAt` is after the late time; without one, nothing is late. */

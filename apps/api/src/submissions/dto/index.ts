@@ -1,3 +1,4 @@
+export * from './created-submission.dto';
 export * from './cut-text.dto';
 export * from './list-submissions.dto';
 export * from './submission-item.dto';

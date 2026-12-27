@@ -25,7 +25,7 @@ import type { JudgeJobData } from '@/judge/interfaces';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaModule } from '@/prisma/prisma.module';
 import { PrismaService } from '@/prisma/prisma.service';
-import { IN_PROGRESS_STATUSES } from '@/problems/problems.constants';
+import { IN_PROGRESS_STATUSES } from '@/submissions/submissions.constants';
 
 /** What the source of a Submission does: the verdict it gets on every test case. */
 type SourceKind = (typeof SOURCE_KINDS)[number];
