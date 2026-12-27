@@ -97,7 +97,7 @@ describe('getSubmissionMessage', () => {
         status: 'JUDGE_ERROR',
         testcases: buildTestcases('ACCEPTED', 'ACCEPTED', null),
       },
-      "Test case #3 couldn't be judged. Not your fault, your Teacher can rerun it.",
+      "Test case #3 couldn't be judged.",
     ],
     [
       'a Judge error on three test cases',
@@ -105,7 +105,7 @@ describe('getSubmissionMessage', () => {
         status: 'JUDGE_ERROR',
         testcases: buildTestcases('ACCEPTED', null, null, null),
       },
-      "Test cases #2, #3 and #4 couldn't be judged. Not your fault, your Teacher can rerun them.",
+      "Test cases #2, #3 and #4 couldn't be judged.",
     ],
     [
       'a Judge error on more than three',
@@ -113,12 +113,12 @@ describe('getSubmissionMessage', () => {
         status: 'JUDGE_ERROR',
         testcases: buildTestcases('ACCEPTED', null, null, null, null),
       },
-      "4 test cases couldn't be judged. Not your fault, your Teacher can rerun them.",
+      "4 test cases couldn't be judged.",
     ],
     [
       'a Judge error with nothing judged',
       { status: 'JUDGE_ERROR', testcases: buildTestcases(null, null) },
-      "Your Submission couldn't be judged. Not your fault, your Teacher can rerun it.",
+      "Your Submission couldn't be judged.",
     ],
   ])('%s', (_label, inputChanges, expectedMessage) => {
     expect(getSubmissionMessage({ ...DONE, ...inputChanges })).toBe(
