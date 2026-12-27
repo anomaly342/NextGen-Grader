@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { HideBreadcrumb } from '@/components/common/hide-breadcrumb';
 
 export const metadata: Metadata = {
   title: 'Classroom not found · NextGen Grader',
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 export default function ClassroomNotFound() {
   return (
     <main className="bg-background flex flex-1 flex-col items-center justify-center gap-1 px-4 py-12 text-center">
+      <HideBreadcrumb />
       <h1 className="mt-2 text-2xl leading-tight font-semibold tracking-[-0.01em] md:text-[28px]">
         Classroom not found
       </h1>

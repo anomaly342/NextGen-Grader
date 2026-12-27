@@ -23,18 +23,15 @@ const TESTCASE_KINDS = [
 /** Placeholder for the Submission page: its title, the result, the test cases and the code beside them, sized as designed. */
 export function SubmissionSkeleton() {
   return (
-    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-3 pb-6 md:p-5">
+    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-4 pb-6 md:px-5 md:pb-5">
       <div
         role="status"
         aria-label="Loading this Submission"
         className="@container flex flex-col gap-4 **:data-[slot=skeleton]:rounded-[6px] **:data-[slot=skeleton]:motion-reduce:animate-none"
       >
-        <div className="flex flex-col gap-4.5 px-1 pt-1 pb-0.5">
-          <Skeleton className="bg-border h-3 w-[min(320px,80%)]" />
-          <div className="flex items-center gap-4">
-            <Skeleton className="bg-border h-6.5 w-22.5" />
-            <Skeleton className="bg-border h-3 w-37.5" />
-          </div>
+        <div className="flex items-center gap-4 px-1 pt-1 pb-0.5">
+          <Skeleton className="bg-border h-6.5 w-22.5" />
+          <Skeleton className="bg-border h-3 w-37.5" />
         </div>
         <div className="flex flex-col gap-4 @min-[976px]:flex-row @min-[976px]:items-start">
           <div className="flex min-w-0 flex-col gap-4 @min-[976px]:flex-[1_1_600px]">

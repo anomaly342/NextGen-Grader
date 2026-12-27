@@ -7,6 +7,7 @@ import {
   NAMED_PROPS_TYPE,
   OWN_CSS_IMPORT,
   PRISMA_ENUM_LITERAL,
+  REPO_PLUGIN,
   UI_COMPONENTS_IMPORT,
 } from '../../eslint.shared.mjs';
 
@@ -29,7 +30,9 @@ const eslintConfig = defineConfig([
     rules: { '@typescript-eslint/no-deprecated': 'error' },
   },
   {
+    plugins: { repo: REPO_PLUGIN },
     rules: {
+      'repo/no-repeated-filter': 'error',
       'no-restricted-imports': ['error', { patterns: [UI_COMPONENTS_IMPORT] }],
       'no-restricted-syntax': [
         'error',

@@ -1,13 +1,12 @@
 import { Alert, AlertDescription } from '@repo/ui/alert';
 import { LockIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { PageBreadcrumb } from '@/components/common/page-breadcrumb';
 import { SectionTabs } from '@/components/section/section-tabs';
 import type { StudentClassroom } from '@/lib/student-classroom';
 
 /**
- * The frame of a Student's Section page: the breadcrumb, the Closed notice,
- * and a card with the tab links above the current tab, `children`.
+ * The frame of a Student's Section page: the Closed notice, and a card with
+ * the tab links above the current tab, `children`.
  */
 export function SectionPage({
   classroom,
@@ -18,14 +17,7 @@ export function SectionPage({
   children: ReactNode;
 }) {
   return (
-    <main className="bg-background mx-auto flex w-full max-w-350 flex-1 flex-col gap-4 px-3 pt-3 pb-6 md:p-5">
-      <PageBreadcrumb
-        items={[
-          { label: 'Classrooms', href: '/classrooms' },
-          { label: `${classroom.name} · Section ${classroom.sectionNumber}` },
-        ]}
-      />
-
+    <main className="bg-background mx-auto flex w-full max-w-350 flex-1 flex-col gap-4 px-3 pt-4 pb-6 md:px-5 md:pb-5">
       {classroom.closedAt !== null && (
         <Alert role="status" className="border-input px-4 py-3">
           <LockIcon aria-hidden />

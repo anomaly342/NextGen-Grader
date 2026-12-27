@@ -27,7 +27,70 @@ export const PRISMA_ENUM_LITERAL = {
     `SwitchStatement:matches([discriminant.name=${ENUM_NAME}], [discriminant.property.name=${ENUM_NAME}]) > SwitchCase[test.value=${CODE_LITERAL}]`,
   ].join(', '),
   message:
-    "Use the Prisma enum's value (ProblemKind.OPTIONAL), not a string: from '@repo/prisma/enums' in apps/web and packages/lib, from '@repo/prisma' in apps/api.",
+    "Use the Prisma enum's value (ProblemKind.OPTIONAL), not a string: from '@repo/prisma/enums' in apps/web and packages/lib, from '@repo/prisma' in apps/api. For a value that is not in Prisma, compare against its `as const` object in packages/lib (GRADE_STATUS.NOT_OPEN).",
+};
+
+/** The field that `({ kind }) => kind === X` or `(item) => item.kind === X` compares, or null for any other callback. */
+function getComparedField(callback) {
+  if (callback?.type !== 'ArrowFunctionExpression') return null;
+  const { params, body } = callback;
+  if (body.type !== 'BinaryExpression' || body.operator !== '===') return null;
+  const [param] = params;
+  if (param?.type === 'Identifier') {
+    const isItsField =
+      body.left.type === 'MemberExpression' &&
+      !body.left.computed &&
+      body.left.object.name === param.name;
+    return isItsField ? body.left.property.name : null;
+  }
+  if (param?.type !== 'ObjectPattern') return null;
+  const property = param.properties.find(
+    ({ value }) =>
+      value?.type === 'Identifier' && value.name === body.left.name,
+  );
+  return property?.key.name ?? null;
+}
+
+/** Two `list.filter(({ kind }) => kind === …)` on one list and one field, in the same function. */
+const NO_REPEATED_FILTER = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      repeated:
+        "'{{list}}' is already filtered by '{{field}}' here. Split it in one pass: Object.groupBy(list, ({ kind }) => kind), or sort by the field in the query.",
+    },
+  },
+  create(context) {
+    /** One set of `list|field` per function being visited. */
+    const seenByFunction = [new Set()];
+    const enterFunction = () => seenByFunction.push(new Set());
+    const exitFunction = () => seenByFunction.pop();
+    return {
+      ':function': enterFunction,
+      ':function:exit': exitFunction,
+      "CallExpression[callee.property.name='filter']"(node) {
+        const field = getComparedField(node.arguments[0]);
+        if (field === null) return;
+        const list = context.sourceCode.getText(node.callee.object);
+        const seen = seenByFunction.at(-1);
+        const key = `${list}|${field}`;
+        if (seen.has(key)) {
+          context.report({
+            node,
+            messageId: 'repeated',
+            data: { list, field },
+          });
+        }
+        seen.add(key);
+      },
+    };
+  },
+};
+
+/** This repo's own rules, for what a selector cannot say. Use as `plugins: { repo: REPO_PLUGIN }`. */
+export const REPO_PLUGIN = {
+  rules: { 'no-repeated-filter': NO_REPEATED_FILTER },
 };
 
 /** `() => () => { … }`. */

@@ -5,6 +5,7 @@ import { RolesGuard } from '@/common/guards/roles.guard';
 import { SessionMiddleware } from '@/common/middleware/session.middleware';
 import { BullmqModule } from '@/bullmq/bullmq.module';
 import { ClassroomsModule } from '@/classrooms/classrooms.module';
+import { GradesModule } from '@/grades/grades.module';
 import { JudgeModule } from '@/judge/judge.module';
 import { ProblemsModule } from '@/problems/problems.module';
 import { SubmissionsModule } from '@/submissions/submissions.module';
@@ -29,6 +30,7 @@ import { ClockModule } from './clock/clock.module';
     ProblemsModule,
     JudgeModule,
     SubmissionsModule,
+    GradesModule,
   ],
   controllers: [AppController],
   providers: [

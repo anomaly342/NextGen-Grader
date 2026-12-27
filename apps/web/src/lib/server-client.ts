@@ -1,5 +1,6 @@
 import { ApiError } from '@repo/lib/api/api-error';
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
+import type { Grades } from '@repo/lib/classroom/grades';
 import type { Submission } from '@repo/lib/submission/submission';
 import { parseUser } from '@/lib/parse-user';
 import type { Problem, Problems, SubmissionItem } from '@/lib/problems';
@@ -103,6 +104,19 @@ export class ServerClient {
   ): Promise<Problems | null> {
     return this.getJsonOrNull<Problems>(
       `/classrooms/${classroomId}/sections/${sectionNumber}/problems`,
+    );
+  }
+
+  /**
+   * The signed-in Student's own grades in their own Section, or null on 404
+   * `CLASSROOM_NOT_FOUND`. Throws ApiError on any other failure.
+   */
+  getGrades(
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+  ): Promise<Grades | null> {
+    return this.getJsonOrNull<Grades>(
+      `/classrooms/${classroomId}/sections/${sectionNumber}/grades`,
     );
   }
 

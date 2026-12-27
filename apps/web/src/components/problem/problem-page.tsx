@@ -9,14 +9,12 @@ import {
   LockIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { PageBreadcrumb } from '@/components/common/page-breadcrumb';
 import { ProblemRules } from '@/components/problem/problem-rules';
 import { ProblemStatement } from '@/components/problem/problem-statement';
 import { SubmissionRows } from '@/components/problem/submission-rows';
 import { SubmitCard } from '@/components/problem/submit-card';
 import { TestcaseList } from '@/components/problem/testcase-list';
 import type { Problem, SubmissionItem } from '@/lib/problems';
-import { getSectionPath } from '@/lib/section-path';
 
 /**
  * The Problem page: the statement and test cases on the left; submitting, the
@@ -39,22 +37,8 @@ export function ProblemPage({
   const lateTime =
     problem.lateAfter === null ? null : formatLateTime(problem.lateAfter, now);
   return (
-    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-3 pb-6 md:p-5">
+    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-4 pb-6 md:px-5 md:pb-5">
       <div className="@container flex flex-col gap-4">
-        <PageBreadcrumb
-          items={[
-            { label: 'Classrooms', href: '/classrooms' },
-            {
-              label: problem.classroom.name,
-              href: getSectionPath(problem.classroom, 'overview'),
-            },
-            {
-              label: 'Problems',
-              href: getSectionPath(problem.classroom, 'problems'),
-            },
-          ]}
-        />
-
         {problem.submitStatus === SUBMIT_STATUS.CLASSROOM_CLOSED && (
           <Alert
             role="status"

@@ -107,12 +107,42 @@ function blankQuotedSeparators(command, isPowerShell) {
   );
 }
 
-/** Whether the command runs a script that writes a TypeScript file. */
-function isRewritingByScript(command) {
-  return (
-    TS_FILE_PATTERN.test(command) &&
-    SCRIPT_RUN_PATTERN.test(command) &&
-    SCRIPT_WRITE_PATTERN.test(command)
+/**
+ * The command's statements. `text` is a statement as written, with its heredoc; `code` has each heredoc and quoted
+ * string swapped for a placeholder, so what they contain neither splits a statement nor looks like a command.
+ */
+function splitStatements(command, isPowerShell) {
+  const held = [];
+  const hold = (data) => `\0${held.push(data) - 1}\0`;
+  const code = isPowerShell
+    ? command
+        .replace(POWERSHELL_HERE_STRING_PATTERN, hold)
+        .replace(POWERSHELL_QUOTED_PATTERN, hold)
+    : command
+        .replace(BASH_HEREDOC_PATTERN, hold)
+        .replace(BASH_QUOTED_PATTERN, hold);
+  const restore = (text) =>
+    text.replace(/\0(\d+)\0/g, (_, index) => restore(held[index]));
+  return code
+    .split(/[;\n]|&&|\|\|/)
+    .map((statement) => ({ code: statement, text: restore(statement) }));
+}
+
+/** `F=src/a.ts`, `$f = 'src/a.ts'`: a later script may write the path it holds. */
+const ASSIGNMENT_PATTERN = /^\s*(?:export\s+|\$)?\w+\s*=/;
+
+/** Whether the command runs a script that writes a TypeScript file. Judged per statement: a later `grep x src/a.ts` says nothing about what the script writes. */
+function isRewritingByScript(command, isPowerShell) {
+  const statements = splitStatements(command, isPowerShell);
+  const assignments = statements
+    .filter(({ code }) => ASSIGNMENT_PATTERN.test(code))
+    .map(({ text }) => text)
+    .join('\n');
+  return statements.some(
+    ({ code, text }) =>
+      SCRIPT_RUN_PATTERN.test(code) &&
+      SCRIPT_WRITE_PATTERN.test(text) &&
+      TS_FILE_PATTERN.test(`${text}\n${assignments}`),
   );
 }
 
@@ -145,7 +175,7 @@ const writeCheckedCommand = blankQuotedSeparators(
 );
 if (
   WRITE_PATTERNS.some((pattern) => pattern.test(writeCheckedCommand)) ||
-  isRewritingByScript(command)
+  isRewritingByScript(command, toolName === 'PowerShell')
 ) {
   block(
     'Edit .ts/.tsx files with the Edit tool (replace_all for a rename) and create them with Write. ' +

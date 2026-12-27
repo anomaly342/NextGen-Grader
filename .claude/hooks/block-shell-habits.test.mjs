@@ -29,6 +29,22 @@ const REFUSED = [
   ['git restore --staged', 'git restore --staged GLOSSARY.md'],
   ['git checkout -- path', 'git checkout -- src/x.ts'],
   ['git checkout .', 'git checkout .'],
+  [
+    'a Python heredoc that writes a .ts file',
+    "python - <<'E'\nopen('src/a.ts','w').write('x')\nE",
+  ],
+  [
+    'a Node one-liner that writes a .ts file',
+    `(cd apps/api && node -e "const fs = require('fs'); fs.writeFileSync('a.ts', 'x')")`,
+  ],
+  [
+    'a script that gets the .ts path as an argument',
+    "python - src/a.ts <<'E'\nimport sys\nopen(sys.argv[1], 'w').write('x')\nE",
+  ],
+  [
+    'a script that gets the .ts path from a shell variable',
+    `F=src/a.ts; node -e "require('fs').writeFileSync(process.argv[1], 'x')" "$F"`,
+  ],
 ];
 
 const LET_THROUGH = [
@@ -50,6 +66,14 @@ const LET_THROUGH = [
     'git commit -m "docs: never git reset"',
   ],
   ['grep for git reset', 'grep -n "git reset" .claude/hooks/x.mjs'],
+  [
+    'a script that writes a .mjs file, then a grep of a .ts file',
+    "python - <<'E'\nopen('a.mjs','w').write('x')\nE\ngrep -n x src/a.ts",
+  ],
+  [
+    'a heredoc whose text names a .ts file and a write, then a script run',
+    "cat > a.mjs <<'E'\nconst sample = \"open('b.ts','w')\";\nE\nnode a.mjs",
+  ],
 ];
 
 for (const [name, command] of REFUSED) {

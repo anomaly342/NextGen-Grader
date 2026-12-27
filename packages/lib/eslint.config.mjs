@@ -5,6 +5,7 @@ import {
   DOUBLE_ARROW,
   ERROR_CODE_COMPARISON,
   PRISMA_ENUM_LITERAL,
+  REPO_PLUGIN,
 } from '../../eslint.shared.mjs';
 
 export default tseslint.config(
@@ -18,7 +19,11 @@ export default tseslint.config(
         tsconfigRootDir: import.meta.dirname,
       },
     },
-    rules: { '@typescript-eslint/no-deprecated': 'error' },
+    plugins: { repo: REPO_PLUGIN },
+    rules: {
+      'repo/no-repeated-filter': 'error',
+      '@typescript-eslint/no-deprecated': 'error',
+    },
   },
   {
     // Tests compare against known-good literals on purpose (CODING_STANDARDS.md).

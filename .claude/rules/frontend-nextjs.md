@@ -26,10 +26,16 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   On `/classrooms/<id>`, `…/sections/<n>` and `…/sections/<n>/<tab>` it also keeps a Student on their own Section, on
   that tab (Overview when none), with one `GET /classrooms/:id/my-section`; when that fails it rewrites to the Section
   route, which shows not-found or the error page. The Section layout loads only the frame (`GET /classrooms/:id`); each
-  tab's page loads its own data (Overview, People and Problems share the layout's `GET /classrooms/:id` through
-  `'use cache: private'`, and People also calls `GET /classrooms/:id/teachers` and
-  `GET /classrooms/:id/sections/:n/students`; Problems calls `GET /classrooms/:id/sections/:n/problems`), so a tab click
-  loads that tab only. Hide the Practice tab when the Classroom is all-mandatory.
+  tab's page loads its own data (every tab shares the layout's `GET /classrooms/:id` through `'use cache: private'`, and
+  People also calls `GET /classrooms/:id/teachers` and `GET /classrooms/:id/sections/:n/students`; Problems calls
+  `GET /classrooms/:id/sections/:n/problems` and Grades `GET /classrooms/:id/sections/:n/grades`), so a tab click loads
+  that tab only. Hide the Practice tab when the Classroom is all-mandatory.
+- The breadcrumb is a slot of the main layout, `src/app/(main)/@breadcrumb`, not part of a page. Every page in `(main)`
+  needs its route there too, returning null for no breadcrumb. No top-level catch-all or `default.tsx` instead: a
+  catch-all also matches `/login`, which then answers 404 in `next dev`. A slot shares the page's API request through
+  `'use cache: private'` and returns null when it fails. Every route there passes its own crumbs to the one generic
+  `PageBreadcrumb`, which keeps the previous page's shared crumbs on screen while they load; never make a breadcrumb
+  component for one area. An error or not-found page renders `HideBreadcrumb`.
 - The exam-room network does not route to the Classroom host. That filter is outside this repo.
 
 ## Data
@@ -102,9 +108,10 @@ Before reading a Claude Design link or checking a page by eye, read `docs/agents
 
 - White theme. Background `#f6f7f9`, surfaces `#ffffff`, ink `#161d2b`, muted `#5a6477`, brand `#2449b8`. Good
   `#16794a`, warning `#9a5b00`, bad `#b3332c`. Optional-problem accent `#d0612a` (`optional`, tint `optional-muted`
-  `#f6e3d8`), segmented-control track `toggle-track` `#f1f3f6`, row divider `divider` `#eef0f3`, empty-state icon circle
-  `icon-well` `#eef1f7`. Colours come from the tokens in `packages/ui/src/styles/globals.css`, not hex values in
-  classes; a new colour gets a token there.
+  `#f6e3d8`), segmented-control track `toggle-track` `#f1f3f6`, row divider `divider` `#eef0f3`, a grouped table's
+  `divider-total` `#d5dae2`, `divider-group` `#b8c0cc` and `group-row` `#f8f9fb`, empty-state icon circle `icon-well`
+  `#eef1f7`. Colours come from the tokens in `packages/ui/src/styles/globals.css`, not hex values in classes; a new
+  colour gets a token there.
 - Styles for tags we do not render ourselves (Markdown output) go under one named class in `src/app/globals.css`
   (`.statement-markdown`), never in a `.css` file beside a component _(checked)_.
 - Font: IBM Plex Sans for UI (IBM Plex Sans Thai for Thai text), JetBrains Mono for code and join codes.

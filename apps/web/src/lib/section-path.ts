@@ -1,7 +1,12 @@
 import type { ModelRow } from '@repo/prisma';
 
 /** The tabs of the Section page in order, each its own route under the Section. The proxy's URL pattern is built from it. */
-export const SECTION_TABS = ['overview', 'problems', 'people'] as const;
+export const SECTION_TABS = [
+  'overview',
+  'problems',
+  'grades',
+  'people',
+] as const;
 
 /** One of `SECTION_TABS`. */
 export type SectionTab = (typeof SECTION_TABS)[number];

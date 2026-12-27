@@ -24,6 +24,8 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 ### Types and data
 
 - Every function declares its parameter and return types; a shape used twice gets a named type.
+- Make impossible states unrepresentable. Flags that together describe one state are one enum (`GRADE_STATUS`); fields
+  that are null together are one nullable object (`optional: { points, target, share } | null`).
 - Wrap a primitive that stands for a domain concept in its own type.
 - A type mirroring a Prisma model derives from `ModelRow<'Model'>` (`ModelRow<'User'>['id']`,
   `Pick`/`Omit<ModelRow<'User'>, …>`), imported from `@repo/prisma` where it's used. Keep the column's name.

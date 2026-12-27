@@ -17,14 +17,13 @@ const TESTCASE_ROWS = 5;
 /** Placeholder for the Problem page: its title, the statement card and the two cards beside it, sized as designed. */
 export function ProblemSkeleton() {
   return (
-    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-3 pb-6 md:p-5">
+    <main className="mx-auto w-full max-w-350 flex-1 px-3 pt-4 pb-6 md:px-5 md:pb-5">
       <div
         role="status"
         aria-label="Loading this Problem"
         className="@container flex flex-col gap-4 **:data-[slot=skeleton]:rounded-[6px] **:data-[slot=skeleton]:motion-reduce:animate-none"
       >
         <div className="flex flex-col gap-3 p-1">
-          <Skeleton className="bg-border h-3 w-65 max-w-full" />
           <Skeleton className="bg-border h-6.5 w-[min(420px,85%)]" />
           <Skeleton className="bg-border h-3 w-60 max-w-full" />
         </div>

@@ -37,12 +37,20 @@ import type {
   ProblemsDto,
   ProblemTestcaseDto,
 } from './dto';
-import type { LateRules, StudentAssignment } from './interfaces';
+import type {
+  LateRules,
+  ScoredAssignment,
+  StudentAssignment,
+} from './interfaces';
 import {
   IN_PROGRESS_STATUSES,
   IN_PROGRESS_UNIQUE_INDEX,
   STATEMENTS_FOLDER,
 } from './problems.constants';
+import {
+  GRADE_STATUS,
+  type GradeStatus,
+} from '@repo/lib/classroom/grade-status';
 import type { ProblemProgress } from '@repo/lib/classroom/problem-progress';
 import {
   SUBMIT_STATUS,
@@ -248,12 +256,15 @@ export class ProblemsService {
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<ProblemsDto> {
-    const [classroom, items] = await Promise.all([
+    const [classroom, assignments] = await Promise.all([
       this.prismaService.Classroom.where({ id: classroomId })
         .select('gradingMode', 'optionalTarget')
         .first(),
       this.findScoredAssignments(userId, classroomId, sectionNumber),
     ]);
+    const items = assignments
+      .filter(({ status }) => status !== GRADE_STATUS.NOT_OPEN)
+      .map(({ status: _status, ...item }) => item);
     // The guard found the Classroom; a delete since then leaves an empty list.
     const { gradingMode, optionalTarget } = classroom!;
     return {
@@ -262,6 +273,100 @@ export class ProblemsService {
       optionalPoints: this.getOptionalPoints(items, optionalTarget),
       items,
     };
+  }
+
+  /**
+   * Every assignment of the Section, opened or not (a caller must not show a
+   * Student the title or id of one that is not), Mandatory first, then
+   * Optional, each in the Teacher's order, with `userId`'s Best score and
+   * progress.
+   */
+  async findScoredAssignments(
+    userId: ModelRow<'User'>['id'],
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+  ): Promise<ScoredAssignment[]> {
+    const now = this.clockService.now();
+    const assignments = await this.prismaService.SectionProblem.select(
+      'problemId',
+      'problemKind',
+      'position',
+      'opensAt',
+      'lateAfter',
+      'allowLateSubmissions',
+      'latePenaltyPct',
+    )
+      .where((sectionProblem, { fns }) =>
+        fns.and(
+          sectionProblem.classroomId.eq(classroomId),
+          sectionProblem.section.some(({ number }) => number.eq(sectionNumber)),
+        ),
+      )
+      .include('problem', (problem) =>
+        problem
+          .select('title', 'maxScore')
+          .include('submissions', (submissions) =>
+            submissions
+              .select('createdAt', 'rawScore')
+              .where((submission, { fns }) =>
+                fns.and(
+                  submission.userId.eq(userId),
+                  // Tries only: Compile errors and Judge errors never reach DONE.
+                  submission.status.eq(SubmissionStatus.DONE),
+                ),
+              )
+              .include('results', (results) =>
+                results.combine({
+                  total: results.count(),
+                  notAccepted: results
+                    .where((result) => result.verdict.neq(Verdict.ACCEPTED))
+                    .count(),
+                }),
+              ),
+          ),
+      )
+      .orderBy([
+        // Stored as text: MANDATORY sorts before OPTIONAL.
+        (sectionProblem) => sectionProblem.problemKind.asc(),
+        (sectionProblem) => sectionProblem.position.asc(),
+      ])
+      .all();
+    return assignments.map((assignment) => {
+      // A required foreign key; the ORM types every N:1 include as nullable.
+      const problem = assignment.problem!;
+      const tryOutcomes = problem.submissions.map((submission) =>
+        this.getTryOutcome(assignment, submission),
+      );
+      const isSolved = tryOutcomes.some((tryOutcome) => tryOutcome.isPassed);
+      const bestScore =
+        tryOutcomes.length === 0
+          ? null
+          : Math.max(...tryOutcomes.map((tryOutcome) => tryOutcome.score));
+      const bestTries = tryOutcomes.filter(({ score }) => score === bestScore);
+      const isSolvedLate =
+        isSolved &&
+        tryOutcomes.every(
+          (tryOutcome) => !tryOutcome.isPassed || tryOutcome.isLateWhileClosed,
+        );
+      const progress = this.getProgress(isSolved, bestScore);
+      return {
+        problemId: assignment.problemId,
+        problemKind: assignment.problemKind,
+        position: assignment.position,
+        title: problem.title,
+        lateAfter: assignment.lateAfter,
+        maxScore: problem.maxScore,
+        bestScore,
+        progress,
+        isSolvedLate,
+        status: this.getGradeStatus({
+          isOpened: assignment.opensAt <= now,
+          isSolvedLate,
+          progress,
+          bestTries,
+        }),
+      };
+    });
   }
 
   /** Whether a Submission is taken at `now`, whatever the file; a closed Classroom comes before the late time. */
@@ -354,89 +459,6 @@ export class ProblemsService {
   }
 
   /**
-   * The opened assignments of the Section, Mandatory first, then Optional,
-   * each in the Teacher's order, with `userId`'s Best score and progress.
-   */
-  private async findScoredAssignments(
-    userId: ModelRow<'User'>['id'],
-    classroomId: ModelRow<'Classroom'>['id'],
-    sectionNumber: ModelRow<'Section'>['number'],
-  ): Promise<ProblemItemDto[]> {
-    const assignments = await this.prismaService.SectionProblem.select(
-      'problemId',
-      'problemKind',
-      'position',
-      'lateAfter',
-      'allowLateSubmissions',
-      'latePenaltyPct',
-    )
-      .where((sectionProblem, { fns }) =>
-        fns.and(
-          sectionProblem.classroomId.eq(classroomId),
-          sectionProblem.section.some(({ number }) => number.eq(sectionNumber)),
-          sectionProblem.opensAt.lte(this.clockService.now()),
-        ),
-      )
-      .include('problem', (problem) =>
-        problem
-          .select('title', 'maxScore')
-          .include('submissions', (submissions) =>
-            submissions
-              .select('createdAt', 'rawScore')
-              .where((submission, { fns }) =>
-                fns.and(
-                  submission.userId.eq(userId),
-                  // Tries only: Compile errors and Judge errors never reach DONE.
-                  submission.status.eq(SubmissionStatus.DONE),
-                ),
-              )
-              .include('results', (results) =>
-                results.combine({
-                  total: results.count(),
-                  notAccepted: results
-                    .where((result) => result.verdict.neq(Verdict.ACCEPTED))
-                    .count(),
-                }),
-              ),
-          ),
-      )
-      .orderBy((sectionProblem) => sectionProblem.position.asc())
-      .all();
-    const items = assignments.map((assignment) => {
-      // A required foreign key; the ORM types every N:1 include as nullable.
-      const problem = assignment.problem!;
-      const tryOutcomes = problem.submissions.map((submission) =>
-        this.getTryOutcome(assignment, submission),
-      );
-      const isSolved = tryOutcomes.some((tryOutcome) => tryOutcome.isPassed);
-      const bestScore =
-        tryOutcomes.length === 0
-          ? null
-          : Math.max(...tryOutcomes.map((tryOutcome) => tryOutcome.score));
-      return {
-        problemId: assignment.problemId,
-        problemKind: assignment.problemKind,
-        position: assignment.position,
-        title: problem.title,
-        lateAfter: assignment.lateAfter,
-        maxScore: problem.maxScore,
-        bestScore,
-        progress: this.getProgress(isSolved, bestScore),
-        isSolvedLate:
-          isSolved &&
-          tryOutcomes.every(
-            (tryOutcome) =>
-              !tryOutcome.isPassed || tryOutcome.isLateWhileClosed,
-          ),
-      };
-    });
-    return [
-      ...items.filter((item) => item.problemKind === ProblemKind.MANDATORY),
-      ...items.filter((item) => item.problemKind === ProblemKind.OPTIONAL),
-    ];
-  }
-
-  /**
    * One Try under the assignment's late rules as they are now. Late: sent
    * after the late time (none = never late); a late Try takes the late penalty,
    * or scores 0 while late Submissions are closed. Passed: at least one Result,
@@ -447,14 +469,19 @@ export class ProblemsService {
     submission: Pick<ModelRow<'Submission'>, 'createdAt' | 'rawScore'> & {
       results: { total: number; notAccepted: number };
     },
-  ): { score: number; isLateWhileClosed: boolean; isPassed: boolean } {
+  ): {
+    score: number;
+    isLate: boolean;
+    isLateWhileClosed: boolean;
+    isPassed: boolean;
+  } {
     const { createdAt, rawScore, results } = submission;
+    const isLate = this.isLate(assignment.lateAfter, createdAt);
     return {
       // A DONE Submission always has its raw score.
       score: this.applyLateRules(assignment, createdAt, rawScore ?? 0),
-      isLateWhileClosed:
-        !assignment.allowLateSubmissions &&
-        this.isLate(assignment.lateAfter, createdAt),
+      isLate,
+      isLateWhileClosed: isLate && !assignment.allowLateSubmissions,
       isPassed: results.total > 0 && results.notAccepted === 0,
     };
   }
@@ -480,6 +507,32 @@ export class ProblemsService {
       .filter((item) => item.problemKind === ProblemKind.OPTIONAL)
       .reduce((sum, item) => sum + (item.bestScore ?? 0), 0);
     return Math.min(total, optionalTarget);
+  }
+
+  /** The first `GRADE_STATUS` that applies; `bestTries` are the Tries that reach the Best score. */
+  private getGradeStatus({
+    isOpened,
+    isSolvedLate,
+    progress,
+    bestTries,
+  }: {
+    readonly isOpened: boolean;
+    readonly isSolvedLate: boolean;
+    readonly progress: ProblemProgress;
+    readonly bestTries: readonly {
+      readonly isLate: boolean;
+      readonly isLateWhileClosed: boolean;
+    }[];
+  }): GradeStatus {
+    if (!isOpened) return GRADE_STATUS.NOT_OPEN;
+    if (isSolvedLate) return GRADE_STATUS.SOLVED_LATE;
+    // Such a Try scores 0, so the Best score is 0, even beside an on-time 0.
+    if (bestTries.some((bestTry) => bestTry.isLateWhileClosed)) {
+      return GRADE_STATUS.LATE_NOT_COUNTED;
+    }
+    const isBestScoreLate =
+      bestTries.length > 0 && bestTries.every((bestTry) => bestTry.isLate);
+    return isBestScoreLate ? GRADE_STATUS.LATE_COUNTED : progress;
   }
 
   /** Solved, Tried (a Best score means at least one Try) or Not tried. */

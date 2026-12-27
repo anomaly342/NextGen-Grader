@@ -7,6 +7,10 @@ import type {
 } from './submission.ts';
 import { isWaitingForJudge } from './submission-progress.ts';
 
+/** Why late work has no points once late Submissions are closed for the Problem. */
+export const LATE_CLOSED_MESSAGE =
+  'Late Submissions are closed for this Problem, so late work scores 0.';
+
 /** What the sentence depends on. */
 type DescribedSubmission = Pick<
   Submission,
@@ -55,7 +59,7 @@ function getDoneMessage({
   testcases,
 }: DescribedSubmission): string {
   if (isLate && !allowLateSubmissions) {
-    return 'Late Submissions are closed for this Problem, so late work scores 0.';
+    return LATE_CLOSED_MESSAGE;
   }
   const acceptedCount = testcases.filter(
     ({ result }) => result?.verdict === Verdict.ACCEPTED,
@@ -68,21 +72,21 @@ function getDoneMessage({
   return `${accepted}, for ${formatPoints(rawScore ?? 0)} pts. It was sent late, so ${latePenaltyPct}% is taken off.`;
 }
 
-/** Which test cases have no Result, and who can do something about it. */
+/** Which test cases have no Result. */
 function getJudgeErrorMessage(
   testcases: DescribedSubmission['testcases'],
 ): string {
   const missing = testcases.filter(({ result }) => result === null);
   const names = missing.map(({ position }) => `#${position}`);
   if (missing.length === 0 || missing.length === testcases.length) {
-    return "Your Submission couldn't be judged. Not your fault, your Teacher can rerun it.";
+    return "Your Submission couldn't be judged.";
   }
   if (missing.length === 1) {
-    return `Test case ${names[0]} couldn't be judged. Not your fault, your Teacher can rerun it.`;
+    return `Test case ${names[0]} couldn't be judged.`;
   }
   const subject =
     missing.length > MAX_NAMED_TESTCASES
       ? `${missing.length} test cases`
       : `Test cases ${LIST_FORMAT.format(names)}`;
-  return `${subject} couldn't be judged. Not your fault, your Teacher can rerun them.`;
+  return `${subject} couldn't be judged.`;
 }

@@ -27,6 +27,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-divider: var(--divider);
+  --color-divider-total: var(--divider-total);
+  --color-divider-group: var(--divider-group);
+  --color-group-row: var(--group-row);
   --color-icon-well: var(--icon-well);
   --color-warning-muted: var(--warning-muted);
   --color-destructive-muted: var(--destructive-muted);
@@ -36,6 +39,7 @@
   --color-badge-foreground: var(--badge-foreground);
   --shadow-card:
     0 1px 2px rgb(22 29 43 / 0.06), 0 6px 18px rgb(22 29 43 / 0.05);
+  --shadow-tooltip: 0 8px 24px rgb(22 29 43 / 0.2);
   --shadow-upload:
     0 2px 4px rgb(36 73 184 / 0.06), 0 12px 32px rgb(36 73 184 / 0.12);
   --color-toggle-track: var(--toggle-track);
@@ -92,6 +96,10 @@
   --toggle-track: #f1f3f6;
   /* Between list rows; lighter than --border. */
   --divider: #eef0f3;
+  /* In a table with groups: above a group's total, around a group's heading row, and behind that row. */
+  --divider-total: #d5dae2;
+  --divider-group: #b8c0cc;
+  --group-row: #f8f9fb;
   /* The circle behind an empty state's icon. */
   --icon-well: #eef1f7;
   /* Light tints behind a warning (notice, "late" pill) and an error icon. */
@@ -142,6 +150,9 @@
   --optional-muted: oklch(0.269 0 0);
   --toggle-track: oklch(0.269 0 0);
   --divider: oklch(1 0 0 / 10%);
+  --divider-total: oklch(1 0 0 / 15%);
+  --divider-group: oklch(1 0 0 / 25%);
+  --group-row: oklch(0.269 0 0);
   --icon-well: oklch(0.269 0 0);
   --warning-muted: oklch(0.269 0 0);
   --destructive-muted: oklch(0.269 0 0);

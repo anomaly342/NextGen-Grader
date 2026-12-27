@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import { PageBreadcrumb } from '@/components/common/page-breadcrumb';
 import { SubmissionRows } from '@/components/problem/submission-rows';
-import { getSectionPath } from '@/lib/section-path';
 import { getStudentProblem } from '@/lib/student-problem';
 
 export const metadata: Metadata = {
@@ -17,21 +15,7 @@ export default async function ProblemSubmissionsRoute({
   const { problemId } = await params;
   const { problem, submissions } = await getStudentProblem(problemId);
   return (
-    <main className="mx-auto flex w-full max-w-350 flex-1 flex-col gap-4 px-3 pt-3 pb-6 md:p-5">
-      <PageBreadcrumb
-        items={[
-          { label: 'Classrooms', href: '/classrooms' },
-          {
-            label: problem.classroom.name,
-            href: getSectionPath(problem.classroom, 'overview'),
-          },
-          {
-            label: 'Problems',
-            href: getSectionPath(problem.classroom, 'problems'),
-          },
-          { label: problem.title, href: `/problems/${problem.id}` },
-        ]}
-      />
+    <main className="mx-auto flex w-full max-w-350 flex-1 flex-col gap-4 px-3 pt-4 pb-6 md:px-5 md:pb-5">
       <h1 className="px-1 text-2xl leading-tight font-medium tracking-[-0.01em] md:text-[28px]">
         My Submissions
       </h1>
