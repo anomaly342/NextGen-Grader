@@ -785,7 +785,7 @@ describe('Problems (e2e)', () => {
       expect(new TextDecoder().decode(actualBytes)).toBe(inputSource);
       const actualJobs = await e2e.app
         .get<Queue<JudgeJobData>>(getQueueToken(JUDGE_QUEUE_NAME))
-        .getWaiting();
+        .getPrioritized();
       expect(actualJobs.map(({ data }) => data)).toEqual([
         { submissionId: actualBody.id },
       ]);

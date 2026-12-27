@@ -7,7 +7,7 @@
 // script only queues and watches. Each Submission belongs to a different Student of the seeded large Classroom, since a
 // Student may have only one in progress. The script deletes its Submissions when it ends.
 import { parseArgs } from 'node:util';
-import { Queue } from 'bullmq';
+import { PRIORITY_LIMIT, Queue } from 'bullmq';
 import {
   db,
   Language,
@@ -16,7 +16,11 @@ import {
   type ModelRow,
 } from '@repo/prisma';
 import { MS_PER_SECOND } from '@/cms/cms.constants';
-import { JUDGE_JOB_NAME, JUDGE_QUEUE_NAME } from '@/judge/judge.constants';
+import {
+  JUDGE_JOB_NAME,
+  JUDGE_JOB_OPTIONS,
+  JUDGE_QUEUE_NAME,
+} from '@/judge/judge.constants';
 import type { JudgeJobData } from '@/judge/interfaces';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaModule } from '@/prisma/prisma.module';
@@ -297,9 +301,9 @@ async function queueSubmissions(
       name: JUDGE_JOB_NAME,
       data: { submissionId: id },
       opts: {
+        ...JUDGE_JOB_OPTIONS,
         jobId: `submission-${id}`,
-        removeOnComplete: true,
-        removeOnFail: true,
+        priority: ((id - 1) % PRIORITY_LIMIT) + 1,
       },
     })),
   );
@@ -325,9 +329,13 @@ async function watchSubmissions(
     const isFinished = finished === submissions.length;
     if (elapsedMs >= nextPrintMs || isFinished) {
       nextPrintMs = elapsedMs + QUEUE_PRINT_INTERVAL_MS;
-      const { waiting, active } = await queue.getJobCounts('waiting', 'active');
+      // BullMQ counts a waiting job that has a priority as `prioritized`.
+      const { prioritized, active } = await queue.getJobCounts(
+        'prioritized',
+        'active',
+      );
       console.log(
-        `${formatSeconds(elapsedMs)}  ${String(waiting).padStart(7)}  ${String(active).padStart(12)}  ` +
+        `${formatSeconds(elapsedMs)}  ${String(prioritized).padStart(7)}  ${String(active).padStart(12)}  ` +
           String(finished).padStart(8),
       );
       // An API without JUDGE_VMS counts as a queue worker, so main's check lets it through.

@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
-import type { Queue } from 'bullmq';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { PRIORITY_LIMIT, type Queue } from 'bullmq';
 import {
   SUBMISSION_EVENT,
   type SubmissionResultEvent,
@@ -10,6 +11,7 @@ import { db, SubmissionStatus, Verdict, type ModelRow } from '@repo/prisma';
 import { getPoints } from '@/common/utils/get-points.util';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
+import { IN_PROGRESS_STATUSES } from '@/problems/problems.constants';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
 import type { SubmissionResultDto } from '@/submissions/dto';
 import { MAX_SHOWN_TEXT_BYTES } from '@/submissions/submissions.constants';
@@ -21,12 +23,14 @@ import type {
   CmsJobFields,
 } from '@/cms/interfaces';
 import { JudgeConfigService } from './config/config.service';
+import { WorkersError } from './workers/workers-error.class';
 import { WorkersService } from './workers/workers.service';
 import {
   COMPILATION_REPLY_TIMEOUT_MS,
   EVALUATION_REPLY_MARGIN_MS,
   EVALUATION_REPLY_TIME_LIMIT_FACTOR,
   JUDGE_JOB_NAME,
+  JUDGE_JOB_OPTIONS,
   JUDGE_QUEUE_NAME,
 } from './judge.constants';
 import type { JudgeJobData, SubmissionToJudge } from './interfaces';
@@ -54,30 +58,57 @@ export class JudgeService {
     private readonly socketsGateway: SocketsGateway,
   ) {}
 
-  /** Queues a `QUEUED` Submission for judging, behind those queued before it. */
+  /**
+   * Queues a Submission in progress for judging, before every newer one still
+   * waiting: its priority is its id, starting again from 1 after the largest
+   * priority BullMQ takes.
+   */
   async enqueue(submissionId: ModelRow<'Submission'>['id']): Promise<void> {
     await this.queue.add(
       JUDGE_JOB_NAME,
       { submissionId },
       {
+        ...JUDGE_JOB_OPTIONS,
         jobId: `submission-${submissionId}`,
-        removeOnComplete: true,
-        removeOnFail: true,
+        priority: ((submissionId - 1) % PRIORITY_LIMIT) + 1,
       },
     );
   }
 
-  /** Judges one Submission; any failure leaves it a Judge error. */
-  async judge(submissionId: ModelRow<'Submission'>['id']): Promise<void> {
-    const submission = await this.findSubmission(submissionId);
-    if (!submission) return;
+  /**
+   * Queues every Submission in progress again, so that one whose job was lost
+   * is still judged. BullMQ ignores those that still have their job, which
+   * makes this safe to run on every API instance. A run that an outage holds
+   * up skips the next ones.
+   */
+  @Cron(CronExpression.EVERY_MINUTE, { waitForCompletion: true })
+  async enqueueInProgress(): Promise<void> {
+    const submissions = await this.prismaService.Submission.where(
+      (submission) => submission.status.in(IN_PROGRESS_STATUSES),
+    )
+      .select('id')
+      .all();
+    for (const { id } of submissions) await this.enqueue(id);
+  }
+
+  /**
+   * Judges one Submission from the start. It becomes a Judge error when the CMS
+   * Workers fail it, or when anything else fails on its last run; before that,
+   * the failure is thrown, so that BullMQ runs the job again.
+   */
+  async judge(
+    submissionId: ModelRow<'Submission'>['id'],
+    isLastRun: boolean,
+  ): Promise<void> {
     try {
-      await this.compileAndRun(submission);
+      const submission = await this.findSubmission(submissionId);
+      if (submission) await this.compileAndRun(submission);
     } catch (err) {
       this.logger.error(
         `Submission ${submissionId}: ${(err as Error).message}`,
       );
-      await this.saveStatus(submission, {
+      if (!isLastRun && !(err instanceof WorkersError)) throw err;
+      await this.saveStatus(submissionId, {
         status: SubmissionStatus.JUDGE_ERROR,
       });
     }
@@ -115,13 +146,14 @@ export class JudgeService {
     };
   }
 
-  /** The Submission with its Problem, language and test cases. */
+  /** The Submission with its Problem, language and test cases; null when it is finished or deleted. */
   private async findSubmission(
     submissionId: ModelRow<'Submission'>['id'],
   ): Promise<SubmissionToJudge | null> {
     const submission = await this.prismaService.Submission.where({
       id: submissionId,
     })
+      .where(({ status }) => status.in(IN_PROGRESS_STATUSES))
       .select('id', 'userId', 'sourceDigest')
       .include('problem', (problem) =>
         problem
@@ -158,13 +190,17 @@ export class JudgeService {
    */
   private async compileAndRun(submission: SubmissionToJudge): Promise<void> {
     const { id, sourceDigest, problem } = submission;
-    // A rerun of a job (a crashed API instance) starts over.
-    await db.transaction(async (tx) => {
+    // A run after a failure or an API crash starts over.
+    const isStarted = await db.transaction(async (tx) => {
+      const updated = await tx.orm.public.Submission.where({ id })
+        .where(({ status }) => status.in(IN_PROGRESS_STATUSES))
+        .select('id')
+        .update({ status: SubmissionStatus.COMPILING });
+      if (!updated) return false;
       await tx.orm.public.Result.where({ submissionId: id }).deleteAll();
-      await tx.orm.public.Submission.where({ id }).update({
-        status: SubmissionStatus.COMPILING,
-      });
+      return true;
     });
+    if (!isStarted) return;
     this.pushStatus(submission, SubmissionStatus.COMPILING);
     const judging: SubmissionJudging = { submissionId: id, failures: 0 };
     const [compiled] =
@@ -179,22 +215,23 @@ export class JudgeService {
         judging,
       );
     if (!compiled.compilation_success) {
-      await this.saveStatus(submission, {
+      await this.saveStatus(id, {
         status: SubmissionStatus.COMPILE_ERROR,
         compilerMessage: this.cmsJobsService.readCompilerMessage(compiled),
       });
       return;
     }
-    await this.saveStatus(submission, {
+    const isStillInProgress = await this.saveStatus(id, {
       status: SubmissionStatus.JUDGING,
       testsVersion: problem.testsVersion,
     });
+    if (!isStillInProgress) return;
     const passedWeights = await this.runTestcases(
       submission,
       compiled.executables,
       judging,
     );
-    await this.saveStatus(submission, {
+    await this.saveStatus(id, {
       status: SubmissionStatus.DONE,
       rawScore: getPoints(
         problem.maxScore,
@@ -204,16 +241,25 @@ export class JudgeService {
     });
   }
 
-  /** Saves a new status, with any other `changes`, then tells the Student. */
+  /**
+   * Saves a new status, with any other `changes`, then tells the Student.
+   * Returns false, with nothing changed, when the Submission is finished or
+   * deleted.
+   */
   private async saveStatus(
-    submission: SubmissionToJudge,
+    submissionId: ModelRow<'Submission'>['id'],
     changes: Pick<ModelRow<'Submission'>, 'status'> &
       Partial<ModelRow<'Submission'>>,
-  ): Promise<void> {
-    await this.prismaService.Submission.where({ id: submission.id }).update(
-      changes,
-    );
+  ): Promise<boolean> {
+    const submission = await this.prismaService.Submission.where({
+      id: submissionId,
+    })
+      .where(({ status }) => status.in(IN_PROGRESS_STATUSES))
+      .select('id', 'userId')
+      .update(changes);
+    if (!submission) return false;
     this.pushStatus(submission, changes.status);
+    return true;
   }
 
   /** Tells the Student their Submission's new, already saved, status. */

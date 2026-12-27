@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { CredentialSetupGuard } from '@/common/guards/credential-setup.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { SessionMiddleware } from '@/common/middleware/session.middleware';
@@ -20,6 +21,7 @@ import { ClockModule } from './clock/clock.module';
 /** Root NestJS module; registers app-wide session middleware and guards. */
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     ClockModule,
     PrismaModule,
     RedisModule,

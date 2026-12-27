@@ -14,6 +14,7 @@ import type { E2eApp } from './support/interfaces';
 import { setUpProblem } from './support/set-up-problem.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInWithGoogle } from './support/sign-in-with-google.util';
+import { uploadSource } from './support/upload-source.util';
 
 /** An event's name and its payload. */
 type ReceivedEvent = [string, { status?: string; position?: number }];
@@ -70,18 +71,6 @@ describe('Submission events (e2e)', () => {
       });
     });
 
-  /** Uploads a source file and returns the new Submission's id. */
-  const upload = async (
-    student: TestAgent,
-    problemId: number,
-  ): Promise<number> => {
-    const { body } = (await student
-      .post(`/api/problems/${problemId}/submissions`)
-      .attach('file', Buffer.from('int main() {}\n'), 'main.cpp')
-      .expect(201)) as { body: { id: number } };
-    return body.id;
-  };
-
   beforeAll(async () => {
     process.env['JUDGE_VMS'] = await fakeCmsWorker.listen();
     e2e = await createE2eApp();
@@ -131,7 +120,7 @@ describe('Submission events (e2e)', () => {
     await waitForConnect(inputSocket);
     const expectedDone = collectEvents(inputSocket);
     // When I upload a solution
-    const inputId = await upload(student, problemId);
+    const inputId = await uploadSource(student, problemId);
     const actualEvents = await expectedDone;
     // Then the statuses come in order, with every Result before the last one
     expect(actualEvents.map(([name, { status }]) => status ?? name)).toEqual([
@@ -190,7 +179,7 @@ describe('Submission events (e2e)', () => {
     otherSocket.onAny((name: string) => actualEventNames.push(name));
     // When my Submission is judged to the end
     const expectedDone = collectEvents(mySocket);
-    await upload(student, problemId);
+    await uploadSource(student, problemId);
     await expectedDone;
     // Then the first event the other Student ever gets is one sent to them after it
     const expectedOwn = new Promise((resolve) =>

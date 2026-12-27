@@ -199,5 +199,12 @@ _Avoid_: Attempt
 Problem, not to an Enrollment: it outlives a removal, and its score comes back if the User rejoins. An exam Submission
 belongs to an Examinee. _Avoid_: Upload, attempt
 
+**Submission in progress**: A Submission waiting to be judged or being judged (`QUEUED`, `COMPILING`, `JUDGING`). A User
+has at most one, across all their Classrooms, and cannot send another until it is a Finished Submission. _Avoid_:
+Pending, active, running
+
+**Finished Submission**: A Submission whose judging has ended (`DONE`, `COMPILE_ERROR`, `JUDGE_ERROR`). It stays as it
+is unless a Teacher reruns it. _Avoid_: Completed, closed
+
 **Judge error**: A Submission the judge could not finish after its retries. It is not the User's fault, is not a Try,
 and a Teacher can rerun it. _Avoid_: System error, crash

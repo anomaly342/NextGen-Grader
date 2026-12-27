@@ -16,7 +16,8 @@ import type {
 /**
  * Stands in for a CMS Worker: speaks its RPC over TCP, but compiles every
  * source and accepts every test case, in 12 ms and 3277 KB, without running
- * anything. A Sample's output is the expected one, which is already stored.
+ * anything, unless `isBroken`. A Sample's output is the expected one, which is
+ * already stored.
  */
 export class FakeCmsWorker {
   private readonly server: Server = createServer((socket) => {
@@ -25,8 +26,11 @@ export class FakeCmsWorker {
   });
   private readonly sockets = new Set<Socket>();
 
+  /** Whether the sandbox fails every job from now on. */
+  isBroken = false;
+
   /** `replyDelayMs` keeps each status on screen for that long. */
-  constructor(private readonly replyDelayMs = 0) {}
+  constructor(public replyDelayMs = 0) {}
 
   /** Starts listening; resolves with the `JUDGE_VMS` value that names it. */
   async listen(): Promise<string> {
@@ -67,8 +71,9 @@ export class FakeCmsWorker {
     });
   }
 
-  /** `job` as a Worker returns it after a run that went well. */
+  /** `job` as a Worker returns it: after a run that went well, unless `isBroken`. */
   private run(job: CmsJob): CmsReturnedJob {
+    const success = !this.isBroken;
     const plus = {
       execution_time: 0.012,
       execution_wall_clock_time: 0.012,
@@ -76,11 +81,11 @@ export class FakeCmsWorker {
       exit_status: 'ok',
     } as const;
     if (job.type === 'compilation') {
-      return { ...job, success: true, compilation_success: true, plus };
+      return { ...job, success, compilation_success: true, plus };
     }
     return {
       ...job,
-      success: true,
+      success,
       outcome: '1.0',
       plus,
       user_output: job.get_output ? job.output : null,

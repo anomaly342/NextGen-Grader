@@ -1,11 +1,12 @@
-import { SubmissionStatus, type Verdict } from '@repo/prisma';
+import { SubmissionStatus, type ModelRow, type Verdict } from '@repo/prisma';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { E2eApp } from './interfaces';
 import { storeText } from './store-text.util';
 
 /**
  * A Submission written as the judge leaves it: `verdicts` are the test cases'
- * Results in order (none unless DONE), `rawScore` the score before late rules.
+ * Results in order (none by default), `rawScore` the score before late rules.
+ * Returns its id.
  */
 export async function createSubmission(
   e2e: E2eApp,
@@ -22,7 +23,7 @@ export async function createSubmission(
     rawScore: number | null;
     verdicts?: readonly Verdict[];
   },
-): Promise<void> {
+): Promise<ModelRow<'Submission'>['id']> {
   const prismaService = e2e.app.get(PrismaService);
   const submission = await prismaService.Submission.create({
     userId,
@@ -44,4 +45,5 @@ export async function createSubmission(
       memoryKb: 1024,
     });
   }
+  return submission.id;
 }

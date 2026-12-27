@@ -39,8 +39,16 @@ export class JudgeProcessor
     });
   }
 
-  /** Judges the job's Submission. */
-  async process(job: Job<JudgeJobData>): Promise<void> {
-    await this.judgeService.judge(job.data.submissionId);
+  /**
+   * Judges the job's Submission. BullMQ counts only failed runs in
+   * `attemptsMade`, not the restarts after an API crash.
+   */
+  async process({
+    data,
+    attemptsMade,
+    opts,
+  }: Job<JudgeJobData>): Promise<void> {
+    const isLastRun = attemptsMade + 1 >= (opts.attempts ?? 1);
+    await this.judgeService.judge(data.submissionId, isLastRun);
   }
 }

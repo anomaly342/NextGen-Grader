@@ -243,7 +243,7 @@ export class ProblemsService {
     try {
       await this.judgeService.enqueue(id);
     } catch (err) {
-      // Left QUEUED with no job, it would refuse the Student's uploads forever.
+      // The Student gets an error, so the Submission must not be judged later.
       await this.prismaService.Submission.where({ id }).delete();
       throw err;
     }

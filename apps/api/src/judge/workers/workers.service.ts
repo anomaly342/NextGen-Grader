@@ -10,6 +10,7 @@ import {
   REFUSED_WORKER_WAIT_MS,
   UNHEALTHY_AFTER_FAILURES,
 } from './workers.constants';
+import { WorkersError } from './workers-error.class';
 import type {
   SubmissionJudging,
   WaitingJobGroup,
@@ -46,8 +47,8 @@ export class WorkersService implements OnModuleDestroy {
    * Runs `jobs` as one job group on a Worker and resolves with the jobs as the
    * Worker returns them. It waits behind the groups of lower Submission ids.
    * A failure (a sandbox error, an RPC error, or no reply within `timeoutMs`)
-   * counts against `judging`; every group of the Submission rejects once its
-   * failures pass `MAX_JUDGE_RETRIES`.
+   * counts against `judging`; every group of the Submission rejects with a
+   * `WorkersError` once its failures pass `MAX_JUDGE_RETRIES`.
    */
   executeJobGroup<TJob extends CmsReturnedJob>(
     jobs: readonly CmsJob[],
@@ -132,7 +133,7 @@ export class WorkersService implements OnModuleDestroy {
     state.consecutiveFailures = 0;
     state.isBusy = false;
     if (this.isOutOfRetries(group.judging)) {
-      group.reject(new Error('Judge error: another job group failed'));
+      group.reject(new WorkersError('Judge error: another job group failed'));
     } else {
       group.resolve([...jobs]);
     }
@@ -145,7 +146,7 @@ export class WorkersService implements OnModuleDestroy {
    */
   private requeueRefused(group: WaitingJobGroup, state: WorkerState): void {
     if (this.isOutOfRetries(group.judging)) {
-      group.reject(new Error('Judge error: another job group failed'));
+      group.reject(new WorkersError('Judge error: another job group failed'));
     } else {
       this.waiting.unshift(group);
     }
@@ -176,7 +177,7 @@ export class WorkersService implements OnModuleDestroy {
     }
     group.judging.failures += 1;
     if (this.isOutOfRetries(group.judging)) {
-      const err = new Error(
+      const err = new WorkersError(
         `Judge error after ${MAX_JUDGE_RETRIES} retries: ${reason}`,
       );
       group.reject(err);
