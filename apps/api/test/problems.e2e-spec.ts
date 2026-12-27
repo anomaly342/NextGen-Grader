@@ -3,7 +3,6 @@ import {
   SubmissionStatus,
   TestcaseVisibility,
   Verdict,
-  type ModelRow,
 } from '@repo/prisma';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
@@ -16,9 +15,16 @@ import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { assignProblem } from './support/assign-problem.util';
 import { createClassroom } from './support/create-classroom.util';
+import { createProblem } from './support/create-problem.util';
+import { createSubmission } from './support/create-submission.util';
 import { createSection } from './support/create-section.util';
 import { createE2eApp } from './support/e2e-app.util';
-import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
+import {
+  AFTER_LATE,
+  BEFORE_LATE,
+  LATE_AFTER,
+  MINIMAL_CLASSROOM,
+} from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
@@ -26,11 +32,6 @@ import { setUpClassroom } from './support/set-up-classroom.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { storeStatementPdf } from './support/store-statement-pdf.util';
 import { storeText } from './support/store-text.util';
-
-/** A late time, and Submission times on either side of it. */
-const LATE_AFTER = new Date('2026-10-20T16:59:00.000Z');
-const BEFORE_LATE = new Date('2026-10-20T16:00:00.000Z');
-const AFTER_LATE = new Date('2026-10-21T03:00:00.000Z');
 
 describe('Problems (e2e)', () => {
   let e2e: E2eApp;
@@ -47,78 +48,6 @@ describe('Problems (e2e)', () => {
       .get(`/api/classrooms/${classroomId}/sections/${sectionNumber}/problems`)
       .expect(200)) as { body: ProblemsDto };
     return body;
-  };
-
-  /** A Problem in the Classroom's pool with two test cases of weight 1. */
-  const createProblem = async (
-    classroomId: number,
-    title: string,
-    maxScore = 100,
-  ): Promise<ModelRow<'Problem'>> => {
-    const problem = await prismaService.Problem.create({
-      classroomId,
-      title,
-      statement: 'Solve it.',
-      maxScore,
-    });
-    const digest = await fsObjectsService.store(
-      new TextEncoder().encode('1\n'),
-      'e2e data',
-    );
-    for (const position of [1, 2]) {
-      await prismaService.Testcase.create({
-        problemId: problem.id,
-        position,
-        inputDigest: digest,
-        outputDigest: digest,
-      });
-    }
-    return problem;
-  };
-
-  /**
-   * A Submission written as the judge leaves it: `verdicts` are the two test
-   * cases' Results (none unless DONE), `rawScore` the score before late rules.
-   */
-  const createSubmission = async (
-    userId: number,
-    problemId: number,
-    {
-      createdAt,
-      status = SubmissionStatus.DONE,
-      rawScore,
-      verdicts = [],
-    }: {
-      createdAt: Date;
-      status?: SubmissionStatus;
-      rawScore: number | null;
-      verdicts?: readonly Verdict[];
-    },
-  ): Promise<void> => {
-    const sourceDigest = await fsObjectsService.store(
-      new TextEncoder().encode(`// ${createdAt.toISOString()}\n`),
-      'e2e source',
-    );
-    const submission = await prismaService.Submission.create({
-      userId,
-      problemId,
-      sourceDigest,
-      status,
-      rawScore,
-      createdAt,
-    });
-    const testcases = await prismaService.Testcase.where({ problemId })
-      .orderBy((testcase) => testcase.position.asc())
-      .all();
-    for (const [i, verdict] of verdicts.entries()) {
-      await prismaService.Result.create({
-        submissionId: submission.id,
-        testcaseId: testcases[i].id,
-        verdict,
-        timeMs: 10,
-        memoryKb: 1024,
-      });
-    }
   };
 
   /** Uploads `source` to the Problem as `inputDevice`, as a file called `fileName`. */
@@ -157,7 +86,11 @@ describe('Problems (e2e)', () => {
     it('lists an opened Problem the Student has not tried, with the grading mode', async () => {
       // Given an all-Mandatory Classroom with one opened Problem in the Student's Section
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 1: Hello');
+      const inputProblem = await createProblem(
+        e2e,
+        classroomId,
+        'Lab 1: Hello',
+      );
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: new Date('2026-11-08T16:59:00.000Z'),
       });
@@ -188,14 +121,14 @@ describe('Problems (e2e)', () => {
       // Given three on-time Submissions that each failed a test case
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 2');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 2');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       for (const [hour, rawScore] of [
         [1, 20],
         [2, 50],
         [3, 0],
       ]) {
-        await createSubmission(studentId, inputProblem.id, {
+        await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: new Date(`2026-10-10T0${hour}:00:00.000Z`),
           rawScore,
           verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
@@ -213,14 +146,14 @@ describe('Problems (e2e)', () => {
       // Given a failed Try, then one that passed both test cases
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 3');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 3');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T01:00:00.000Z'),
         rawScore: 50,
         verdicts: [Verdict.ACCEPTED, Verdict.TIME_LIMIT],
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T02:00:00.000Z'),
         rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
@@ -237,9 +170,9 @@ describe('Problems (e2e)', () => {
       // Given a judged Submission whose Results are all gone (its test cases were deleted)
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 3b');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 3b');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T01:00:00.000Z'),
         rawScore: 0,
       });
@@ -255,14 +188,14 @@ describe('Problems (e2e)', () => {
       // Given only a Compile error and a Judge error
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 4');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 4');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T01:00:00.000Z'),
         status: SubmissionStatus.COMPILE_ERROR,
         rawScore: null,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T02:00:00.000Z'),
         status: SubmissionStatus.JUDGE_ERROR,
         rawScore: null,
@@ -280,13 +213,13 @@ describe('Problems (e2e)', () => {
       // Given a 20% late penalty, and a full-score Try after the late time
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 5');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 5');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: LATE_AFTER,
         allowLateSubmissions: true,
         latePenaltyPct: 20,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
         rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
@@ -307,13 +240,13 @@ describe('Problems (e2e)', () => {
       // Given late Submissions not allowed, and a partly passing Try after the late time
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 6');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 6');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: LATE_AFTER,
         allowLateSubmissions: false,
         latePenaltyPct: 20,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
         rawScore: 50,
         verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
@@ -330,17 +263,17 @@ describe('Problems (e2e)', () => {
       // Given late Submissions not allowed, a partial Try on time and a full Try after the late time
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 7');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 7');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: LATE_AFTER,
         allowLateSubmissions: false,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: BEFORE_LATE,
         rawScore: 50,
         verdicts: [Verdict.ACCEPTED, Verdict.RUNTIME_ERROR],
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
         rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
@@ -371,13 +304,14 @@ describe('Problems (e2e)', () => {
         ['Optional A', ProblemKind.OPTIONAL, 1],
         ['Mandatory A', ProblemKind.MANDATORY, 1],
       ] as const) {
-        const inputProblem = await createProblem(classroomId, title);
+        const inputProblem = await createProblem(e2e, classroomId, title);
         await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
           problemKind,
           position,
         });
       }
       const inputOtherProblem = await createProblem(
+        e2e,
         classroomId,
         'Section 2 only',
       );
@@ -411,11 +345,11 @@ describe('Problems (e2e)', () => {
         ['Optional B', ProblemKind.OPTIONAL, 150],
         ['Mandatory A', ProblemKind.MANDATORY, 100],
       ] as const) {
-        const inputProblem = await createProblem(classroomId, title);
+        const inputProblem = await createProblem(e2e, classroomId, title);
         await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
           problemKind,
         });
-        await createSubmission(studentId, inputProblem.id, {
+        await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: BEFORE_LATE,
           rawScore,
         });
@@ -439,11 +373,11 @@ describe('Problems (e2e)', () => {
         ['Optional A', 200],
         ['Optional B', 150],
       ] as const) {
-        const inputProblem = await createProblem(classroomId, title);
+        const inputProblem = await createProblem(e2e, classroomId, title);
         await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
           problemKind: ProblemKind.OPTIONAL,
         });
-        await createSubmission(studentId, inputProblem.id, {
+        await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: BEFORE_LATE,
           rawScore,
         });
@@ -462,7 +396,7 @@ describe('Problems (e2e)', () => {
         optionalPoints: 5,
         optionalTarget: 300,
       });
-      const inputProblem = await createProblem(classroomId, 'Later');
+      const inputProblem = await createProblem(e2e, classroomId, 'Later');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         problemKind: ProblemKind.OPTIONAL,
         opensAt: new Date('2026-11-01T10:00:00.000Z'),
@@ -493,7 +427,7 @@ describe('Problems (e2e)', () => {
     it('leaves out a Problem that opens later, and shows it once it opens', async () => {
       // Given a Problem that opens an hour after now
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 9');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 9');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         opensAt: new Date('2026-11-01T10:00:00.000Z'),
       });
@@ -513,7 +447,11 @@ describe('Problems (e2e)', () => {
         MINIMAL_CLASSROOM,
         2,
       );
-      const inputProblem = await createProblem(classroomId, 'Section 2 only');
+      const inputProblem = await createProblem(
+        e2e,
+        classroomId,
+        'Section 2 only',
+      );
       await assignProblem(e2e, classroomId, sections[1], inputProblem.id);
       // When they ask for Section 2's Problems
       // Then they are refused
@@ -529,7 +467,7 @@ describe('Problems (e2e)', () => {
       const { teacher, student } = await setUpClassroom(e2e);
       const inputId = await createClassroom(teacher);
       const inputSection = await createSection(teacher, inputId);
-      const inputProblem = await createProblem(inputId, 'Not yours');
+      const inputProblem = await createProblem(e2e, inputId, 'Not yours');
       await assignProblem(e2e, inputId, inputSection, inputProblem.id);
       // When the Student asks for its Section 1's Problems
       // Then the Classroom does not exist for them
@@ -544,7 +482,7 @@ describe('Problems (e2e)', () => {
       // Given a Try late for Section 1 (late off) but on time for Section 2
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e, MINIMAL_CLASSROOM, 2);
-      const inputProblem = await createProblem(classroomId, 'Lab 8');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 8');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: LATE_AFTER,
         allowLateSubmissions: false,
@@ -553,7 +491,7 @@ describe('Problems (e2e)', () => {
         lateAfter: new Date('2026-10-23T16:59:00.000Z'),
         allowLateSubmissions: false,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
         rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
@@ -660,7 +598,7 @@ describe('Problems (e2e)', () => {
     it('turns from open to late Submissions closed, then to Classroom closed, which comes first', async () => {
       // Given a Problem due in an hour that allows no late Submissions
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Due soon');
+      const inputProblem = await createProblem(e2e, classroomId, 'Due soon');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: new Date('2026-11-01T10:00:00.000Z'),
       });
@@ -691,21 +629,21 @@ describe('Problems (e2e)', () => {
       // Given a 20% late penalty, a Student with an on-time Try, a late Try and a Compile error, and a classmate's Try
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 10');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 10');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: LATE_AFTER,
         allowLateSubmissions: true,
         latePenaltyPct: 20,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
         rawScore: 100,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: BEFORE_LATE,
         rawScore: 50,
       });
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-22T03:00:00.000Z'),
         status: SubmissionStatus.COMPILE_ERROR,
         rawScore: null,
@@ -715,7 +653,7 @@ describe('Problems (e2e)', () => {
         's6601012345679@email.kmutnb.ac.th',
       );
       const inputClassmateId = await getUserId(inputClassmate);
-      await createSubmission(inputClassmateId, inputProblem.id, {
+      await createSubmission(e2e, inputClassmateId, inputProblem.id, {
         createdAt: BEFORE_LATE,
         rawScore: 100,
       });
@@ -753,10 +691,10 @@ describe('Problems (e2e)', () => {
       // Given three Submissions, the second one the oldest
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 21');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 21');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       for (const inputDay of ['21', '20', '22']) {
-        await createSubmission(studentId, inputProblem.id, {
+        await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: new Date(`2026-10-${inputDay}T03:00:00.000Z`),
           rawScore: 100,
         });
@@ -816,7 +754,7 @@ describe('Problems (e2e)', () => {
     it('stores the file as a QUEUED Submission and queues it for judging', async () => {
       // Given an opened Problem
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 11');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 11');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       const inputSource = 'int main() { return 0; } // สวัสดี\n';
       // When the Student uploads a C++ file, whatever its name
@@ -856,7 +794,7 @@ describe('Problems (e2e)', () => {
     it('refuses any file once late Submissions, then the Classroom, are closed', async () => {
       // Given late Submissions not allowed and a late time just passed, and a file wrong in its own ways too
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 12');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 12');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         lateAfter: LATE_AFTER,
         allowLateSubmissions: false,
@@ -886,7 +824,7 @@ describe('Problems (e2e)', () => {
           ...MINIMAL_CLASSROOM,
           language: inputLanguage,
         });
-        const inputProblem = await createProblem(classroomId, 'Lab 13');
+        const inputProblem = await createProblem(e2e, classroomId, 'Lab 13');
         await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
         // When the Student uploads a too large file with another extension, then one with its own
         // Then only the second is taken
@@ -916,7 +854,7 @@ describe('Problems (e2e)', () => {
         ...MINIMAL_CLASSROOM,
         language: 'JAVA',
       });
-      const inputProblem = await createProblem(classroomId, 'Lab 14');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 14');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       // When the Student uploads one byte too many, with no class Main either, then exactly 64 KB
       // Then the size answers first, and the second file is taken whole
@@ -941,9 +879,9 @@ describe('Problems (e2e)', () => {
       // Given a Java Classroom and a Submission of the Student's still waiting
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e, { ...MINIMAL_CLASSROOM, language: 'JAVA' });
-      const inputProblem = await createProblem(classroomId, 'Lab 15');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 15');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
-      await createSubmission(studentId, inputProblem.id, {
+      await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: BEFORE_LATE,
         status: SubmissionStatus.QUEUED,
         rawScore: null,
@@ -965,9 +903,9 @@ describe('Problems (e2e)', () => {
     it('refuses a second upload, to any Problem, until the first is judged', async () => {
       // Given two opened Problems and a Submission to the first
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputFirst = await createProblem(classroomId, 'Lab 16');
+      const inputFirst = await createProblem(e2e, classroomId, 'Lab 16');
       await assignProblem(e2e, classroomId, sections[0], inputFirst.id);
-      const inputSecond = await createProblem(classroomId, 'Lab 17');
+      const inputSecond = await createProblem(e2e, classroomId, 'Lab 17');
       await assignProblem(e2e, classroomId, sections[0], inputSecond.id, {
         position: 2,
       });
@@ -1002,7 +940,7 @@ describe('Problems (e2e)', () => {
     it('answers 400 to a request without a file', async () => {
       // Given an opened Problem
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 20');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 20');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       // When the Student sends a form with no file in it
       // Then it is refused as a bad request
@@ -1016,7 +954,7 @@ describe('Problems (e2e)', () => {
     it('leaves no Submission waiting when it cannot be queued', async () => {
       // Given an opened Problem, and a queue that fails once
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 19');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 19');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       const mockAdd = jest
         .spyOn(e2e.app.get<Queue>(getQueueToken(JUDGE_QUEUE_NAME)), 'add')
@@ -1032,7 +970,7 @@ describe('Problems (e2e)', () => {
     it('takes exactly one of two uploads sent at once', async () => {
       // Given an opened Problem
       const { classroomId, sections, student } = await setUpClassroom(e2e);
-      const inputProblem = await createProblem(classroomId, 'Lab 18');
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 18');
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       // When the Student uploads two files at the same moment: neither is stored until both got that far
       let mockRelease!: () => void;
@@ -1109,20 +1047,29 @@ describe('Problems (e2e)', () => {
         // Given Problems opening later, assigned to Section 2 only, assigned nowhere, and in a Classroom never joined
         const { teacher, classroomId, sections, student } =
           await setUpClassroom(e2e, MINIMAL_CLASSROOM, 2);
-        const inputLater = await createProblem(classroomId, 'Opens later');
+        const inputLater = await createProblem(e2e, classroomId, 'Opens later');
         await assignProblem(e2e, classroomId, sections[0], inputLater.id, {
           opensAt: new Date('2026-11-01T10:00:00.000Z'),
         });
-        const inputOtherSection = await createProblem(classroomId, 'Section 2');
+        const inputOtherSection = await createProblem(
+          e2e,
+          classroomId,
+          'Section 2',
+        );
         await assignProblem(
           e2e,
           classroomId,
           sections[1],
           inputOtherSection.id,
         );
-        const inputUnassigned = await createProblem(classroomId, 'Unassigned');
+        const inputUnassigned = await createProblem(
+          e2e,
+          classroomId,
+          'Unassigned',
+        );
         const inputOtherClassroomId = await createClassroom(teacher);
         const inputOtherClassroom = await createProblem(
+          e2e,
           inputOtherClassroomId,
           'Not enrolled',
         );

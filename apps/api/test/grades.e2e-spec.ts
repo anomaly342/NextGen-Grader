@@ -1,0 +1,340 @@
+import { ProblemKind, Verdict, type ModelRow } from '@repo/prisma';
+import type TestAgent from 'supertest/lib/agent';
+import type { SectionDto } from '@/classrooms/sections/dto';
+import type { GradesDto } from '@/grades/dto';
+import { PrismaService } from '@/prisma/prisma.service';
+import { assignProblem } from './support/assign-problem.util';
+import { createProblem } from './support/create-problem.util';
+import { createSubmission } from './support/create-submission.util';
+import { createE2eApp } from './support/e2e-app.util';
+import {
+  AFTER_LATE,
+  BEFORE_LATE,
+  LATE_AFTER,
+  MINIMAL_CLASSROOM,
+} from './support/e2e-data.constants';
+import { expectErrorCode } from './support/expect-error-code.util';
+import type { E2eApp } from './support/interfaces';
+import { setUpClassroom } from './support/set-up-classroom.util';
+
+/** 15 Mandatory points plus 5 Optional ones for 300 Optional pts. */
+const OPTIONAL_CLASSROOM = {
+  ...MINIMAL_CLASSROOM,
+  gradingMode: 'MANDATORY_AND_OPTIONAL',
+  mandatoryPoints: 15,
+  optionalPoints: 5,
+  optionalTarget: 300,
+} as const;
+
+describe('Grades (e2e)', () => {
+  let e2e: E2eApp;
+
+  /** The answer of GET …/sections/:sectionNumber/grades for `inputDevice`, which must be 200. */
+  const getGrades = async (
+    inputDevice: TestAgent,
+    classroomId: number,
+    sectionNumber = 1,
+  ): Promise<GradesDto> => {
+    const { body } = (await inputDevice
+      .get(`/api/classrooms/${classroomId}/sections/${sectionNumber}/grades`)
+      .expect(200)) as { body: GradesDto };
+    return body;
+  };
+
+  /** A Problem assigned to `section`, with one Submission of `userId` per entry of `tries`; returns its id. */
+  const addProblem = async (
+    section: SectionDto,
+    classroomId: number,
+    {
+      title,
+      maxScore = 100,
+      userId = 0,
+      tries = [],
+      ...assignment
+    }: Partial<ModelRow<'SectionProblem'>> & {
+      title: string;
+      maxScore?: number;
+      userId?: number;
+      tries?: readonly {
+        createdAt: Date;
+        rawScore: number;
+        verdicts?: readonly Verdict[];
+      }[];
+    },
+  ): Promise<number> => {
+    const { id } = await createProblem(e2e, classroomId, title, maxScore);
+    await assignProblem(e2e, classroomId, section, id, assignment);
+    for (const tryFields of tries) {
+      await createSubmission(e2e, userId, id, tryFields);
+    }
+    return id;
+  };
+
+  beforeAll(async () => {
+    e2e = await createE2eApp();
+  });
+
+  beforeEach(async () => {
+    await e2e.resetState();
+  });
+
+  afterAll(async () => {
+    await e2e.close();
+  });
+
+  describe('GET /classrooms/:id/sections/:sectionNumber/grades', () => {
+    it('adds the Mandatory and Optional shares to a total in Mandatory-and-optional', async () => {
+      // Given Mandatory Best scores of 100 / 100 and 140 / 200, and an Optional one of 192 against a target of 300
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e, OPTIONAL_CLASSROOM);
+      const inputOptionalId = await addProblem(sections[0], classroomId, {
+        title: 'Optional A',
+        problemKind: ProblemKind.OPTIONAL,
+        maxScore: 200,
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, rawScore: 192 }],
+      });
+      const inputSecondId = await addProblem(sections[0], classroomId, {
+        title: 'Mandatory B',
+        position: 2,
+        maxScore: 200,
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, rawScore: 140 }],
+      });
+      const inputFirstId = await addProblem(sections[0], classroomId, {
+        title: 'Mandatory A',
+        lateAfter: LATE_AFTER,
+        allowLateSubmissions: true,
+        userId: studentId,
+        tries: [
+          {
+            createdAt: BEFORE_LATE,
+            rawScore: 100,
+            verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
+          },
+        ],
+      });
+      // When the Student opens their grades
+      const actualBody = await getGrades(student, classroomId);
+      // Then 240 / 300 × 15 = 12 and 192 / 300 × 5 = 3.2 make 15.2, over the rows in the Teacher's order
+      expect(actualBody).toEqual({
+        gradingMode: 'MANDATORY_AND_OPTIONAL',
+        mandatoryPoints: 15,
+        mandatoryShare: 12,
+        optional: { points: 5, target: 300, share: 3.2 },
+        total: 15.2,
+        items: [
+          {
+            problemId: inputFirstId,
+            problemKind: 'MANDATORY',
+            position: 1,
+            title: 'Mandatory A',
+            maxScore: 100,
+            bestScore: 100,
+            status: 'SOLVED',
+          },
+          {
+            problemId: inputSecondId,
+            problemKind: 'MANDATORY',
+            position: 2,
+            title: 'Mandatory B',
+            maxScore: 200,
+            bestScore: 140,
+            status: 'TRIED',
+          },
+          {
+            problemId: inputOptionalId,
+            problemKind: 'OPTIONAL',
+            position: 1,
+            title: 'Optional A',
+            maxScore: 200,
+            bestScore: 192,
+            status: 'TRIED',
+          },
+        ],
+      });
+    });
+
+    it('counts a Problem that has not opened in the Mandatory max, without its title or id', async () => {
+      // Given a solved Problem of 100 pts and one of 50 pts that opens in an hour
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e, OPTIONAL_CLASSROOM);
+      await addProblem(sections[0], classroomId, {
+        title: 'Opened',
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, rawScore: 100 }],
+      });
+      await addProblem(sections[0], classroomId, {
+        title: 'Secret title',
+        position: 2,
+        maxScore: 50,
+        opensAt: new Date('2026-11-01T10:00:00.000Z'),
+      });
+      // When the Student opens their grades
+      const actualBody = await getGrades(student, classroomId);
+      // Then the share is 100 / 150 × 15 = 10, and the row gives only its max score
+      expect(actualBody.mandatoryShare).toBe(10);
+      expect(actualBody.items).toMatchObject([
+        { title: 'Opened' },
+        {
+          problemId: null,
+          title: null,
+          maxScore: 50,
+          bestScore: null,
+          status: 'NOT_OPEN',
+        },
+      ]);
+    });
+
+    it('caps the bonus at its points and gives no total in Mandatory-and-bonus', async () => {
+      // Given a bonus worth 3 for 300 pts, and Optional Best scores of 400
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e, {
+          ...OPTIONAL_CLASSROOM,
+          gradingMode: 'MANDATORY_AND_BONUS',
+          optionalPoints: 3,
+        });
+      await addProblem(sections[0], classroomId, { title: 'Mandatory A' });
+      await addProblem(sections[0], classroomId, {
+        title: 'Optional A',
+        problemKind: ProblemKind.OPTIONAL,
+        maxScore: 500,
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, rawScore: 400 }],
+      });
+      // When the Student opens their grades
+      const actualBody = await getGrades(student, classroomId);
+      // Then the bonus stops at 3, on top of the Mandatory points rather than in a total
+      expect(actualBody).toMatchObject({
+        gradingMode: 'MANDATORY_AND_BONUS',
+        mandatoryShare: 0,
+        optional: { points: 3, target: 300, share: 3 },
+        total: null,
+      });
+    });
+
+    it('gives 0 with nothing assigned, and no Optional part in All-mandatory', async () => {
+      // Given an All-mandatory Classroom with no Problem assigned
+      const { classroomId, student } = await setUpClassroom(e2e);
+      // When the Student opens their grades
+      const actualBody = await getGrades(student, classroomId);
+      // Then the Mandatory share is 0 and there is no Optional part
+      expect(actualBody).toEqual({
+        gradingMode: 'ALL_MANDATORY',
+        mandatoryPoints: 15,
+        mandatoryShare: 0,
+        optional: null,
+        total: null,
+        items: [],
+      });
+    });
+
+    it('marks a Best score that comes from late work, and late work that no longer counts', async () => {
+      // Given one Problem per way late work can turn out, in this order
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e);
+      const inputPassed = [Verdict.ACCEPTED, Verdict.ACCEPTED];
+      const inputFailed = [Verdict.ACCEPTED, Verdict.WRONG_ANSWER];
+      const inputPenalty = { allowLateSubmissions: true, latePenaltyPct: 20 };
+      for (const [i, { title, rules, tries }] of [
+        {
+          title: 'Late with a penalty',
+          rules: inputPenalty,
+          tries: [
+            { createdAt: AFTER_LATE, rawScore: 100, verdicts: inputPassed },
+          ],
+        },
+        {
+          title: 'On time, matched by late work',
+          rules: inputPenalty,
+          tries: [
+            { createdAt: BEFORE_LATE, rawScore: 40, verdicts: inputFailed },
+            { createdAt: AFTER_LATE, rawScore: 50, verdicts: inputFailed },
+          ],
+        },
+        {
+          title: 'Solved late, late closed',
+          rules: {},
+          tries: [
+            { createdAt: AFTER_LATE, rawScore: 100, verdicts: inputPassed },
+          ],
+        },
+        {
+          title: 'On time 0, then late, late closed',
+          rules: {},
+          tries: [
+            { createdAt: BEFORE_LATE, rawScore: 0, verdicts: inputFailed },
+            { createdAt: AFTER_LATE, rawScore: 50, verdicts: inputFailed },
+          ],
+        },
+      ].entries()) {
+        await addProblem(sections[0], classroomId, {
+          title,
+          position: i + 1,
+          lateAfter: LATE_AFTER,
+          userId: studentId,
+          tries,
+          ...rules,
+        });
+      }
+      // When the Student opens their grades
+      const actualBody = await getGrades(student, classroomId);
+      // Then each row says so, and only 80 + 40 of 400 counts
+      expect(actualBody.items).toMatchObject([
+        { bestScore: 80, status: 'LATE_COUNTED' },
+        { bestScore: 40, status: 'TRIED' },
+        { bestScore: 0, status: 'SOLVED_LATE' },
+        { bestScore: 0, status: 'LATE_NOT_COUNTED' },
+      ]);
+      expect(actualBody.mandatoryShare).toBe(4.5);
+    });
+
+    it("works out a moved Student's grade with their new Section's assignments", async () => {
+      // Given a Try of 100, late for Section 1 (late closed) but on time for Section 2, where the Problem has not opened
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e, MINIMAL_CLASSROOM, 2);
+      const inputProblemId = await addProblem(sections[0], classroomId, {
+        title: 'In both Sections',
+        lateAfter: LATE_AFTER,
+        userId: studentId,
+        tries: [{ createdAt: AFTER_LATE, rawScore: 100 }],
+      });
+      await assignProblem(e2e, classroomId, sections[1], inputProblemId, {
+        opensAt: new Date('2026-11-01T10:00:00.000Z'),
+      });
+      await addProblem(sections[1], classroomId, {
+        title: 'Section 2 only',
+        position: 2,
+        maxScore: 50,
+      });
+      // When the Student is moved to Section 2 and opens their grades
+      await e2e.app
+        .get(PrismaService)
+        .Enrollment.where({ classroomId, userId: studentId })
+        .update({ sectionId: sections[1].id });
+      const actualBody = await getGrades(student, classroomId, 2);
+      // Then the Try counts in full over Section 2's 150 pts, though its Problem is not open there yet
+      expect(actualBody.mandatoryShare).toBe(10);
+      expect(actualBody.items).toMatchObject([
+        { title: null, bestScore: 100, status: 'NOT_OPEN' },
+        { title: 'Section 2 only', bestScore: null, status: 'NOT_TRIED' },
+      ]);
+    });
+
+    it("refuses another Section's number with FORBIDDEN", async () => {
+      // Given a Student in Section 1 of a Classroom with two Sections
+      const { classroomId, student } = await setUpClassroom(
+        e2e,
+        MINIMAL_CLASSROOM,
+        2,
+      );
+      // When they ask for Section 2's grades
+      // Then they are refused
+      await expectErrorCode(
+        student.get(`/api/classrooms/${classroomId}/sections/2/grades`),
+        403,
+        'FORBIDDEN',
+      );
+    });
+  });
+});

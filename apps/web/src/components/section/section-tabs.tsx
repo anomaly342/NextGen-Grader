@@ -14,6 +14,7 @@ import {
 const TAB_LABELS = {
   overview: 'Overview',
   problems: 'Problems',
+  grades: 'Grades',
   people: 'People',
 } as const satisfies Record<SectionTab, string>;
 

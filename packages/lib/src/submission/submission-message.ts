@@ -7,6 +7,10 @@ import type {
 } from './submission.ts';
 import { isWaitingForJudge } from './submission-progress.ts';
 
+/** Why late work has no points once late Submissions are closed for the Problem. */
+export const LATE_CLOSED_MESSAGE =
+  'Late Submissions are closed for this Problem, so late work scores 0.';
+
 /** What the sentence depends on. */
 type DescribedSubmission = Pick<
   Submission,
@@ -55,7 +59,7 @@ function getDoneMessage({
   testcases,
 }: DescribedSubmission): string {
   if (isLate && !allowLateSubmissions) {
-    return 'Late Submissions are closed for this Problem, so late work scores 0.';
+    return LATE_CLOSED_MESSAGE;
   }
   const acceptedCount = testcases.filter(
     ({ result }) => result?.verdict === Verdict.ACCEPTED,

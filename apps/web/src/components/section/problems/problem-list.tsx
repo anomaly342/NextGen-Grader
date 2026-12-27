@@ -7,6 +7,7 @@ import {
 import { formatPoints } from '@repo/lib/classroom/points';
 import type { ProblemProgress } from '@repo/lib/classroom/problem-progress';
 import { formatLateTime, type LateTimeLabel } from '@repo/lib/date/late-time';
+import { LATE_CLOSED_MESSAGE } from '@repo/lib/submission/submission-message';
 import { ProblemKind } from '@repo/prisma/enums';
 import {
   Collapsible,
@@ -30,6 +31,7 @@ import {
 import Link from 'next/link';
 import { useQueryState } from 'nuqs';
 import { useEffect, useId, useState } from 'react';
+import { OptionalMark } from '@/components/section/optional-mark';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import {
   PROBLEM_ORDER_PARSER,
@@ -59,10 +61,6 @@ const PROGRESS_LOOKS = {
   ProblemProgress,
   { label: string; icon: LucideIcon; className: string }
 >;
-
-/** Why a "Solved late" row has no points for that work. */
-const SOLVED_LATE_HINT =
-  'Late Submissions are closed for this Problem, so late work scores 0.';
 
 /** The Optional progress bar: 6px tall, in the Optional accent. */
 const OPTIONAL_PROGRESS_CLASS =
@@ -193,12 +191,7 @@ function ProblemGroup({
               className="text-muted-foreground size-4 shrink-0 transition-transform duration-150 group-data-panel-closed/trigger:-rotate-90 motion-reduce:transition-none"
             />
             <span className="inline-flex items-center gap-2">
-              {isOptional && (
-                <span
-                  aria-hidden
-                  className="bg-optional block size-2 rotate-45 rounded-[2px]"
-                />
-              )}
+              {isOptional && <OptionalMark />}
               {title}
             </span>
           </CollapsibleTrigger>
@@ -311,7 +304,7 @@ function ProblemRow({ problem, now }: { problem: ProblemItem; now: Date }) {
               <InfoIcon aria-hidden className="size-4" />
             </PopoverTrigger>
             <PopoverContent className="w-auto max-w-64 text-[13px] leading-4.5">
-              {SOLVED_LATE_HINT}
+              {LATE_CLOSED_MESSAGE}
             </PopoverContent>
           </Popover>
         )}

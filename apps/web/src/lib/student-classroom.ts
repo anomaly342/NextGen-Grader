@@ -1,3 +1,4 @@
+import type { Grades } from '@repo/lib/classroom/grades';
 import type { PageOfList } from '@repo/lib/url/page-number';
 import { parsePathId } from '@repo/lib/url/parse-path-id';
 import type { ModelRow } from '@repo/prisma';
@@ -51,7 +52,7 @@ export interface ClassmatesPage extends PageOfList {
  * The Classroom whose id is `classroomId` (the URL's text), as the signed-in
  * Student sees it. Shows the not-found page when the id is not one the API
  * accepts or the API answers 404 `CLASSROOM_NOT_FOUND`. One request per page
- * request: the Section layout and the Overview/People tabs share it (see
+ * request: the Section layout and its tabs share it (see
  * `fetchStudentClassroom`).
  */
 export async function getStudentClassroom(
@@ -113,6 +114,24 @@ export async function getStudentProblems(
   );
   if (!problems) notFound();
   return problems;
+}
+
+/**
+ * The signed-in Student's grades in `sectionNumber` (always from the API's
+ * Classroom answer, never from the URL). Shows the not-found page when the API
+ * answers 404 `CLASSROOM_NOT_FOUND`.
+ */
+export async function getStudentGrades(
+  classroomId: ModelRow<'Classroom'>['id'],
+  sectionNumber: ModelRow<'Section'>['number'],
+): Promise<Grades> {
+  const cookie = (await headers()).get('cookie');
+  const grades = await new ServerClient(cookie).getGrades(
+    classroomId,
+    sectionNumber,
+  );
+  if (!grades) notFound();
+  return grades;
 }
 
 /**
