@@ -1,88 +1,30 @@
 import { getQueueToken } from '@nestjs/bullmq';
-import { SchedulerRegistry } from '@nestjs/schedule';
 import { SubmissionStatus, Verdict } from '@repo/prisma';
 import type { Queue } from 'bullmq';
 import { Client as PostgresClient } from 'pg';
-import type TestAgent from 'supertest/lib/agent';
 import { JUDGE_QUEUE_NAME } from '@/judge/judge.constants';
 import { JudgeService } from '@/judge/judge.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import type { SubmissionDto } from '@/submissions/dto';
-import { IN_PROGRESS_STATUSES } from '@/submissions/submissions.constants';
 import { createSubmission } from './support/create-submission.util';
+import { createWaitingSubmission } from './support/create-waiting-submission.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { E2E_DATABASE_URL } from './support/e2e-env.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { FakeCmsWorker } from './support/fake-cms-worker.class';
+import { getSubmission } from './support/get-submission.util';
 import type { E2eApp } from './support/interfaces';
+import { runCronJobs } from './support/run-cron-jobs.util';
 import { setUpProblem } from './support/set-up-problem.util';
+import { startNextRun } from './support/start-next-run.util';
 import { uploadSource } from './support/upload-source.util';
 import { waitForIdleQueue } from './support/wait-for-idle-queue.util';
-
-const JUDGED_TIMEOUT_MS = 3000;
-const POLL_INTERVAL_MS = 20;
+import { waitForJudged } from './support/wait-for-judged.util';
 
 describe('Judge queue (e2e)', () => {
   const fakeCmsWorker = new FakeCmsWorker();
   let e2e: E2eApp;
   let queue: Queue;
   let postgresClient: PostgresClient;
-
-  /** Runs the app's cron jobs now, instead of at the next minute. */
-  const runCronJobs = async (): Promise<void> => {
-    for (const cronJob of e2e.app
-      .get(SchedulerRegistry)
-      .getCronJobs()
-      .values()) {
-      await cronJob.fireOnTick();
-    }
-  };
-
-  /** The Student's Submission as they see it. */
-  const getSubmission = async (
-    student: TestAgent,
-    submissionId: number,
-  ): Promise<SubmissionDto> => {
-    const { body } = (await student
-      .get(`/api/submissions/${submissionId}`)
-      .expect(200)) as { body: SubmissionDto };
-    return body;
-  };
-
-  /** The Submission once it is finished, or as it still is after `JUDGED_TIMEOUT_MS`. */
-  const waitForJudged = async (
-    student: TestAgent,
-    submissionId: number,
-  ): Promise<SubmissionDto> => {
-    const deadline = Date.now() + JUDGED_TIMEOUT_MS;
-    let submission = await getSubmission(student, submissionId);
-    while (
-      IN_PROGRESS_STATUSES.some((status) => status === submission.status) &&
-      Date.now() < deadline
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-      submission = await getSubmission(student, submissionId);
-    }
-    return submission;
-  };
-
-  /** A new User's QUEUED Submission, which has no job; returns its id. */
-  const createWaitingSubmission = async (
-    name: string,
-    problemId: number,
-  ): Promise<number> => {
-    const user = await e2e.app.get(PrismaService).User.create({
-      email: `${name}@example.com`,
-      name,
-      googleId: name,
-      avatarUrl: 'https://example.com/avatar.png',
-    });
-    return createSubmission(e2e, user.id, problemId, {
-      createdAt: e2e.clock.now(),
-      status: SubmissionStatus.QUEUED,
-      rawScore: null,
-    });
-  };
 
   /** Makes Postgres refuse the next `times` changes of a Submission to JUDGING. */
   const failJudging = async (times: number): Promise<void> => {
@@ -100,21 +42,6 @@ describe('Judge queue (e2e)', () => {
         FOR EACH ROW WHEN (NEW."status" = 'JUDGING')
         EXECUTE FUNCTION fail_judging();
     `);
-  };
-
-  /** Starts the next run of the one job that waits for it, once there is one; returns the wait this skipped. */
-  const startNextRun = async (): Promise<number> => {
-    const deadline = Date.now() + JUDGED_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-      const [job] = await queue.getDelayed();
-      if (job) {
-        const { delay } = job;
-        await job.promote();
-        return delay;
-      }
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    }
-    throw new Error('No job waits for its next run');
   };
 
   beforeAll(async () => {
@@ -163,7 +90,7 @@ describe('Judge queue (e2e)', () => {
       'SUBMISSION_IN_PROGRESS',
     );
     // When the cron job runs
-    await runCronJobs();
+    await runCronJobs(e2e);
     // Then the Submission is judged from the start
     expect(await waitForJudged(student, inputId)).toMatchObject({
       status: 'DONE',
@@ -180,7 +107,7 @@ describe('Judge queue (e2e)', () => {
     // When the Student uploads a solution
     const inputId = await uploadSource(student, problemId);
     // Then it is judged again, after 10 seconds
-    const actualDelayMs = await startNextRun();
+    const actualDelayMs = await startNextRun(queue);
     expect(actualDelayMs).toBe(10_000);
     // And it ends with its score
     expect(await waitForJudged(student, inputId)).toMatchObject({
@@ -195,8 +122,8 @@ describe('Judge queue (e2e)', () => {
     await failJudging(3);
     // When the Student uploads a solution, and it is judged again twice
     const inputId = await uploadSource(student, problemId);
-    await startNextRun();
-    await startNextRun();
+    await startNextRun(queue);
+    await startNextRun(queue);
     // Then it is a Judge error
     expect(await waitForJudged(student, inputId)).toMatchObject({
       status: 'JUDGE_ERROR',
@@ -217,9 +144,9 @@ describe('Judge queue (e2e)', () => {
     await postgresClient.query('ALTER TABLE "Testcase" RENAME TO "Unreadable"');
     try {
       // When its job runs three times
-      await runCronJobs();
-      await startNextRun();
-      await startNextRun();
+      await runCronJobs(e2e);
+      await startNextRun(queue);
+      await startNextRun(queue);
       await waitForIdleQueue(queue);
     } finally {
       await postgresClient.query(
@@ -236,17 +163,17 @@ describe('Judge queue (e2e)', () => {
   it('judges an older Submission that is queued again before the newer ones already waiting', async () => {
     // Given three Students' Submissions, of which only the two newer ones have a job
     const { problemId } = await setUpProblem(e2e);
-    const inputOlderId = await createWaitingSubmission('First', problemId);
+    const inputOlderId = await createWaitingSubmission(e2e, 'First', problemId);
     const inputNewerIds = [
-      await createWaitingSubmission('Second', problemId),
-      await createWaitingSubmission('Third', problemId),
+      await createWaitingSubmission(e2e, 'Second', problemId),
+      await createWaitingSubmission(e2e, 'Third', problemId),
     ];
     await queue.pause();
     for (const inputId of inputNewerIds) {
       await e2e.app.get(JudgeService).enqueue(inputId);
     }
     // When the cron job queues the older one behind them, and the judge takes one at a time
-    await runCronJobs();
+    await runCronJobs(e2e);
     await queue.resume();
     await waitForIdleQueue(queue);
     // Then the older one was judged first

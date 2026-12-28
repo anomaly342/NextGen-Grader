@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { CMS_ECHO_TEXT } from './cms.constants';
-import { CmsRpcConnection } from './cms-rpc-connection.class';
+import { CmsRpcConnection } from './classes/cms-rpc-connection.class';
 import type { JudgeWorker } from '@/judge/workers/interfaces';
 import type { CmsJob, CmsJobGroup, CmsReturnedJob } from './interfaces';
 
@@ -43,8 +43,8 @@ export class CmsRpcService implements OnModuleDestroy {
 
   /**
    * Calls `method` on `worker` and resolves with its `__data`. Rejects with the
-   * Worker's `__error`, a connection error, or after `timeoutMs` without a
-   * reply.
+   * Worker's `__error`, or with a `CmsNoAnswerError` when the connection fails
+   * or `timeoutMs` passes without a reply.
    */
   private call(
     worker: JudgeWorker,

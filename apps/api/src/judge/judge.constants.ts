@@ -6,9 +6,10 @@ export const JUDGE_JOB_NAME = 'judge';
 /**
  * What every judging job has in common. `attempts` is how often a Submission
  * is judged before it is a Judge error, when judging fails for another reason
- * than the CMS Workers, such as a Postgres error; `delay` is the wait before
- * it is judged again, in milliseconds. A failed job is removed, because BullMQ ignores
- * a new one while a job with the same `jobId` exists.
+ * than the CMS Workers, such as a Postgres error; a run that ends because the
+ * API closes uses one too, but is never a Judge error. `delay` is the wait
+ * before it is judged again, in milliseconds. A failed job is removed, because
+ * BullMQ ignores a new one while a job with the same `jobId` exists.
  */
 export const JUDGE_JOB_OPTIONS = {
   attempts: 3,

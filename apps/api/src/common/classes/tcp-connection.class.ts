@@ -14,6 +14,8 @@ export abstract class TcpConnection {
   private unread = Buffer.alloc(0);
   /** The error the socket closed on, if any. */
   private closeReason: Error | null = null;
+  /** Whether the connection was ever open. Until then nothing has been sent. */
+  protected hasConnected = false;
 
   /**
    * Connects to `host:port`. A message of `maxMessageBytes` or more,
@@ -33,6 +35,9 @@ export abstract class TcpConnection {
     this.delimiter = Buffer.from(delimiter);
     this.maxMessageBytes = maxMessageBytes;
     this.socket = createConnection({ host, port });
+    this.socket.on('connect', () => {
+      this.hasConnected = true;
+    });
     this.socket.on('data', (chunk: Buffer) => {
       this.receive(chunk);
     });

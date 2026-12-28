@@ -1,5 +1,9 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { JudgeConfigService } from './config/config.service';
 import { JudgeService } from './judge.service';
@@ -14,7 +18,7 @@ import type { JudgeJobData } from './interfaces';
 @Processor(JUDGE_QUEUE_NAME, { autorun: false })
 export class JudgeProcessor
   extends WorkerHost
-  implements OnApplicationBootstrap
+  implements OnApplicationBootstrap, OnModuleDestroy
 {
   private readonly logger = new Logger(JudgeProcessor.name);
 
@@ -37,6 +41,16 @@ export class JudgeProcessor
     this.worker.run().catch((err: Error) => {
       this.logger.error(`Judge queue worker stopped: ${err.message}`);
     });
+  }
+
+  /**
+   * Takes no more Submissions once Nest shuts down, and waits for the running
+   * jobs, which `WorkersService` ends at the same moment. `@nestjs/bullmq`
+   * closes the queue worker later: until then it would take waiting
+   * Submissions, and each would lose a run.
+   */
+  async onModuleDestroy(): Promise<void> {
+    await this.worker.close();
   }
 
   /**

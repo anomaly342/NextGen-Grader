@@ -25,7 +25,8 @@ import type {
   CmsJobFields,
 } from '@/cms/interfaces';
 import { JudgeConfigService } from './config/config.service';
-import { WorkersError } from './workers/workers-error.class';
+import { WorkersClosedError } from './workers/classes/workers-closed-error.class';
+import { WorkersError } from './workers/classes/workers-error.class';
 import { WorkersService } from './workers/workers.service';
 import {
   COMPILATION_REPLY_TIMEOUT_MS,
@@ -96,7 +97,9 @@ export class JudgeService {
   /**
    * Judges one Submission from the start. It becomes a Judge error when the CMS
    * Workers fail it, or when anything else fails on its last run; before that,
-   * the failure is thrown, so that BullMQ runs the job again.
+   * the failure is thrown, so that BullMQ runs the job again. When the API
+   * closes, the failure is always thrown: after the last run the cron job
+   * queues the Submission again.
    */
   async judge(
     submissionId: ModelRow<'Submission'>['id'],
@@ -106,6 +109,7 @@ export class JudgeService {
       const submission = await this.findSubmission(submissionId);
       if (submission) await this.compileAndRun(submission);
     } catch (err) {
+      if (err instanceof WorkersClosedError) throw err;
       this.logger.error(
         `Submission ${submissionId}: ${(err as Error).message}`,
       );
@@ -204,7 +208,11 @@ export class JudgeService {
     });
     if (!isStarted) return;
     this.pushStatus(submission, SubmissionStatus.COMPILING);
-    const judging: SubmissionJudging = { submissionId: id, failures: 0 };
+    const judging: SubmissionJudging = {
+      submissionId: id,
+      failures: 0,
+      error: null,
+    };
     const [compiled] =
       await this.workersService.executeJobGroup<CmsCompiledJob>(
         [

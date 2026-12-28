@@ -68,6 +68,9 @@ function findNameProblem(path) {
   if (/\.interface\.ts$/.test(name) && !path.includes('/interfaces/')) {
     return `${path}: .interface.ts belongs in interfaces/`;
   }
+  if (/^src\/.*\.class\.ts$/.test(path) && !path.includes('/classes/')) {
+    return `${path}: .class.ts belongs in classes/`;
+  }
   return null;
 }
 
