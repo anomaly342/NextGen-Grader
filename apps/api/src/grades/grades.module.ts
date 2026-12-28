@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ProblemsModule } from '@/problems/problems.module';
 import { GradesController } from './grades.controller';
 import { GradesService } from './grades.service';
 
-/** A Student's grades in a Classroom, from the scores ProblemsService works out. */
+/** A Student's scores on Problems and Submissions, and their grades in a Classroom. */
 @Module({
-  imports: [ProblemsModule],
   controllers: [GradesController],
   providers: [GradesService],
+  exports: [GradesService],
 })
 export class GradesModule {}

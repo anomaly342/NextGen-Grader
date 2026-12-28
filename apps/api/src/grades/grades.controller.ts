@@ -35,7 +35,7 @@ export class GradesController {
   @ApiOperation({
     summary: 'Get my grades',
     description:
-      "Students only, their own Section, open or closed. The caller's Mandatory and Optional shares under the Classroom's grading mode, and every assignment they come from. One that has not opened (server clock) counts, but has no title or id.",
+      "Students only, their own Section, open or closed. The caller's Mandatory and Optional shares under the Classroom's grading mode, and the assignments they come from: only those opened by now (server clock). One that has not opened counts nowhere and is not listed.",
   })
   @ApiOkResponse({ type: GradesDto })
   @ApiResponse({

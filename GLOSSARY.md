@@ -77,14 +77,17 @@ Teacher chooses both amounts. _Avoid_: Weighted total
 amount the Teacher chooses, added on top of that base. _Avoid_: Extra credit
 
 **Mandatory points**: The points a Classroom assigns to Mandatory work. A User's share is the sum of their best scores
-over the sum of the max scores of the Problems assigned to their Section as Mandatory, opened or not. _Avoid_: Grade,
-total
+over the sum of the max scores, both only of the opened Problems assigned to their Section as Mandatory. It can go down
+when another one opens. _Avoid_: Grade, total
 
 **Optional target**: The point total that fills a Classroom's optional points. _Avoid_: Quota, goal
 
+**Optional score**: The sum of a User's best scores on the opened Problems assigned to their Section as Optional. It is
+measured against the optional target. _Avoid_: Optional points, progress
+
 **Optional points**: The points a Classroom assigns to Optional lab Problems. The Teacher chooses the amount. A User's
-share is always partial: the sum of best scores over the optional target. The share does not go above the amount the
-Teacher chose. _Avoid_: Extra credit, maximum
+share is always partial: the sum of best scores on the opened Problems assigned to their Section as Optional, over the
+optional target. The share does not go above the amount the Teacher chose. _Avoid_: Extra credit, maximum
 
 **ExamStaff**: A Teacher assigned to run one Exam. A Teacher of another Classroom may be one. A Student cannot. _Avoid_:
 Proctor, invigilator

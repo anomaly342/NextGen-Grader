@@ -3,16 +3,12 @@ import { GradingMode } from '@repo/prisma/enums';
 import type { GradeStatus } from './grade-status.ts';
 import { formatPoints } from './points.ts';
 
-/** One assignment on the Grades tab, opened or not (an item of `GET /classrooms/:id/sections/:n/grades`). */
+/** One opened assignment on the Grades tab (an item of `GET /classrooms/:id/sections/:n/grades`). */
 export type GradeItem = Pick<
   ModelRow<'SectionProblem'>,
-  'problemKind' | 'position'
+  'problemId' | 'problemKind' | 'position'
 > &
-  Pick<ModelRow<'Problem'>, 'maxScore'> & {
-    /** null until it opens. */
-    readonly problemId: ModelRow<'Problem'>['id'] | null;
-    /** null until it opens. */
-    readonly title: ModelRow<'Problem'>['title'] | null;
+  Pick<ModelRow<'Problem'>, 'title' | 'maxScore'> & {
     /** null = no Try yet. */
     readonly bestScore: number | null;
     readonly status: GradeStatus;
@@ -64,7 +60,7 @@ const SHARE_FORMAT = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 
-/** Works out the Mandatory points in words, from the sums over every Mandatory assignment, opened or not. */
+/** Works out the Mandatory points in words, from the sums over the opened Mandatory assignments. */
 export function getMandatoryWorking(
   bestScoreSum: number,
   maxScoreSum: number,
@@ -79,7 +75,7 @@ export function getMandatoryWorking(
   };
 }
 
-/** Works out the Optional (or bonus) points in words, from the sum over every Optional assignment. */
+/** Works out the Optional (or bonus) points in words, from the sum over the opened Optional assignments. */
 export function getOptionalWorking(
   bestScoreSum: number,
   optional: OptionalGrade,

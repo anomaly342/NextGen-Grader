@@ -19,7 +19,7 @@ export function GradeBar({
   share: number;
   /** The most the part is worth. */
   points: number;
-  /** null when the Section has no Problem in this part. */
+  /** null when the Section has no opened Problem in this part. */
   working: ShareWorking | null;
 }) {
   return (

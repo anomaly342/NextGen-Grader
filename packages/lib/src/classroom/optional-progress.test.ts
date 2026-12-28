@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { getOptionalProgressText } from './optional-progress.ts';
 
 describe('getOptionalProgressText', () => {
-  test('says how far the Optional points still have to go', () => {
-    // Given 120 Optional points of a 300 target that counts toward the total
+  test('says how far the Optional score still has to go', () => {
+    // Given an Optional score of 120 against a 300 target that counts toward the total
     const inputPoints = 120;
     // When the progress is written
     const actualText = getOptionalProgressText(
@@ -20,7 +20,7 @@ describe('getOptionalProgressText', () => {
   });
 
   test('shows points made fractional by a late penalty to two decimals', () => {
-    // Given Optional points with a long fraction
+    // Given an Optional score with a long fraction
     const inputPoints = 100 / 3;
     // When the progress is written
     const actualText = getOptionalProgressText(
@@ -33,7 +33,7 @@ describe('getOptionalProgressText', () => {
   });
 
   test('says the full Optional points are reached at the target', () => {
-    // Given Optional points that reached the target
+    // Given an Optional score that reached the target
     const inputPoints = 300;
     // When the progress is written
     const actualText = getOptionalProgressText(

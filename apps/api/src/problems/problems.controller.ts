@@ -47,7 +47,7 @@ export class ProblemsController {
   @ApiOperation({
     summary: "List my Section's Problems",
     description:
-      "Students only, their own Section, open or closed. The assignments opened by now (server clock), Mandatory first, then Optional, each in the Teacher's order, with the caller's Best score and Solved / Tried / Not tried under the Section's late rules as they are now.",
+      "Students only, their own Section, open or closed. The assignments opened by now (server clock), Mandatory first, then Optional, each in the Teacher's order, with the caller's Best score and status under the Section's late rules as they are now. The Optional score adds up the opened Optional ones only, in full even above the Optional target.",
   })
   @ApiOkResponse({ type: ProblemsDto })
   @ApiResponse({

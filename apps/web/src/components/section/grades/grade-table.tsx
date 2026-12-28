@@ -115,11 +115,7 @@ function GradePartRows({ part }: { part: GradePart }) {
       ) : (
         <>
           {items.map((item, index) => (
-            <GradeRow
-              key={item.problemId ?? `not-open-${index}`}
-              item={item}
-              isFirst={index === 0}
-            />
+            <GradeRow key={item.problemId} item={item} isFirst={index === 0} />
           ))}
           <TableRow
             role="row"
@@ -144,9 +140,9 @@ function GradePartRows({ part }: { part: GradePart }) {
   );
 }
 
-/** One assignment, read-only: its title or "Not open yet", its late marker, Best score and max score. */
+/** One assignment, read-only: its title, late marker, Best score and max score. */
 function GradeRow({ item, isFirst }: { item: GradeItem; isFirst: boolean }) {
-  const { title, bestScore, maxScore, status } = item;
+  const { title, bestScore, maxScore } = item;
   return (
     <TableRow
       role="row"
@@ -156,14 +152,8 @@ function GradeRow({ item, isFirst }: { item: GradeItem; isFirst: boolean }) {
         role="cell"
         className="min-w-0 p-0 text-[15px] leading-5.5 wrap-anywhere whitespace-normal"
       >
-        {status === GRADE_STATUS.NOT_OPEN ? (
-          <span className="text-muted-foreground">Not open yet</span>
-        ) : (
-          <>
-            {title}
-            <LateMarker item={item} />
-          </>
-        )}
+        {title}
+        <LateMarker item={item} />
       </TableCell>
       <TableCell
         role="cell"
@@ -187,7 +177,10 @@ function LateMarker({ item }: { item: GradeItem }) {
   const isLateWorkZero =
     status === GRADE_STATUS.SOLVED_LATE ||
     status === GRADE_STATUS.LATE_NOT_COUNTED;
-  if (!isLateWorkZero && status !== GRADE_STATUS.LATE_COUNTED) return null;
+  const isLateWorkCounted =
+    status === GRADE_STATUS.SOLVED_LATE_COUNTED ||
+    status === GRADE_STATUS.TRIED_LATE_COUNTED;
+  if (!isLateWorkZero && !isLateWorkCounted) return null;
   return (
     <span className="mt-1 flex items-center gap-1 md:-mt-0.5 md:ml-2.5 md:inline-flex md:align-middle">
       <span className="bg-warning-muted text-warning rounded-full px-2 py-px text-xs leading-4.5 whitespace-nowrap">

@@ -19,6 +19,7 @@ import {
 import { ClockService } from '@/clock/clock.service';
 import { getPoints } from '@/common/utils/get-points.util';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
+import { GradesService } from '@/grades/grades.service';
 import { JudgeService } from '@/judge/judge.service';
 import { WorkersService } from '@/judge/workers/workers.service';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
@@ -45,6 +46,7 @@ export class SubmissionsService {
     private readonly fsObjectsService: FsObjectsService,
     private readonly clockService: ClockService,
     private readonly problemsService: ProblemsService,
+    private readonly gradesService: GradesService,
     private readonly judgeService: JudgeService,
     private readonly workersService: WorkersService,
   ) {}
@@ -76,7 +78,7 @@ export class SubmissionsService {
       .all();
     return submissions.map(({ rawScore, ...submission }) => ({
       ...submission,
-      ...this.problemsService.scoreSubmission(
+      ...this.gradesService.scoreSubmission(
         assignment,
         submission.createdAt,
         rawScore,
@@ -169,7 +171,7 @@ export class SubmissionsService {
     );
     return {
       ...fields,
-      ...this.problemsService.scoreSubmission(
+      ...this.gradesService.scoreSubmission(
         assignment,
         submission.createdAt,
         submission.rawScore,

@@ -7,19 +7,19 @@ export interface OptionalProgressText {
   readonly amount: string;
   /** `reach 300 pts for full Optional points`, or that it is reached. */
   readonly goal: string;
-  /** The Optional points have reached the target: the line shows it done. */
+  /** The Optional score is at or above the target: the line shows it done. */
   readonly isReached: boolean;
 }
 
-/** Writes the Optional points against the Optional target, worded for the grading mode. */
+/** Writes the Optional score, which may be above the Optional target, against it, worded for the grading mode. */
 export function getOptionalProgressText(
   gradingMode: GradingMode,
-  points: number,
+  optionalScore: number,
   target: number,
 ): OptionalProgressText {
-  const isReached = points >= target;
+  const isReached = optionalScore >= target;
   return {
-    amount: `${formatPoints(points)} of ${target} pts`,
+    amount: `${formatPoints(optionalScore)} of ${target} pts`,
     goal: getGoal(gradingMode, isReached, target),
     isReached,
   };

@@ -1,11 +1,11 @@
 import {
-  PROBLEM_PROGRESS,
-  type ProblemProgress,
-} from '@repo/lib/classroom/problem-progress';
+  GRADE_STATUS,
+  type GradeStatus,
+} from '@repo/lib/classroom/grade-status';
 import { ProblemKind, type ModelRow } from '@repo/prisma';
 import { ApiProperty } from '@nestjs/swagger';
 
-/** One opened Section assignment, with the caller's Best score and progress on it. */
+/** One opened Section assignment, with the caller's Best score and status on it. */
 export class ProblemItemDto
   implements
     Pick<
@@ -52,15 +52,9 @@ export class ProblemItemDto
   readonly bestScore!: number | null;
 
   @ApiProperty({
-    enum: PROBLEM_PROGRESS,
+    enum: Object.values(GRADE_STATUS),
     description:
-      '`SOLVED`: a Try passed every test case, late or not. `TRIED`: at least one Try. Compile errors and Judge errors are not Tries.',
+      'As on the Grades tab (`GradeItemDto`). Compile errors and Judge errors are not Tries.',
   })
-  readonly progress!: ProblemProgress;
-
-  @ApiProperty({
-    description:
-      '"Solved late": every passing Try was sent after the late time while late Submissions are closed for this Problem, so those Tries score 0. `progress` is still `SOLVED`.',
-  })
-  readonly isSolvedLate!: boolean;
+  readonly status!: GradeStatus;
 }

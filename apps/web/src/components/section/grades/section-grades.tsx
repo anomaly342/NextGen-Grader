@@ -16,7 +16,7 @@ import {
 
 /**
  * The Grades tab: the points under the Classroom's grading mode, a bar per
- * part that says how its points are worked out, and every assignment behind
+ * part that says how its points are worked out, and the opened assignments behind
  * them. All-mandatory shows only the Mandatory part.
  */
 export function SectionGrades({ grades }: { grades: Grades }) {

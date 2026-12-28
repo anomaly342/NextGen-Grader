@@ -15,7 +15,7 @@ export class ProblemsDto implements Pick<
     nullable: true,
     example: 300,
     description:
-      'The point total of Optional Best scores that fills the Optional points; null in `ALL_MANDATORY`.',
+      'The `optionalScore` that fills the Optional points; null in `ALL_MANDATORY`.',
   })
   readonly optionalTarget!: number | null;
 
@@ -24,9 +24,9 @@ export class ProblemsDto implements Pick<
     nullable: true,
     example: 120,
     description:
-      'The Optional Best scores added up, capped at `optionalTarget`; null when `optionalTarget` is null.',
+      "The caller's Best scores on the opened Optional Problems added up, in full even above `optionalTarget`; null when `optionalTarget` is null.",
   })
-  readonly optionalPoints!: number | null;
+  readonly optionalScore!: number | null;
 
   @ApiProperty({
     type: [ProblemItemDto],

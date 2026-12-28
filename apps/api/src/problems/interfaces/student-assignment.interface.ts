@@ -1,5 +1,5 @@
 import type { ModelRow } from '@repo/prisma';
-import type { LateRules } from './late-rules.interface';
+import type { LateRules } from '@/grades/interfaces';
 
 /** A Problem assigned to the caller's Section and already open, with that Section's late rules. */
 export interface StudentAssignment
