@@ -59,8 +59,8 @@ keep running. About 45 seconds later it prints "Ready:" with the URL and the sig
 The fake Worker accepts every source. To submit without the upload form, `eval` on a signed-in page: `POST` a `FormData`
 with a `file` to `/api/problems/<id>/submissions`, then go to `/submissions/<id>` with the id it returns.
 
-Ctrl+C deletes the data. Stopping the background task leaves the database `ngg_live_check_e2e`, which the next run
-replaces.
+Stopping the background task kills it before it can delete its data. Afterwards run
+`bun run --cwd apps/api live-check --clean`, which deletes it.
 
 ## Headless screenshots (390px and desktop)
 
