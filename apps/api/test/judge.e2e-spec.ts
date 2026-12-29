@@ -77,8 +77,9 @@ const A_PLUS_B_TESTCASES = [
   },
 ] as const;
 
-/** SHA-1 of `3\n`, the Sample's expected output, from `sha1sum`. */
+/** SHA-1 of `3\n` and `30\n`, what a correct source prints on the Sample and on the Hidden one, from `sha1sum`. */
 const SAMPLE_OUTPUT_DIGEST = 'a3db5c13ff90a36963278c6a39e4ee3c22e2a436';
+const HIDDEN_OUTPUT_DIGEST = '97ea7ec8a6bb8ab9049d86bc39b5be2b0800b14b';
 
 describeWithJudge('Judge (e2e)', () => {
   let e2e: E2eApp;
@@ -197,14 +198,14 @@ describeWithJudge('Judge (e2e)', () => {
   }
 
   it(
-    'accepts a correct C++ source, keeping only the Sample output',
+    'accepts a correct C++ source, keeping its output on every test case',
     async () => {
       // Given a correct A + B in C++
 
       // When it is judged
       const actualSubmission = await judge(Language.CPP17, CPP_A_PLUS_B);
 
-      // Then both test cases pass, the score is full and only the Sample output is kept
+      // Then both test cases pass, the score is full and both outputs are kept
       expect(actualSubmission).toMatchObject({
         status: SubmissionStatus.DONE,
         rawScore: 100,
@@ -213,7 +214,7 @@ describeWithJudge('Judge (e2e)', () => {
       });
       expect(actualSubmission.results).toEqual([
         { verdict: Verdict.ACCEPTED, outputDigest: SAMPLE_OUTPUT_DIGEST },
-        { verdict: Verdict.ACCEPTED, outputDigest: null },
+        { verdict: Verdict.ACCEPTED, outputDigest: HIDDEN_OUTPUT_DIGEST },
       ]);
     },
     JUDGED_TIMEOUT_MS,

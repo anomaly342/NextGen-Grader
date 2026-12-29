@@ -7,16 +7,12 @@ import {
   type SubmissionResultEvent,
   type SubmissionStatusEvent,
 } from '@repo/lib/submission/submission-events';
+import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
 import { db, SubmissionStatus, Verdict, type ModelRow } from '@repo/prisma';
 import { getPoints } from '@/common/utils/get-points.util';
-import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
-import type { SubmissionResultDto } from '@/submissions/dto';
-import {
-  IN_PROGRESS_STATUSES,
-  MAX_SHOWN_TEXT_BYTES,
-} from '@/submissions/submissions.constants';
+import { TestcasesService } from '@/testcases/testcases.service';
 import { MS_PER_SECOND } from '@/cms/cms.constants';
 import { CmsJobsService } from '@/cms/cms-jobs.service';
 import type {
@@ -57,7 +53,7 @@ export class JudgeService {
     private readonly judgeConfigService: JudgeConfigService,
     private readonly workersService: WorkersService,
     private readonly cmsJobsService: CmsJobsService,
-    private readonly fsObjectsService: FsObjectsService,
+    private readonly testcasesService: TestcasesService,
     private readonly socketsGateway: SocketsGateway,
   ) {}
 
@@ -118,38 +114,6 @@ export class JudgeService {
         status: SubmissionStatus.JUDGE_ERROR,
       });
     }
-  }
-
-  /**
-   * What the Student may see of a saved Result on a test case worth `points`,
-   * for `GET /submissions/:id` and the pushed event alike. It has an output
-   * only when its digest was kept, which judging does for Sample test cases alone.
-   */
-  async toResultDto(
-    {
-      verdict,
-      timeMs,
-      memoryKb,
-      outputDigest,
-    }: Pick<
-      ModelRow<'Result'>,
-      'verdict' | 'timeMs' | 'memoryKb' | 'outputDigest'
-    >,
-    points: number,
-  ): Promise<SubmissionResultDto> {
-    return {
-      verdict,
-      earnedPoints: verdict === Verdict.ACCEPTED ? points : 0,
-      timeMs,
-      memoryKb,
-      output:
-        outputDigest === null
-          ? null
-          : await this.fsObjectsService.readCutText(
-              outputDigest,
-              MAX_SHOWN_TEXT_BYTES,
-            ),
-    };
   }
 
   /** The Submission with its Problem, language and test cases; null when it is finished or deleted. */
@@ -339,7 +303,7 @@ export class JudgeService {
       );
     return Promise.all(
       evaluated.map(async (job, i) => {
-        const { id: testcaseId, position, weight } = batch[i];
+        const { id: testcaseId, position, visibility, weight } = batch[i];
         const result = this.cmsJobsService.readResult(job);
         await this.prismaService.Result.create({
           submissionId: submission.id,
@@ -351,13 +315,18 @@ export class JudgeService {
           weight,
           this.getTotalWeight(problem.testcases),
         );
+        const studentResult = await this.testcasesService.toStudentResult(
+          visibility,
+          points,
+          result,
+        );
         this.socketsGateway.emitToUser(
           submission.userId,
           SUBMISSION_EVENT.RESULT,
           {
             submissionId: submission.id,
             position,
-            result: await this.toResultDto(result, points),
+            result: studentResult,
           } satisfies SubmissionResultEvent,
         );
         return result.verdict === Verdict.ACCEPTED ? weight : 0;

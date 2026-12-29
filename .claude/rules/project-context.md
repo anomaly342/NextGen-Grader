@@ -43,10 +43,11 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
   always `MANDATORY` in an `ALL_MANDATORY` classroom), `position` (teacher's order), `opensAt`, `lateAfter`,
   `allowLateSubmissions`, `latePenaltyPct`.
 - **Testcase**: `visibility` is `SAMPLE` (shown with statement) or `HIDDEN` (verdict only); `weight` is a relative
-  number (score = `maxScore` × passed weight ÷ total weight); it may be 0, but at least one test case has weight > 0.
-  Any testcase change bumps `Problem.testsVersion`.
+  number (score = `maxScore` × passed weight ÷ total weight); it may be 0, but at least one test case has weight > 0. A
+  testcase edit that needs a rerun bumps `Problem.testsVersion` (ADR 0008).
 - **Submission**: a lab Submission belongs to the user and the problem (not to an Enrollment or a SectionProblem); an
-  exam Submission belongs to an examinee. **Result** is one row per testcase.
+  exam Submission belongs to an examinee. **Result** is one row per testcase, with the program's output even when
+  Hidden: whatever shows a Student a test case or a Result gets it from `TestcasesService`, which hides that.
 - Best score, Tries and Solved are computed from Submissions (raw score + time) at read time, never stored, because they
   follow the Student's current Section and its late settings. Elo state (e.g. `cooldownSince`) is the Elo spec's.
 - **StudentSkill**: Elo `rating` per user, classroom and tag, with `ratedCount`.

@@ -3,14 +3,14 @@ import {
   SUBMIT_STATUS,
   type SubmitStatus,
 } from '@repo/lib/classroom/submit-status';
-import { TestcaseVisibility, type ModelRow } from '@repo/prisma';
+import type { ModelRow } from '@repo/prisma';
 import { Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
 import { ClockService } from '@/clock/clock.service';
-import { getPoints } from '@/common/utils/get-points.util';
 import { GradesService } from '@/grades/grades.service';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { S3Service } from '@/s3/s3.service';
+import { TestcasesService } from '@/testcases/testcases.service';
 import type { ProblemDto, ProblemsDto, ProblemTestcaseDto } from './dto';
 import type { StudentAssignment } from './interfaces';
 import { STATEMENTS_FOLDER } from './problems.constants';
@@ -27,6 +27,7 @@ export class ProblemsService {
     private readonly clockService: ClockService,
     private readonly s3Service: S3Service,
     private readonly gradesService: GradesService,
+    private readonly testcasesService: TestcasesService,
   ) {}
 
   /** The Problem with its limits, late rules and test cases; only Sample ones carry their input and output. */
@@ -180,31 +181,16 @@ export class ProblemsService {
     problemId: ModelRow<'Problem'>['id'],
     maxScore: ModelRow<'Problem'>['maxScore'],
   ): Promise<ProblemTestcaseDto[]> {
-    const testcases = await this.prismaService.Testcase.where({ problemId })
-      .select(
-        'position',
-        'visibility',
-        'weight',
-        'timeLimitMs',
-        'memoryLimitMb',
-        'inputDigest',
-        'outputDigest',
-      )
-      .orderBy((testcase) => testcase.position.asc())
-      .all();
-    const totalWeight = testcases.reduce((sum, { weight }) => sum + weight, 0);
+    const testcases = await this.testcasesService.findTestcases(
+      problemId,
+      maxScore,
+    );
     return Promise.all(
-      testcases.map(
-        async ({ weight, inputDigest, outputDigest, ...testcase }) => {
-          const isSample = testcase.visibility === TestcaseVisibility.SAMPLE;
-          return {
-            ...testcase,
-            points: getPoints(maxScore, weight, totalWeight),
-            input: isSample ? await this.readText(inputDigest) : null,
-            output: isSample ? await this.readText(outputDigest) : null,
-          };
-        },
-      ),
+      testcases.map(async ({ id: _id, files, ...testcase }) => ({
+        ...testcase,
+        input: files ? await this.readText(files.inputDigest) : null,
+        output: files ? await this.readText(files.outputDigest) : null,
+      })),
     );
   }
 

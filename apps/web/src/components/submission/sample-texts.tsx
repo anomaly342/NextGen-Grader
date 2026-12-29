@@ -14,18 +14,18 @@ const BOX_PADDING_PX = 20;
 
 /** A Sample test case's input, expected output and the Student's output side by side, in boxes of one height. */
 export function SampleTexts({
-  testcase: { position, input, expectedOutput, result },
+  testcase: { position, input, output, result },
   noOutputLabel,
 }: {
   testcase: Pick<
     SubmissionTestcase,
-    'position' | 'input' | 'expectedOutput' | 'result'
+    'position' | 'input' | 'output' | 'result'
   >;
   /** Stands in for the Student's output while there is no Result. */
   noOutputLabel: string;
 }) {
   // Not from the Student's output: the boxes keep their size when it arrives.
-  const height = getBoxHeight([input, expectedOutput]);
+  const height = getBoxHeight([input, output]);
   return (
     <div className="mt-2.5 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-3 gap-y-2 @min-[560px]:grid-cols-[repeat(3,minmax(0,1fr))]">
       <div className="col-span-2 @min-[560px]:col-span-1">
@@ -39,7 +39,7 @@ export function SampleTexts({
       <TextBox
         label="Expected output"
         position={position}
-        content={expectedOutput}
+        content={output}
         height={height}
       />
       <TextBox

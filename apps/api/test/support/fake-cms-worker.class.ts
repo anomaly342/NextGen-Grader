@@ -16,8 +16,8 @@ import type {
 /**
  * Stands in for a CMS Worker: speaks its RPC over TCP, but compiles every
  * source and accepts every test case, in 12 ms and 3277 KB, without running
- * anything, unless `isBroken`. A Sample's output is the expected one, which is
- * already stored.
+ * anything, unless `isBroken`. What it says a program printed is the expected
+ * output, which is already stored.
  */
 export class FakeCmsWorker {
   private readonly server: Server = createServer((socket) => {

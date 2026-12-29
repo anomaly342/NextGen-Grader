@@ -1,20 +1,24 @@
 import { SUBMISSION_EVENT } from '@repo/lib/submission/submission-events';
+import { TestcaseVisibility } from '@repo/prisma';
 import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import { Redis } from 'ioredis';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
+import { PrismaService } from '@/prisma/prisma.service';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
 import { createE2eApp } from './support/e2e-app.util';
 import { E2E_REDIS_URL } from './support/e2e-env.constants';
 import { FakeCmsWorker } from './support/fake-cms-worker.class';
+import { getSubmission } from './support/get-submission.util';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
 import { setUpProblem } from './support/set-up-problem.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInWithGoogle } from './support/sign-in-with-google.util';
 import { uploadSource } from './support/upload-source.util';
+import { waitForJudged } from './support/wait-for-judged.util';
 
 /** An event's name and its payload. */
 type ReceivedEvent = [string, { status?: string; position?: number }];
@@ -162,6 +166,28 @@ describe('Submission events (e2e)', () => {
         result: { ...expectedResult, earnedPoints: 50, output: null },
       },
     ]);
+  });
+
+  it('shows what my program printed on a Hidden test case once it is made a Sample', async () => {
+    // Given a Submission judged while its second test case was Hidden
+    const { student, problemId } = await setUpProblem(e2e);
+    const inputId = await uploadSource(student, problemId);
+    await waitForJudged(student, inputId);
+    // When that test case is made a Sample
+    await e2e.app
+      .get(PrismaService)
+      .Testcase.where({ problemId, position: 2 })
+      .update({ visibility: TestcaseVisibility.SAMPLE });
+    // Then I see its input, its output and mine
+    const { testcases: actualTestcases } = await getSubmission(
+      student,
+      inputId,
+    );
+    expect(actualTestcases[1]).toMatchObject({
+      input: { text: '1 2\n', isCut: false },
+      output: { text: '3\n', isCut: false },
+      result: { output: { text: '3\n', isCut: false } },
+    });
   });
 
   it('sends nothing about my Submission to another User', async () => {

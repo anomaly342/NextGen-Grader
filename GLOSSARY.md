@@ -106,8 +106,9 @@ Example, check
 **Sample test case**: A test case shown with the Problem's statement. The User sees its input and its output. It counts
 toward the score like a hidden test case. _Avoid_: Demo, public test
 
-**Hidden test case**: A test case whose input and output the User does not see. The User sees that it exists, its
-points, and each Try's verdict, time and memory on it. _Avoid_: Secret test
+**Hidden test case**: A test case whose input and output the User does not see, nor what their own program printed on
+it, which could give the input away. The User sees that it exists, its points, and each Try's verdict, time and memory
+on it. _Avoid_: Secret test
 
 **Weight**: A test case's share of the Problem's maximum score. A Try's score, before a late penalty, is the sum of the
 weights of the test cases it passed, and this is the Problem's only scoring method. A weight may be 0 (the test case is
@@ -206,8 +207,9 @@ belongs to an Examinee. _Avoid_: Upload, attempt
 has at most one, across all their Classrooms, and cannot send another until it is a Finished Submission. _Avoid_:
 Pending, active, running
 
-**Finished Submission**: A Submission whose judging has ended (`DONE`, `COMPILE_ERROR`, `JUDGE_ERROR`). It stays as it
-is unless a Teacher reruns it. _Avoid_: Completed, closed
+**Finished Submission**: A Submission whose judging has ended (`DONE`, `COMPILE_ERROR`, `JUDGE_ERROR`). Its verdicts
+stay as they are until it is rerun, by a Teacher or because the Problem's test cases changed, but its score follows the
+test cases' current weights. _Avoid_: Completed, closed
 
 **Judge error**: A Submission the judge could not finish after its retries. It is not the User's fault, is not a Try,
 and a Teacher can rerun it. _Avoid_: System error, crash

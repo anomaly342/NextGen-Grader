@@ -27,8 +27,8 @@ export type SubmissionTestcase = Readonly<
   readonly points: number;
   /** null when Hidden. */
   readonly input: CutText | null;
-  /** null when Hidden. */
-  readonly expectedOutput: CutText | null;
+  /** The expected output, not the program's (`result.output`); null when Hidden. */
+  readonly output: CutText | null;
   /** null until it is judged. */
   readonly result: SubmissionResult | null;
 };

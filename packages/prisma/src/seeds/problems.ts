@@ -705,7 +705,7 @@ async function createSubmissions(
   members: readonly SeedMember[],
 ): Promise<void> {
   const testcases = await tx.orm.public.Testcase.where({ problemId })
-    .select('id', 'visibility', 'weight', 'outputDigest')
+    .select('id', 'weight', 'outputDigest')
     .orderBy((testcase) => testcase.position.asc())
     .all();
   const sources = await storeSources(tx, language, problem);
@@ -763,7 +763,7 @@ async function createSubmission(
   submission: SeedSubmission,
   testcases: readonly Pick<
     ModelRow<'Testcase'>,
-    'id' | 'visibility' | 'weight' | 'outputDigest'
+    'id' | 'weight' | 'outputDigest'
   >[],
 ): Promise<void> {
   const isDone = submission.status === SubmissionStatus.DONE;
@@ -781,7 +781,10 @@ async function createSubmission(
   for (const [index, testcase] of testcases.entries()) {
     const verdict =
       index < submission.passed ? Verdict.ACCEPTED : submission.failVerdict;
-    const outputDigest = await storeStudentOutput(tx, verdict, testcase);
+    const outputDigest =
+      verdict === Verdict.ACCEPTED
+        ? testcase.outputDigest
+        : await storeText(tx, '0\n', 'seed: a wrong output');
     await tx.orm.public.Result.create({
       submissionId,
       testcaseId: testcase.id,
@@ -804,20 +807,6 @@ function calculateRawScore(
     .slice(0, passed)
     .reduce((sum, { weight }) => sum + weight, 0);
   return (MAX_SCORE * passedWeight) / total;
-}
-
-/**
- * The digest of the Student's output for a Sample test case: the expected one when accepted, a stored wrong one when
- * not. Hidden test cases keep no output.
- */
-async function storeStudentOutput(
-  tx: Transaction,
-  verdict: Verdict,
-  testcase: Pick<ModelRow<'Testcase'>, 'visibility' | 'outputDigest'>,
-): Promise<Digest | null> {
-  if (testcase.visibility !== TestcaseVisibility.SAMPLE) return null;
-  if (verdict === Verdict.ACCEPTED) return testcase.outputDigest;
-  return await storeText(tx, '0\n', 'seed: a wrong output');
 }
 
 /**

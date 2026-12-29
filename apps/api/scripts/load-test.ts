@@ -8,6 +8,7 @@
 // Student may have only one in progress. The script deletes its Submissions when it ends.
 import { parseArgs } from 'node:util';
 import { PRIORITY_LIMIT, Queue } from 'bullmq';
+import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
 import {
   db,
   Language,
@@ -25,7 +26,6 @@ import type { JudgeJobData } from '@/judge/interfaces';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaModule } from '@/prisma/prisma.module';
 import { PrismaService } from '@/prisma/prisma.service';
-import { IN_PROGRESS_STATUSES } from '@/submissions/submissions.constants';
 
 /** What the source of a Submission does: the verdict it gets on every test case. */
 type SourceKind = (typeof SOURCE_KINDS)[number];
@@ -379,7 +379,7 @@ async function updateTimes(
     if (status !== submission.status) hasChanged = true;
     submission.status = status;
     submission.rawScore = rawScore;
-    if (!IN_PROGRESS_STATUSES.some((inProgress) => inProgress === status)) {
+    if (!IN_PROGRESS_STATUSES.includes(status)) {
       submission.doneMs = nowMs;
     }
   }

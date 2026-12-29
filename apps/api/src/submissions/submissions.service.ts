@@ -6,7 +6,8 @@ import {
   SOURCE_FILE_EXTENSION,
 } from '@repo/lib/classroom/source-file';
 import { SUBMIT_STATUS } from '@repo/lib/classroom/submit-status';
-import { db, Language, TestcaseVisibility, type ModelRow } from '@repo/prisma';
+import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
+import { db, Language, type ModelRow } from '@repo/prisma';
 import {
   ConflictException,
   Injectable,
@@ -17,7 +18,6 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { ClockService } from '@/clock/clock.service';
-import { getPoints } from '@/common/utils/get-points.util';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { GradesService } from '@/grades/grades.service';
 import { JudgeService } from '@/judge/judge.service';
@@ -25,6 +25,8 @@ import { WorkersService } from '@/judge/workers/workers.service';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { ProblemsService } from '@/problems/problems.service';
+import { MAX_SHOWN_TEXT_BYTES } from '@/testcases/testcases.constants';
+import { TestcasesService } from '@/testcases/testcases.service';
 import type {
   CreatedSubmissionDto,
   SubmissionDto,
@@ -32,11 +34,7 @@ import type {
   SubmissionTestcaseDto,
 } from './dto';
 import type { OwnSubmission } from './interfaces';
-import {
-  IN_PROGRESS_STATUSES,
-  IN_PROGRESS_UNIQUE_INDEX,
-  MAX_SHOWN_TEXT_BYTES,
-} from './submissions.constants';
+import { IN_PROGRESS_UNIQUE_INDEX } from './submissions.constants';
 
 /** Takes a Student's Submissions, and shows them as the Student who sent them sees them. */
 @Injectable()
@@ -47,6 +45,7 @@ export class SubmissionsService {
     private readonly clockService: ClockService,
     private readonly problemsService: ProblemsService,
     private readonly gradesService: GradesService,
+    private readonly testcasesService: TestcasesService,
     private readonly judgeService: JudgeService,
     private readonly workersService: WorkersService,
   ) {}
@@ -273,65 +272,45 @@ export class SubmissionsService {
     problemId: ModelRow<'Problem'>['id'],
     maxScore: ModelRow<'Problem'>['maxScore'],
   ): Promise<SubmissionTestcaseDto[]> {
-    const testcases = await this.prismaService.Testcase.where({ problemId })
-      .select(
-        'position',
-        'visibility',
-        'weight',
-        'timeLimitMs',
-        'memoryLimitMb',
-        'inputDigest',
-        'outputDigest',
-      )
-      .include('results', (results) =>
-        results
-          .select('verdict', 'timeMs', 'memoryKb', 'outputDigest')
-          .where({ submissionId }),
-      )
-      .orderBy((testcase) => testcase.position.asc())
-      .all();
-    const totalWeight = testcases.reduce((sum, { weight }) => sum + weight, 0);
+    const [testcases, results] = await Promise.all([
+      this.testcasesService.findTestcases(problemId, maxScore),
+      this.prismaService.Result.where({ submissionId })
+        .select('testcaseId', 'verdict', 'timeMs', 'memoryKb', 'outputDigest')
+        .all(),
+    ]);
+    const resultByTestcaseId = new Map(
+      results.map((result) => [result.testcaseId, result]),
+    );
     return Promise.all(
-      testcases.map(
-        async ({
-          weight,
-          inputDigest,
-          outputDigest,
-          results: [result],
-          ...testcase
-        }) => {
-          const isSample = testcase.visibility === TestcaseVisibility.SAMPLE;
-          const points = getPoints(maxScore, weight, totalWeight);
-          let item: SubmissionTestcaseDto = {
-            ...testcase,
-            points,
-            input: null,
-            expectedOutput: null,
-            result: null,
-          };
-          if (isSample) {
-            const input = await this.fsObjectsService.readCutText(
-              inputDigest,
-              MAX_SHOWN_TEXT_BYTES,
-            );
-            const expectedOutput = await this.fsObjectsService.readCutText(
-              outputDigest,
-              MAX_SHOWN_TEXT_BYTES,
-            );
-            item = { ...item, input, expectedOutput };
-          }
-          if (result) {
-            // A now Hidden test case may still have the output from when it was a Sample.
-            const shownDigest = isSample ? result.outputDigest : null;
-            const shownResult = await this.judgeService.toResultDto(
-              { ...result, outputDigest: shownDigest },
-              points,
-            );
-            item = { ...item, result: shownResult };
-          }
-          return item;
-        },
-      ),
+      testcases.map(async ({ id, files, ...testcase }) => {
+        let item: SubmissionTestcaseDto = {
+          ...testcase,
+          input: null,
+          output: null,
+          result: null,
+        };
+        if (files) {
+          const input = await this.fsObjectsService.readCutText(
+            files.inputDigest,
+            MAX_SHOWN_TEXT_BYTES,
+          );
+          const output = await this.fsObjectsService.readCutText(
+            files.outputDigest,
+            MAX_SHOWN_TEXT_BYTES,
+          );
+          item = { ...item, input, output };
+        }
+        const savedResult = resultByTestcaseId.get(id);
+        if (savedResult) {
+          const result = await this.testcasesService.toStudentResult(
+            testcase.visibility,
+            testcase.points,
+            savedResult,
+          );
+          item = { ...item, result };
+        }
+        return item;
+      }),
     );
   }
 }

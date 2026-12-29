@@ -13,6 +13,9 @@ export interface SubmissionToJudge extends Pick<
     readonly classroom: Pick<ModelRow<'Classroom'>, 'language'>;
     /** In `position` order. */
     readonly testcases: readonly (JudgedTestcase &
-      Pick<ModelRow<'Testcase'>, 'id' | 'position' | 'weight'>)[];
+      Pick<
+        ModelRow<'Testcase'>,
+        'id' | 'position' | 'visibility' | 'weight'
+      >)[];
   };
 }

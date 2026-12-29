@@ -1,4 +1,4 @@
-import { Language, TestcaseVisibility, Verdict } from '@repo/prisma';
+import { Language, Verdict } from '@repo/prisma';
 import { CmsJobsService } from './cms-jobs.service';
 import type {
   CmsCompiledJob,
@@ -30,12 +30,11 @@ describe('CmsJobsService', () => {
     });
   });
 
-  it("builds a Hidden test case's evaluation job with the Problem's limits in seconds and bytes, without its output", () => {
+  it("builds a test case's evaluation job with the Problem's limits in seconds and bytes, asking for the program's output", () => {
     const inputExecutables = { Main: 'b'.repeat(40) };
     const inputTestcase = {
       inputDigest: 'c'.repeat(40),
       outputDigest: 'd'.repeat(40),
-      visibility: TestcaseVisibility.HIDDEN,
       timeLimitMs: null,
       memoryLimitMb: null,
     };
@@ -62,16 +61,15 @@ describe('CmsJobsService', () => {
       output: 'd'.repeat(40),
       time_limit: 2,
       memory_limit: 67108864,
-      get_output: false,
+      get_output: true,
       only_execution: false,
     });
   });
 
-  it("builds a Sample test case's evaluation job with its own limits, asking for its output", () => {
+  it("builds a test case's evaluation job with its own limits when it has them", () => {
     const inputTestcase = {
       inputDigest: 'c'.repeat(40),
       outputDigest: 'd'.repeat(40),
-      visibility: TestcaseVisibility.SAMPLE,
       timeLimitMs: 500,
       memoryLimitMb: 128,
     };
@@ -87,7 +85,6 @@ describe('CmsJobsService', () => {
     expect(actualJob).toMatchObject({
       time_limit: 0.5,
       memory_limit: 134217728,
-      get_output: true,
     });
   });
 
@@ -139,7 +136,6 @@ describe('CmsJobsService', () => {
         {
           inputDigest: 'c'.repeat(40),
           outputDigest: 'd'.repeat(40),
-          visibility: TestcaseVisibility.HIDDEN,
           timeLimitMs: null,
           memoryLimitMb: null,
         },

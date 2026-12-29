@@ -109,7 +109,7 @@ New-NetFirewallRule -DisplayName "Postgres for judge VM" -Direction Inbound -Pro
 Check from the VM:
 `psql "postgresql://postgres:postgres@192.168.56.1:5434/nextgen_grader" -c "SELECT count(*) FROM fsobjects"`.
 
-The Workers read test cases and sources from `fsobjects`, and write compiled executables and Sample outputs back to it
+The Workers read test cases and sources from `fsobjects`, and write compiled executables and program outputs back to it
 (new large objects), so their database user needs `SELECT` and `INSERT` on `fsobjects` and the right to create large
 objects. The dev `postgres` user has both; a production setup should give the Workers their own role with only these.
 
