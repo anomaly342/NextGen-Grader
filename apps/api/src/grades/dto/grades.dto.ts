@@ -18,7 +18,7 @@ export class GradesDto implements Pick<
     type: 'number',
     example: 12,
     description:
-      "The caller's share of `mandatoryPoints`: Mandatory Best scores ÷ max scores, opened or not; 0 with nothing assigned. Not rounded.",
+      "The caller's share of `mandatoryPoints`: Best scores ÷ max scores of the opened Mandatory Problems; 0 with none opened. It can go down when another one opens. Not rounded.",
   })
   readonly mandatoryShare!: number;
 
@@ -41,7 +41,7 @@ export class GradesDto implements Pick<
   @ApiProperty({
     type: [GradeItemDto],
     description:
-      'Every assignment of the Section, opened or not: Mandatory first, then Optional, each in the Teacher’s order.',
+      'The opened assignments: Mandatory first, then Optional, each in the Teacher’s order.',
   })
   readonly items!: readonly GradeItemDto[];
 }

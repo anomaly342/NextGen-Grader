@@ -1,8 +1,9 @@
 // Starts the web app and the API with a slow fake Worker, to watch live judging in a browser:
 // docs/agents/browser-checks.md, "Checking live judging". Runs beside `bun dev`: it has its own ports, builds, Postgres
-// database and Redis database number. Ctrl+C stops everything and deletes the data.
+// database and Redis database number. Ctrl+C stops everything and deletes the data. A run that was killed instead
+// leaves its data: the next run replaces it, and `--clean` deletes it without starting anything.
 //
-// Usage, in apps/api: bun run live-check
+// Usage, in apps/api: bun run live-check [--clean]
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
@@ -160,8 +161,14 @@ async function stop(error?: unknown): Promise<void> {
 async function start(): Promise<void> {
   for (const port of [API_PORT, WEB_PORT]) {
     if (await isPortOpen(port)) {
-      throw new Error(`Port ${port} is in use. Is another live-check running?`);
+      console.error(`Port ${port} is in use. Is another live-check running?`);
+      // Not a throw: `stop` would delete the data the other run is using.
+      process.exit(1);
     }
+  }
+  if (process.argv.includes('--clean')) {
+    await stop();
+    return;
   }
   console.log('Building the API and the web app, and seeding a database…');
   await Promise.all([

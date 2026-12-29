@@ -44,8 +44,10 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 
 - One purpose each, roughly under 20 statements, at one level of abstraction.
 - Name starts with a verb. Boolean-returning: `isX` / `hasX` / `canX`. Boolean variables read the same way.
-- Prefer early returns and `map` / `filter` / `reduce` over nested blocks. Arrow functions for one-liners, named
-  functions otherwise.
+- Prefer early returns and `map` / `filter` / `reduce` over nested blocks. Several results from the same list (sums per
+  kind) come from one loop, not one pass each. Arrow functions for one-liners, named functions otherwise.
+- Sibling calculations have the same signature shape: `getMandatoryShare` and `getOptionalShare` both take plain numbers
+  and return a number, and the caller builds the object around them.
 - A function takes the values it uses, not the object that holds them: `formatLimits(timeLimitMs, memoryLimitMb)`, not
   `formatLimits(problem)`. A component may take a `Pick` of a model.
 - Default parameter values rather than `null` / `undefined` checks.

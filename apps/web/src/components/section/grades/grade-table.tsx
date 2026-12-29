@@ -1,7 +1,8 @@
 import { GRADE_STATUS } from '@repo/lib/classroom/grade-status';
-import type { GradeItem } from '@repo/lib/classroom/grades';
+import type { GradeItem, GradePart } from '@repo/lib/classroom/grades';
 import { formatPoints } from '@repo/lib/classroom/points';
 import { LATE_CLOSED_MESSAGE } from '@repo/lib/submission/submission-message';
+import { ProblemKind } from '@repo/prisma/enums';
 import {
   Table,
   TableBody,
@@ -32,17 +33,6 @@ const HEAD_CLASS =
 
 const NUMBER_CELL_CLASS = 'p-0 text-right text-sm leading-5.5';
 
-/** One part of the table: its assignments and what they add up to. */
-export interface GradePart {
-  readonly title: string;
-  readonly isOptional: boolean;
-  /** Shown in place of the rows when there are none. */
-  readonly emptyText: string;
-  /** In the Teacher's order. */
-  readonly items: readonly GradeItem[];
-  readonly sums: { readonly best: number; readonly max: number };
-}
-
 /** The assignments of each part with the Student's Best scores, and each part's total. */
 export function GradeTable({ parts }: { parts: readonly GradePart[] }) {
   return (
@@ -68,7 +58,7 @@ export function GradeTable({ parts }: { parts: readonly GradePart[] }) {
           </TableRow>
         </TableHeader>
         {parts.map((part) => (
-          <GradePartRows key={part.title} part={part} />
+          <GradePartRows key={part.problemKind} part={part} />
         ))}
       </Table>
     </div>
@@ -77,7 +67,8 @@ export function GradeTable({ parts }: { parts: readonly GradePart[] }) {
 
 /** A part's heading row, its assignments and their total. */
 function GradePartRows({ part }: { part: GradePart }) {
-  const { title, isOptional, emptyText, items, sums } = part;
+  const { problemKind, title, score, maxScore, items } = part;
+  const isOptional = problemKind === ProblemKind.OPTIONAL;
   const headingId = useId();
   return (
     <TableBody
@@ -109,17 +100,15 @@ function GradePartRows({ part }: { part: GradePart }) {
             colSpan={3}
             className="text-muted-foreground col-span-full p-0 text-sm leading-5"
           >
-            {emptyText}
+            {isOptional
+              ? 'No Optional Problems yet.'
+              : 'No Mandatory Problems yet.'}
           </TableCell>
         </TableRow>
       ) : (
         <>
           {items.map((item, index) => (
-            <GradeRow
-              key={item.problemId ?? `not-open-${index}`}
-              item={item}
-              isFirst={index === 0}
-            />
+            <GradeRow key={item.problemId} item={item} isFirst={index === 0} />
           ))}
           <TableRow
             role="row"
@@ -129,13 +118,13 @@ function GradePartRows({ part }: { part: GradePart }) {
               Total pts
             </TableCell>
             <TableCell role="cell" className={NUMBER_CELL_CLASS}>
-              {formatPoints(sums.best)}
+              {formatPoints(score)}
             </TableCell>
             <TableCell
               role="cell"
               className={`${NUMBER_CELL_CLASS} text-muted-foreground`}
             >
-              {formatPoints(sums.max)}
+              {formatPoints(maxScore)}
             </TableCell>
           </TableRow>
         </>
@@ -144,9 +133,9 @@ function GradePartRows({ part }: { part: GradePart }) {
   );
 }
 
-/** One assignment, read-only: its title or "Not open yet", its late marker, Best score and max score. */
+/** One assignment, read-only: its title, late marker, Best score and max score. */
 function GradeRow({ item, isFirst }: { item: GradeItem; isFirst: boolean }) {
-  const { title, bestScore, maxScore, status } = item;
+  const { title, bestScore, maxScore } = item;
   return (
     <TableRow
       role="row"
@@ -156,14 +145,8 @@ function GradeRow({ item, isFirst }: { item: GradeItem; isFirst: boolean }) {
         role="cell"
         className="min-w-0 p-0 text-[15px] leading-5.5 wrap-anywhere whitespace-normal"
       >
-        {status === GRADE_STATUS.NOT_OPEN ? (
-          <span className="text-muted-foreground">Not open yet</span>
-        ) : (
-          <>
-            {title}
-            <LateMarker item={item} />
-          </>
-        )}
+        {title}
+        <LateMarker item={item} />
       </TableCell>
       <TableCell
         role="cell"
@@ -187,7 +170,10 @@ function LateMarker({ item }: { item: GradeItem }) {
   const isLateWorkZero =
     status === GRADE_STATUS.SOLVED_LATE ||
     status === GRADE_STATUS.LATE_NOT_COUNTED;
-  if (!isLateWorkZero && status !== GRADE_STATUS.LATE_COUNTED) return null;
+  const isLateWorkCounted =
+    status === GRADE_STATUS.SOLVED_LATE_COUNTED ||
+    status === GRADE_STATUS.TRIED_LATE_COUNTED;
+  if (!isLateWorkZero && !isLateWorkCounted) return null;
   return (
     <span className="mt-1 flex items-center gap-1 md:-mt-0.5 md:ml-2.5 md:inline-flex md:align-middle">
       <span className="bg-warning-muted text-warning rounded-full px-2 py-px text-xs leading-4.5 whitespace-nowrap">

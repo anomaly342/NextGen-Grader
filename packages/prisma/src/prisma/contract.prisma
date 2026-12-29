@@ -169,7 +169,7 @@ model Problem {
   timeLimitMs        Int       @default(1000)
   memoryLimitMb      Int       @default(256)
   maxScore           Int       @default(100)
-  testsVersion       Int       @default(1) // bumped by any Testcase change
+  testsVersion       Int       @default(1) // bumped by a Testcase edit that needs a rerun (ADR 0008)
   testcases          Testcase[]
   sectionProblems    SectionProblem[] // the Section assignments
   submissions        Submission[]
@@ -236,7 +236,6 @@ model Submission {
   sourceDigest    String(storage: varchar) // the uploaded file
   source          FsObject         @relation(fields: [sourceDigest], references: [digest], onDelete: Restrict)
   status         SubmissionStatus @default(QUEUED)
-  rawScore        Float? // maxScore × passed weight ÷ total weight, before any late penalty; null unless DONE
   compilerMessage String? // cut short
   testsVersion    Int? // the Problem's testsVersion when judged; null until then
   results         Result[]
@@ -260,7 +259,7 @@ model Result {
   verdict      Verdict
   timeMs       Int // CPU time
   memoryKb     Int // peak memory
-  outputDigest String(storage: varchar)? // the Student's output; Sample test cases only
+  outputDigest String(storage: varchar)? // the Student's output, on Hidden test cases too: never show it there; null = none was saved
   output       FsObject?  @relation(fields: [outputDigest], references: [digest], onDelete: Restrict)
 
   updatedAt temporal.UpdatedAt

@@ -4,6 +4,21 @@ export const JUDGE_QUEUE_NAME = 'judge';
 export const JUDGE_JOB_NAME = 'judge';
 
 /**
+ * What every judging job has in common. `attempts` is how often a Submission
+ * is judged before it is a Judge error, when judging fails for another reason
+ * than the CMS Workers, such as a Postgres error; a run that ends because the
+ * API closes uses one too, but is never a Judge error. `delay` is the wait
+ * before it is judged again, in milliseconds. A failed job is removed, because
+ * BullMQ ignores a new one while a job with the same `jobId` exists.
+ */
+export const JUDGE_JOB_OPTIONS = {
+  attempts: 3,
+  backoff: { type: 'fixed', delay: 10_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+} as const;
+
+/**
  * How long a compilation waits for its reply before it is a failure: more than
  * CMS's default compile wall-clock limit (2 × 10 s + 1 s). Compiling runs no
  * test case, so the time-limit formula does not apply.

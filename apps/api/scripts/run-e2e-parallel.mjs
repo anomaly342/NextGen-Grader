@@ -1,6 +1,8 @@
-// Runs every e2e spec, split into groups that run at the same time. Each group has its own Postgres database (created
+// Runs the e2e specs, split into groups that run at the same time. Each group has its own Postgres database (created
 // and migrated by the suite's global setup, dropped here at the end) and its own Redis database number.
 // Needs the containers from start-e2e-services.mjs. Prints a group's output only when it fails.
+//
+// Usage, in apps/api: bun run test:e2e:parallel [spec names], for example `grades problems`. No name runs every spec.
 import { spawn } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,17 +16,35 @@ const POSTGRES_URL = 'postgresql://postgres:postgres@localhost:5434';
 const REDIS_URL = 'redis://:redis@localhost:6379';
 /** One per group. 15 is `test:e2e`'s own, and submission-events.e2e-spec.ts also uses 9. */
 const REDIS_DATABASES = [10, 11, 12];
+const SPEC_SUFFIX = '.e2e-spec.ts';
+
+/** The files of the specs named (`grades`), or of every spec when none is; exits when a name has no spec. */
+function findSpecs(names) {
+  const specs = readdirSync(TEST_DIR).filter((file) =>
+    file.endsWith(SPEC_SUFFIX),
+  );
+  if (names.length === 0) return specs;
+  const wanted = names.map((name) => `${name}${SPEC_SUFFIX}`);
+  const unknown = wanted.filter((file) => !specs.includes(file));
+  if (unknown.length > 0) {
+    console.error(
+      `No such spec: ${unknown.join(', ')}. The specs are: ` +
+        specs.map((file) => file.slice(0, -SPEC_SUFFIX.length)).join(', '),
+    );
+    process.exit(1);
+  }
+  return specs.filter((file) => wanted.includes(file));
+}
 
 /** Splits the specs so that the groups' file sizes, which follow their run times, are about equal. */
-function splitSpecs() {
+function splitSpecs(files) {
   const groups = REDIS_DATABASES.map((redisDatabase) => ({
     redisDatabase,
     databaseName: `ngg_parallel_${redisDatabase}_e2e`,
     specs: [],
     size: 0,
   }));
-  const specs = readdirSync(TEST_DIR)
-    .filter((name) => name.endsWith('.e2e-spec.ts'))
+  const specs = files
     .map((name) => ({ name, size: statSync(join(TEST_DIR, name)).size }))
     .sort((a, b) => b.size - a.size);
   for (const { name, size } of specs) {
@@ -32,7 +52,8 @@ function splitSpecs() {
     smallest.specs.push(name);
     smallest.size += size;
   }
-  return groups;
+  // Jest runs every spec when it gets no path, so a group without one must not start.
+  return groups.filter((group) => group.specs.length > 0);
 }
 
 /** Runs one group's specs; resolves with whether they passed and what Jest printed. */
@@ -83,7 +104,7 @@ async function dropDatabases(databaseNames) {
   }
 }
 
-const groups = splitSpecs();
+const groups = splitSpecs(findSpecs(process.argv.slice(2)));
 try {
   const results = await Promise.all(groups.map(runGroup));
   if (results.includes(false)) process.exitCode = 1;

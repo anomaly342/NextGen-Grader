@@ -24,6 +24,7 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   (`LoginDto`), responses and their row shapes too. A DB-derived type both apps use (`User`) comes from `@repo/prisma`
   (see `prisma-db.md`); never redefine it in an app.
 - Every other data type, `type` aliases included, goes in `interfaces/` as `.interface.ts` _(checked)_.
+- A `.class.ts` goes in its module's `classes/` folder _(checked in `src/`)_, imported by its file: no `index.ts`.
 - Each `interfaces/` and `dto/` folder has an `index.ts` with one re-export line per file:
   `export type * from './x.interface';` or `export * from './x.dto';`. Import from the folder (`@/cms/interfaces`,
   `./dto`), never from a file inside it _(checked)_. Files inside `interfaces/` import each other directly

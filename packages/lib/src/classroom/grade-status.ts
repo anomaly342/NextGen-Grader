@@ -1,22 +1,24 @@
 /**
- * One assignment on the Grades tab in one word, worked out by the API. The
- * first that applies, in this order:
- * - `NOT_OPEN`: its open time has not passed.
+ * Where a Student stands on one opened assignment, worked out by the API from
+ * their Submissions, for the Problems and Grades tabs. Solved: a Try passed
+ * every test case. The first that applies, in this order:
+ * - `NOT_TRIED`: no Try.
  * - `SOLVED_LATE`: solved only by late work, which scores 0 because late
  *   Submissions are closed.
  * - `LATE_NOT_COUNTED`: not solved, and the Best score is 0 because late
  *   Submissions are closed.
- * - `LATE_COUNTED`: the Best score comes from late work, less the late penalty.
- * - `SOLVED`, `TRIED`, `NOT_TRIED`: as in `PROBLEM_PROGRESS`.
+ * - `SOLVED_LATE_COUNTED`, `TRIED_LATE_COUNTED`: solved or not, and the Best
+ *   score comes from late work, less the late penalty.
+ * - `SOLVED`, `TRIED`: solved or not, with a Best score from on-time work.
  */
 export const GRADE_STATUS = {
-  NOT_OPEN: 'NOT_OPEN',
+  NOT_TRIED: 'NOT_TRIED',
   SOLVED_LATE: 'SOLVED_LATE',
   LATE_NOT_COUNTED: 'LATE_NOT_COUNTED',
-  LATE_COUNTED: 'LATE_COUNTED',
+  SOLVED_LATE_COUNTED: 'SOLVED_LATE_COUNTED',
+  TRIED_LATE_COUNTED: 'TRIED_LATE_COUNTED',
   SOLVED: 'SOLVED',
   TRIED: 'TRIED',
-  NOT_TRIED: 'NOT_TRIED',
 } as const;
 
 /** One of `GRADE_STATUS`. */

@@ -77,14 +77,17 @@ Teacher chooses both amounts. _Avoid_: Weighted total
 amount the Teacher chooses, added on top of that base. _Avoid_: Extra credit
 
 **Mandatory points**: The points a Classroom assigns to Mandatory work. A User's share is the sum of their best scores
-over the sum of the max scores of the Problems assigned to their Section as Mandatory, opened or not. _Avoid_: Grade,
-total
+over the sum of the max scores, both only of the opened Problems assigned to their Section as Mandatory. It can go down
+when another one opens. _Avoid_: Grade, total
 
 **Optional target**: The point total that fills a Classroom's optional points. _Avoid_: Quota, goal
 
+**Optional score**: The sum of a User's best scores on the opened Problems assigned to their Section as Optional. It is
+measured against the optional target. _Avoid_: Optional points, progress
+
 **Optional points**: The points a Classroom assigns to Optional lab Problems. The Teacher chooses the amount. A User's
-share is always partial: the sum of best scores over the optional target. The share does not go above the amount the
-Teacher chose. _Avoid_: Extra credit, maximum
+share is always partial: the sum of best scores on the opened Problems assigned to their Section as Optional, over the
+optional target. The share does not go above the amount the Teacher chose. _Avoid_: Extra credit, maximum
 
 **ExamStaff**: A Teacher assigned to run one Exam. A Teacher of another Classroom may be one. A Student cannot. _Avoid_:
 Proctor, invigilator
@@ -103,8 +106,9 @@ Example, check
 **Sample test case**: A test case shown with the Problem's statement. The User sees its input and its output. It counts
 toward the score like a hidden test case. _Avoid_: Demo, public test
 
-**Hidden test case**: A test case whose input and output the User does not see. The User sees that it exists, its
-points, and each Try's verdict, time and memory on it. _Avoid_: Secret test
+**Hidden test case**: A test case whose input and output the User does not see, nor what their own program printed on
+it, which could give the input away. The User sees that it exists, its points, and each Try's verdict, time and memory
+on it. _Avoid_: Secret test
 
 **Weight**: A test case's share of the Problem's maximum score. A Try's score, before a late penalty, is the sum of the
 weights of the test cases it passed, and this is the Problem's only scoring method. A weight may be 0 (the test case is
@@ -198,6 +202,14 @@ _Avoid_: Attempt
 **Submission**: One source file a User or Examinee sends to be judged. A lab Submission belongs to the User and the
 Problem, not to an Enrollment: it outlives a removal, and its score comes back if the User rejoins. An exam Submission
 belongs to an Examinee. _Avoid_: Upload, attempt
+
+**Submission in progress**: A Submission waiting to be judged or being judged (`QUEUED`, `COMPILING`, `JUDGING`). A User
+has at most one, across all their Classrooms, and cannot send another until it is a Finished Submission. _Avoid_:
+Pending, active, running
+
+**Finished Submission**: A Submission whose judging has ended (`DONE`, `COMPILE_ERROR`, `JUDGE_ERROR`). Its verdicts
+stay as they are until it is rerun, by a Teacher or because the Problem's test cases changed, but its score follows the
+test cases' current weights. _Avoid_: Completed, closed
 
 **Judge error**: A Submission the judge could not finish after its retries. It is not the User's fault, is not a Try,
 and a Teacher can rerun it. _Avoid_: System error, crash

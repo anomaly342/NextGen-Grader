@@ -1,0 +1,52 @@
+[
+  {
+    "id": "dropColumn.Submission.rawScore",
+    "label": "Drop column \"rawScore\" from \"Submission\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rawScore",
+        "table": "Submission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rawScore\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Submission",
+          "rawScore"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"rawScore\" on \"Submission\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"rawScore\"",
+        "sql": "ALTER TABLE \"public\".\"Submission\" DROP COLUMN \"rawScore\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rawScore\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Submission",
+          "rawScore"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"rawScore\" on \"Submission\""
+        }
+      }
+    ]
+  }
+]

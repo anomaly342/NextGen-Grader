@@ -7,7 +7,8 @@
 // script only queues and watches. Each Submission belongs to a different Student of the seeded large Classroom, since a
 // Student may have only one in progress. The script deletes its Submissions when it ends.
 import { parseArgs } from 'node:util';
-import { Queue } from 'bullmq';
+import { PRIORITY_LIMIT, Queue } from 'bullmq';
+import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
 import {
   db,
   Language,
@@ -16,12 +17,15 @@ import {
   type ModelRow,
 } from '@repo/prisma';
 import { MS_PER_SECOND } from '@/cms/cms.constants';
-import { JUDGE_JOB_NAME, JUDGE_QUEUE_NAME } from '@/judge/judge.constants';
+import {
+  JUDGE_JOB_NAME,
+  JUDGE_JOB_OPTIONS,
+  JUDGE_QUEUE_NAME,
+} from '@/judge/judge.constants';
 import type { JudgeJobData } from '@/judge/interfaces';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaModule } from '@/prisma/prisma.module';
 import { PrismaService } from '@/prisma/prisma.service';
-import { IN_PROGRESS_STATUSES } from '@/problems/problems.constants';
 
 /** What the source of a Submission does: the verdict it gets on every test case. */
 type SourceKind = (typeof SOURCE_KINDS)[number];
@@ -31,7 +35,7 @@ interface TimedSubmission {
   readonly id: ModelRow<'Submission'>['id'];
   readonly kind: SourceKind;
   status: SubmissionStatus;
-  rawScore: ModelRow<'Submission'>['rawScore'];
+  verdicts: readonly Verdict[];
   firstResultMs: number | null;
   doneMs: number | null;
 }
@@ -279,7 +283,7 @@ async function createSubmissions(
         id,
         kind,
         status: SubmissionStatus.QUEUED,
-        rawScore: null,
+        verdicts: [],
         firstResultMs: null,
         doneMs: null,
       });
@@ -297,9 +301,9 @@ async function queueSubmissions(
       name: JUDGE_JOB_NAME,
       data: { submissionId: id },
       opts: {
+        ...JUDGE_JOB_OPTIONS,
         jobId: `submission-${id}`,
-        removeOnComplete: true,
-        removeOnFail: true,
+        priority: ((id - 1) % PRIORITY_LIMIT) + 1,
       },
     })),
   );
@@ -325,9 +329,13 @@ async function watchSubmissions(
     const isFinished = finished === submissions.length;
     if (elapsedMs >= nextPrintMs || isFinished) {
       nextPrintMs = elapsedMs + QUEUE_PRINT_INTERVAL_MS;
-      const { waiting, active } = await queue.getJobCounts('waiting', 'active');
+      // BullMQ counts a waiting job that has a priority as `prioritized`.
+      const { prioritized, active } = await queue.getJobCounts(
+        'prioritized',
+        'active',
+      );
       console.log(
-        `${formatSeconds(elapsedMs)}  ${String(waiting).padStart(7)}  ${String(active).padStart(12)}  ` +
+        `${formatSeconds(elapsedMs)}  ${String(prioritized).padStart(7)}  ${String(active).padStart(12)}  ` +
           String(finished).padStart(8),
       );
       // An API without JUDGE_VMS counts as a queue worker, so main's check lets it through.
@@ -357,21 +365,21 @@ async function updateTimes(
   const rows = await prismaService.Submission.where((submission) =>
     submission.id.in([...unfinished.keys()]),
   )
-    .select('id', 'status', 'rawScore')
-    .include('results', (results) => results.count())
+    .select('id', 'status')
+    .include('results', (results) => results.select('verdict'))
     .all();
   const nowMs = performance.now() - startedAt;
   let hasChanged = false;
-  for (const { id, status, rawScore, results } of rows) {
+  for (const { id, status, results } of rows) {
     const submission = unfinished.get(id)!;
-    if (results > 0 && submission.firstResultMs === null) {
+    if (results.length > 0 && submission.firstResultMs === null) {
       submission.firstResultMs = nowMs;
       hasChanged = true;
     }
     if (status !== submission.status) hasChanged = true;
     submission.status = status;
-    submission.rawScore = rawScore;
-    if (!IN_PROGRESS_STATUSES.some((inProgress) => inProgress === status)) {
+    submission.verdicts = results.map(({ verdict }) => verdict);
+    if (!IN_PROGRESS_STATUSES.includes(status)) {
       submission.doneMs = nowMs;
     }
   }
@@ -382,11 +390,17 @@ async function updateTimes(
 function printReport(submissions: readonly TimedSubmission[]): void {
   console.log('\nSubmission  source        first result     done  outcome');
   for (const submission of submissions) {
-    const { id, kind, firstResultMs, doneMs, status, rawScore } = submission;
-    const score = rawScore === null ? '' : ` ${rawScore}`;
+    const { id, kind, firstResultMs, doneMs, status, verdicts } = submission;
+    const passedCount = verdicts.filter(
+      (verdict) => verdict === Verdict.ACCEPTED,
+    ).length;
+    const passed =
+      status === SubmissionStatus.DONE
+        ? ` ${passedCount}/${verdicts.length}`
+        : '';
     console.log(
       `${String(id).padStart(10)}  ${kind.padEnd(12)}  ${formatSeconds(firstResultMs).padStart(12)}  ` +
-        `${formatSeconds(doneMs)}  ${status}${score}`,
+        `${formatSeconds(doneMs)}  ${status}${passed}`,
     );
   }
   console.log('\n                 median    worst');

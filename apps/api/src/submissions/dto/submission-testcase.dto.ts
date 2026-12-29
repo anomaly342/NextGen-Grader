@@ -45,9 +45,10 @@ export class SubmissionTestcaseDto implements SubmissionTestcase {
   @ApiProperty({
     type: CutTextDto,
     nullable: true,
-    description: 'Sample test cases only; null for a Hidden one.',
+    description:
+      "The expected output, not the program's (`result.output`). Sample test cases only; null for a Hidden one.",
   })
-  readonly expectedOutput!: CutTextDto | null;
+  readonly output!: CutTextDto | null;
 
   @ApiProperty({
     type: SubmissionResultDto,

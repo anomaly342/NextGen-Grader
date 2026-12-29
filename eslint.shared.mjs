@@ -27,7 +27,7 @@ export const PRISMA_ENUM_LITERAL = {
     `SwitchStatement:matches([discriminant.name=${ENUM_NAME}], [discriminant.property.name=${ENUM_NAME}]) > SwitchCase[test.value=${CODE_LITERAL}]`,
   ].join(', '),
   message:
-    "Use the Prisma enum's value (ProblemKind.OPTIONAL), not a string: from '@repo/prisma/enums' in apps/web and packages/lib, from '@repo/prisma' in apps/api. For a value that is not in Prisma, compare against its `as const` object in packages/lib (GRADE_STATUS.NOT_OPEN).",
+    "Use the Prisma enum's value (ProblemKind.OPTIONAL), not a string: from '@repo/prisma/enums' in apps/web and packages/lib, from '@repo/prisma' in apps/api. For a value that is not in Prisma, compare against its `as const` object in packages/lib (GRADE_STATUS.SOLVED_LATE).",
 };
 
 /** The field that `({ kind }) => kind === X` or `(item) => item.kind === X` compares, or null for any other callback. */

@@ -8,7 +8,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import type { Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
-import type { ProblemDto, ProblemsDto } from '@/problems/dto';
+import type { ProblemDto } from '@/problems/dto';
 import type { JudgeJobData } from '@/judge/interfaces';
 import { JUDGE_QUEUE_NAME } from '@/judge/judge.constants';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
@@ -28,6 +28,7 @@ import {
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
+import { listProblems } from './support/list-problems.util';
 import { setUpClassroom } from './support/set-up-classroom.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { storeStatementPdf } from './support/store-statement-pdf.util';
@@ -37,18 +38,6 @@ describe('Problems (e2e)', () => {
   let e2e: E2eApp;
   let prismaService: PrismaService;
   let fsObjectsService: FsObjectsService;
-
-  /** The answer of GET …/sections/:sectionNumber/problems for `inputDevice`, which must be 200. */
-  const listProblems = async (
-    inputDevice: TestAgent,
-    classroomId: number,
-    sectionNumber = 1,
-  ): Promise<ProblemsDto> => {
-    const { body } = (await inputDevice
-      .get(`/api/classrooms/${classroomId}/sections/${sectionNumber}/problems`)
-      .expect(200)) as { body: ProblemsDto };
-    return body;
-  };
 
   /** Uploads `source` to the Problem as `inputDevice`, as a file called `fileName`. */
   const upload = (
@@ -100,7 +89,7 @@ describe('Problems (e2e)', () => {
       expect(actualBody).toEqual({
         gradingMode: 'ALL_MANDATORY',
         optionalTarget: null,
-        optionalPoints: null,
+        optionalScore: null,
         items: [
           {
             problemId: inputProblem.id,
@@ -110,35 +99,39 @@ describe('Problems (e2e)', () => {
             lateAfter: '2026-11-08T16:59:00.000Z',
             maxScore: 100,
             bestScore: null,
-            progress: 'NOT_TRIED',
-            isSolvedLate: false,
+            status: 'NOT_TRIED',
           },
         ],
       });
     });
 
     it('gives the highest score of several Tries, and Tried when none passed every test case', async () => {
-      // Given three on-time Submissions that each failed a test case
+      // Given three on-time Submissions, worth 20, 50 and 0
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputProblem = await createProblem(e2e, classroomId, 'Lab 2');
+      const inputProblem = await createProblem(
+        e2e,
+        classroomId,
+        'Lab 2',
+        100,
+        [2, 5, 3],
+      );
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
-      for (const [hour, rawScore] of [
-        [1, 20],
-        [2, 50],
-        [3, 0],
-      ]) {
+      for (const [i, verdicts] of [
+        [Verdict.ACCEPTED, Verdict.WRONG_ANSWER, Verdict.WRONG_ANSWER],
+        [Verdict.WRONG_ANSWER, Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
+        [Verdict.WRONG_ANSWER, Verdict.WRONG_ANSWER, Verdict.WRONG_ANSWER],
+      ].entries()) {
         await createSubmission(e2e, studentId, inputProblem.id, {
-          createdAt: new Date(`2026-10-10T0${hour}:00:00.000Z`),
-          rawScore,
-          verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
+          createdAt: new Date(`2026-10-10T0${i + 1}:00:00.000Z`),
+          verdicts,
         });
       }
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then the best of them counts, and the Problem is Tried
       expect(actualBody.items).toMatchObject([
-        { bestScore: 50, progress: 'TRIED', isSolvedLate: false },
+        { bestScore: 50, status: 'TRIED' },
       ]);
     });
 
@@ -150,19 +143,17 @@ describe('Problems (e2e)', () => {
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T01:00:00.000Z'),
-        rawScore: 50,
         verdicts: [Verdict.ACCEPTED, Verdict.TIME_LIMIT],
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T02:00:00.000Z'),
-        rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
       });
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then the Problem is Solved with full points
       expect(actualBody.items).toMatchObject([
-        { bestScore: 100, progress: 'SOLVED' },
+        { bestScore: 100, status: 'SOLVED' },
       ]);
     });
 
@@ -174,13 +165,12 @@ describe('Problems (e2e)', () => {
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T01:00:00.000Z'),
-        rawScore: 0,
       });
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then a Try with nothing passed does not make it Solved
       expect(actualBody.items).toMatchObject([
-        { bestScore: 0, progress: 'TRIED', isSolvedLate: false },
+        { bestScore: 0, status: 'TRIED' },
       ]);
     });
 
@@ -193,19 +183,17 @@ describe('Problems (e2e)', () => {
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T01:00:00.000Z'),
         status: SubmissionStatus.COMPILE_ERROR,
-        rawScore: null,
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-10T02:00:00.000Z'),
         status: SubmissionStatus.JUDGE_ERROR,
-        rawScore: null,
         verdicts: [Verdict.ACCEPTED],
       });
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then the Problem is still Not tried
       expect(actualBody.items).toMatchObject([
-        { bestScore: null, progress: 'NOT_TRIED' },
+        { bestScore: null, status: 'NOT_TRIED' },
       ]);
     });
 
@@ -221,7 +209,6 @@ describe('Problems (e2e)', () => {
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
-        rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
       });
       // When the Student lists their Section's Problems
@@ -230,8 +217,7 @@ describe('Problems (e2e)', () => {
       expect(actualBody.items).toMatchObject([
         {
           bestScore: 80,
-          progress: 'SOLVED',
-          isSolvedLate: false,
+          status: 'SOLVED_LATE_COUNTED',
         },
       ]);
     });
@@ -248,14 +234,13 @@ describe('Problems (e2e)', () => {
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
-        rawScore: 50,
         verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
       });
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then the Try counts as Tried but scores 0
       expect(actualBody.items).toMatchObject([
-        { bestScore: 0, progress: 'TRIED', isSolvedLate: false },
+        { bestScore: 0, status: 'LATE_NOT_COUNTED' },
       ]);
     });
 
@@ -270,19 +255,17 @@ describe('Problems (e2e)', () => {
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: BEFORE_LATE,
-        rawScore: 50,
         verdicts: [Verdict.ACCEPTED, Verdict.RUNTIME_ERROR],
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
-        rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
       });
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then it is Solved, flagged, and worth what the on-time Try earned
       expect(actualBody.items).toMatchObject([
-        { bestScore: 50, progress: 'SOLVED', isSolvedLate: true },
+        { bestScore: 50, status: 'SOLVED_LATE' },
       ]);
     });
 
@@ -340,27 +323,33 @@ describe('Problems (e2e)', () => {
           optionalPoints: 5,
           optionalTarget: 300,
         });
-      for (const [title, problemKind, rawScore] of [
-        ['Optional A', ProblemKind.OPTIONAL, 120],
-        ['Optional B', ProblemKind.OPTIONAL, 150],
-        ['Mandatory A', ProblemKind.MANDATORY, 100],
+      for (const [title, problemKind, weights] of [
+        ['Optional A', ProblemKind.OPTIONAL, [3, 2]],
+        ['Optional B', ProblemKind.OPTIONAL, [3, 1]],
+        ['Mandatory A', ProblemKind.MANDATORY, [1, 1]],
       ] as const) {
-        const inputProblem = await createProblem(e2e, classroomId, title);
+        const inputProblem = await createProblem(
+          e2e,
+          classroomId,
+          title,
+          200,
+          weights,
+        );
         await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
           problemKind,
         });
         await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: BEFORE_LATE,
-          rawScore,
+          verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
         });
       }
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
       // Then only the Optional Best scores count
-      expect(actualBody.optionalPoints).toBe(270);
+      expect(actualBody.optionalScore).toBe(270);
     });
 
-    it('caps the Optional points at the Optional target', async () => {
+    it('gives an Optional score above the Optional target in full', async () => {
       // Given Optional Best scores of 200 and 150 against a target of 300
       const { classroomId, sections, studentId, student } =
         await setUpClassroom(e2e, {
@@ -369,26 +358,32 @@ describe('Problems (e2e)', () => {
           optionalPoints: 5,
           optionalTarget: 300,
         });
-      for (const [title, rawScore] of [
-        ['Optional A', 200],
-        ['Optional B', 150],
+      for (const [title, weights] of [
+        ['Optional A', [1, 0]],
+        ['Optional B', [3, 1]],
       ] as const) {
-        const inputProblem = await createProblem(e2e, classroomId, title);
+        const inputProblem = await createProblem(
+          e2e,
+          classroomId,
+          title,
+          200,
+          weights,
+        );
         await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
           problemKind: ProblemKind.OPTIONAL,
         });
         await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: BEFORE_LATE,
-          rawScore,
+          verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
         });
       }
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
-      // Then the Optional points stop at the target
-      expect(actualBody.optionalPoints).toBe(300);
+      // Then the Optional score does not stop at the target
+      expect(actualBody.optionalScore).toBe(350);
     });
 
-    it('gives 0 Optional points with an Optional target but no opened assignment', async () => {
+    it('gives an Optional score of 0 with an Optional target but no opened assignment', async () => {
       // Given a Classroom with an Optional target whose only Problem opens later
       const { classroomId, sections, student } = await setUpClassroom(e2e, {
         ...MINIMAL_CLASSROOM,
@@ -403,23 +398,23 @@ describe('Problems (e2e)', () => {
       });
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
-      // Then there are no items and the Optional points are 0
+      // Then there are no items and the Optional score is 0
       expect(actualBody).toMatchObject({
         optionalTarget: 300,
-        optionalPoints: 0,
+        optionalScore: 0,
         items: [],
       });
     });
 
-    it('gives null Optional points in an all-Mandatory Classroom with no opened assignment', async () => {
+    it('gives a null Optional score in an all-Mandatory Classroom with no opened assignment', async () => {
       // Given an all-Mandatory Classroom with nothing assigned
       const { classroomId, student } = await setUpClassroom(e2e);
       // When the Student lists their Section's Problems
       const actualBody = await listProblems(student, classroomId);
-      // Then the Optional points are null, like the target
+      // Then the Optional score is null, like the target
       expect(actualBody).toMatchObject({
         optionalTarget: null,
-        optionalPoints: null,
+        optionalScore: null,
         items: [],
       });
     });
@@ -493,7 +488,6 @@ describe('Problems (e2e)', () => {
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
-        rawScore: 100,
         verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
       });
       // When the Student is moved to Section 2 and lists its Problems
@@ -507,8 +501,7 @@ describe('Problems (e2e)', () => {
         {
           lateAfter: '2026-10-23T16:59:00.000Z',
           bestScore: 100,
-          progress: 'SOLVED',
-          isSolvedLate: false,
+          status: 'SOLVED',
         },
       ]);
     });
@@ -637,16 +630,15 @@ describe('Problems (e2e)', () => {
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: AFTER_LATE,
-        rawScore: 100,
+        verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: BEFORE_LATE,
-        rawScore: 50,
+        verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER],
       });
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: new Date('2026-10-22T03:00:00.000Z'),
         status: SubmissionStatus.COMPILE_ERROR,
-        rawScore: null,
       });
       const inputClassmate = await signInStudent(
         e2e,
@@ -655,7 +647,6 @@ describe('Problems (e2e)', () => {
       const inputClassmateId = await getUserId(inputClassmate);
       await createSubmission(e2e, inputClassmateId, inputProblem.id, {
         createdAt: BEFORE_LATE,
-        rawScore: 100,
       });
       // When the Student lists them
       const { body: actualBody } = (await student
@@ -696,7 +687,6 @@ describe('Problems (e2e)', () => {
       for (const inputDay of ['21', '20', '22']) {
         await createSubmission(e2e, studentId, inputProblem.id, {
           createdAt: new Date(`2026-10-${inputDay}T03:00:00.000Z`),
-          rawScore: 100,
         });
       }
       const inputPath = `/api/problems/${inputProblem.id}/submissions`;
@@ -785,7 +775,7 @@ describe('Problems (e2e)', () => {
       expect(new TextDecoder().decode(actualBytes)).toBe(inputSource);
       const actualJobs = await e2e.app
         .get<Queue<JudgeJobData>>(getQueueToken(JUDGE_QUEUE_NAME))
-        .getWaiting();
+        .getPrioritized();
       expect(actualJobs.map(({ data }) => data)).toEqual([
         { submissionId: actualBody.id },
       ]);
@@ -884,7 +874,6 @@ describe('Problems (e2e)', () => {
       await createSubmission(e2e, studentId, inputProblem.id, {
         createdAt: BEFORE_LATE,
         status: SubmissionStatus.QUEUED,
-        rawScore: null,
       });
       // When the Student uploads a class of another name
       // Then the missing class answers first

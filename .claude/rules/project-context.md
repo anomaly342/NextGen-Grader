@@ -19,7 +19,8 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
   client IP or held in process memory (rate limits, caches)
 - During iteration, run scoped checks (e.g. `bunx turbo check-types lint --filter=web`); run `bun run verify` (types,
   lint, tests, and formatting) once before finishing. `verify` has no e2e: after an `apps/api` change also run
-  `bun run --cwd apps/api test:e2e:parallel` (needs Docker; every spec in about a minute)
+  `bun run --cwd apps/api test:e2e:parallel` (needs Docker; every spec in about a minute). While iterating, name the
+  specs to run only those: `… test:e2e:parallel grades problems`
 
 ## Hard constraints
 
@@ -42,12 +43,14 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
   always `MANDATORY` in an `ALL_MANDATORY` classroom), `position` (teacher's order), `opensAt`, `lateAfter`,
   `allowLateSubmissions`, `latePenaltyPct`.
 - **Testcase**: `visibility` is `SAMPLE` (shown with statement) or `HIDDEN` (verdict only); `weight` is a relative
-  number (score = `maxScore` × passed weight ÷ total weight); it may be 0, but at least one test case has weight > 0.
-  Any testcase change bumps `Problem.testsVersion`.
+  number (score = `maxScore` × passed weight ÷ total weight); it may be 0, but at least one test case has weight > 0. A
+  testcase edit that needs a rerun bumps `Problem.testsVersion` (ADR 0008).
 - **Submission**: a lab Submission belongs to the user and the problem (not to an Enrollment or a SectionProblem); an
-  exam Submission belongs to an examinee. **Result** is one row per testcase.
-- Best score, Tries and Solved are computed from Submissions (raw score + time) at read time, never stored, because they
-  follow the Student's current Section and its late settings. Elo state (e.g. `cooldownSince`) is the Elo spec's.
+  exam Submission belongs to an examinee. **Result** is one row per testcase, with the program's output even when
+  Hidden: whatever shows a Student a test case or a Result gets it from `TestcasesService`, which hides that.
+- Every score, Tries and Solved are computed from Submissions (Results + time) at read time by `GradesService`, never
+  stored, because they follow the test cases' current weights and the Student's current Section and its late settings
+  (ADR 0008). Elo state (e.g. `cooldownSince`) is the Elo spec's.
 - **StudentSkill**: Elo `rating` per user, classroom and tag, with `ratedCount`.
 - **Exam / Examinee**: an examinee is a separate exam account (`username`, `passwordHash`) tied to a real `User`.
 - **ChatThread**: lab thread = one per user per classroom; exam thread = exactly one per examinee.

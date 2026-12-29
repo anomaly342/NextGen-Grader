@@ -2,11 +2,12 @@
 // Usage, in packages/prisma: bun src/seeds/problems.ts
 //
 // Creates, owned by its own seed Teacher:
-// - one Classroom per language, two Sections each, six seed Students (three per Section), six Problems: Mandatory and
-//   Optional, one not opened yet, one past its late time with late allowed, one with late not allowed, Sample and
-//   Hidden test cases, a Problem with two statement PDFs, and judged Submissions with Results written directly (no judge
-//   needed);
-// - one large Classroom (200 Students × 30 Problems × 10 Submissions) for the grade queries' speed check (ADR 0008);
+// - one Classroom per language, two Sections each, six seed Students (three per Section), seven Problems: Mandatory and
+//   Optional, one not opened yet, two past their late time with late allowed (one Solved late, one only tried), one with
+//   late not allowed, Sample and Hidden test cases, a Problem with two statement PDFs, and judged Submissions with
+//   Results written directly (no judge needed). In the Python Classroom `test01` is above the Optional target;
+// - one large Classroom (200 Students × 30 Problems × 10 Submissions, 10 test cases per Problem) for the grade queries'
+//   speed check (ADR 0008);
 // - the dev Student `test01` / `password123` (signs in with the username form, no Google account), in Section 1 of each
 //   language Classroom with Submissions of their own.
 //
@@ -69,7 +70,6 @@ const s3 = new S3Client({
 });
 
 /** The contract's defaults for a Problem, which the seed keeps. */
-const MAX_SCORE = 100;
 const TIME_LIMIT_MS = 1000;
 const MEMORY_LIMIT_KB = 256 * 1024;
 
@@ -107,31 +107,41 @@ const LARGE = {
   students: 200,
   problems: 30,
   mandatoryProblems: 20,
+  testcasesPerProblem: 10,
   submissionsPerProblem: 10,
   sections: 4,
 } as const;
 
 type SeedClassroom = Pick<
   ModelRow<'Classroom'>,
-  'courseCode' | 'name' | 'language'
+  'courseCode' | 'name' | 'language' | 'optionalTarget'
 >;
 
 const LANGUAGE_CLASSROOMS: readonly SeedClassroom[] = [
-  { courseCode: '010123901', name: 'Judge Seed: C', language: Language.C11 },
+  {
+    courseCode: '010123901',
+    name: 'Judge Seed: C',
+    language: Language.C11,
+    optionalTarget: 200,
+  },
   {
     courseCode: '010123902',
     name: 'Judge Seed: C++',
     language: Language.CPP17,
+    optionalTarget: 200,
   },
   {
     courseCode: '010123903',
     name: 'Judge Seed: Java',
     language: Language.JAVA,
+    optionalTarget: 200,
   },
   {
     courseCode: '010123904',
     name: 'Judge Seed: Python',
     language: Language.PYTHON3,
+    // Below the 100 that profile 0 has from Fibonacci: an Optional score above the target.
+    optionalTarget: 80,
   },
 ];
 
@@ -269,7 +279,8 @@ Main:4:5: error: expected ';' before 'return'
 
 /**
  * Profiles: 0 works steadily (late work too), 1 struggles (Solved late only), 2 has not started.
- * Late times: A+B in 3 days, Sum 2 days ago (late allowed, 20%), Maximum 1 day ago (late not allowed).
+ * Late times: A+B in 3 days, Sum 2 days ago (late allowed, 20%), Maximum 1 day ago (late not allowed), Reverse 3 days
+ * ago (late allowed, 50%; profile 0 tried it late and did not solve it).
  */
 const PROBLEMS: readonly SeedProblem[] = [
   {
@@ -357,6 +368,27 @@ Print $\max_i x_i$.`,
     allowLateSubmissions: false,
     latePenaltyPct: 0,
     submissions: [[buildDone(40, 1), buildDone(12, 3)], [buildDone(10, 3)], []],
+  },
+  {
+    title: 'Reverse a List',
+    statement: String.raw`The first line holds $n$ ($1 \le n \le 10^5$), the second $n$ integers. Print them in reverse
+order on one line.`,
+    pdfs: [],
+    hasRealSources: false,
+    testcases: [
+      buildSample('3\n1 2 3\n', '3 2 1\n'),
+      buildHidden('1\n5\n', '5\n'),
+      buildHidden('4\n1 1 2 2\n', '2 2 1 1\n'),
+    ],
+    assignments: [
+      { problemKind: ProblemKind.MANDATORY, position: 5 },
+      { problemKind: ProblemKind.MANDATORY, position: 6 },
+    ],
+    opensInDays: -8,
+    lateInDays: -3,
+    allowLateSubmissions: true,
+    latePenaltyPct: 50,
+    submissions: [[buildDone(36, 2)], [], []],
   },
   {
     title: 'Fibonacci',
@@ -536,7 +568,6 @@ async function seedLanguageClassroom(
     ...classroom,
     gradingMode: GradingMode.MANDATORY_AND_OPTIONAL,
     optionalPoints: 5,
-    optionalTarget: 200,
   });
   const sectionIds = await createSections(tx, classroomId, SECTION_COUNT);
   for (const { userId, sectionIndex } of members) {
@@ -572,10 +603,7 @@ async function createClassroom(
   tx: Transaction,
   teacherId: UserId,
   fields: SeedClassroom &
-    Pick<
-      ModelRow<'Classroom'>,
-      'gradingMode' | 'optionalPoints' | 'optionalTarget'
-    >,
+    Pick<ModelRow<'Classroom'>, 'gradingMode' | 'optionalPoints'>,
 ): Promise<ClassroomId> {
   const { id } = await tx.orm.public.Classroom.select('id').create({
     ...fields,
@@ -678,7 +706,7 @@ async function createSubmissions(
   members: readonly SeedMember[],
 ): Promise<void> {
   const testcases = await tx.orm.public.Testcase.where({ problemId })
-    .select('id', 'visibility', 'weight', 'outputDigest')
+    .select('id', 'outputDigest')
     .orderBy((testcase) => testcase.position.asc())
     .all();
   const sources = await storeSources(tx, language, problem);
@@ -734,27 +762,25 @@ async function createSubmission(
   tx: Transaction,
   ids: Pick<ModelRow<'Submission'>, 'userId' | 'problemId' | 'sourceDigest'>,
   submission: SeedSubmission,
-  testcases: readonly Pick<
-    ModelRow<'Testcase'>,
-    'id' | 'visibility' | 'weight' | 'outputDigest'
-  >[],
+  testcases: readonly Pick<ModelRow<'Testcase'>, 'id' | 'outputDigest'>[],
 ): Promise<void> {
-  const isDone = submission.status === SubmissionStatus.DONE;
   const { id: submissionId } = await tx.orm.public.Submission.select(
     'id',
   ).create({
     ...ids,
     status: submission.status,
-    rawScore: isDone ? calculateRawScore(submission.passed, testcases) : null,
     compilerMessage: submission.compilerMessage ?? null,
     testsVersion: submission.status === SubmissionStatus.JUDGE_ERROR ? null : 1,
     createdAt: new Date(NOW_MS - submission.hoursAgo * HOUR_MS),
   });
-  if (!isDone) return;
+  if (submission.status !== SubmissionStatus.DONE) return;
   for (const [index, testcase] of testcases.entries()) {
     const verdict =
       index < submission.passed ? Verdict.ACCEPTED : submission.failVerdict;
-    const outputDigest = await storeStudentOutput(tx, verdict, testcase);
+    const outputDigest =
+      verdict === Verdict.ACCEPTED
+        ? testcase.outputDigest
+        : await storeText(tx, '0\n', 'seed: a wrong output');
     await tx.orm.public.Result.create({
       submissionId,
       testcaseId: testcase.id,
@@ -767,37 +793,10 @@ async function createSubmission(
   }
 }
 
-/** Raw score when the first `passed` test cases pass: maxScore × passed weight ÷ total weight. */
-function calculateRawScore(
-  passed: number,
-  testcases: readonly Pick<ModelRow<'Testcase'>, 'weight'>[],
-): number {
-  const total = testcases.reduce((sum, { weight }) => sum + weight, 0);
-  const passedWeight = testcases
-    .slice(0, passed)
-    .reduce((sum, { weight }) => sum + weight, 0);
-  return (MAX_SCORE * passedWeight) / total;
-}
-
-/**
- * The digest of the Student's output for a Sample test case: the expected one when accepted, a stored wrong one when
- * not. Hidden test cases keep no output.
- */
-async function storeStudentOutput(
-  tx: Transaction,
-  verdict: Verdict,
-  testcase: Pick<ModelRow<'Testcase'>, 'visibility' | 'outputDigest'>,
-): Promise<Digest | null> {
-  if (testcase.visibility !== TestcaseVisibility.SAMPLE) return null;
-  if (verdict === Verdict.ACCEPTED) return testcase.outputDigest;
-  return await storeText(tx, '0\n', 'seed: a wrong output');
-}
-
 /**
  * The large Classroom for the grade queries' speed check (ADR 0008), written in bulk with SQL: LARGE.students
  * Students over LARGE.sections Sections, LARGE.problems Problems assigned to every Section, and
- * LARGE.submissionsPerProblem judged Submissions per Student and Problem. Its Submissions have no Results: scores read
- * only `rawScore` and `createdAt`.
+ * LARGE.submissionsPerProblem judged Submissions per Student and Problem, with their Results.
  */
 async function seedLargeClassroom(
   tx: Transaction,
@@ -822,6 +821,7 @@ async function seedLargeClassroom(
   await createLargeStudents(tx, classroomId);
   await createLargeProblems(tx, classroomId, input, output);
   await createLargeSubmissions(tx, classroomId, source);
+  await createLargeResults(tx, classroomId);
   console.log(
     `  Large Classroom ${classroomId}: ${LARGE.students} Students × ${LARGE.problems} Problems × ` +
       `${LARGE.submissionsPerProblem} Submissions`,
@@ -856,9 +856,9 @@ async function createLargeStudents(
 }
 
 /**
- * LARGE.problems Problems with one Sample test case each, assigned to every Section: the first LARGE.mandatoryProblems
- * Mandatory, the rest Optional. Late times run from 15 days ago to 14 days ahead in an order unlike `position`; every
- * other Problem allows late Submissions at 20%.
+ * LARGE.problems Problems assigned to every Section: the first LARGE.mandatoryProblems Mandatory, the rest Optional. Each
+ * has LARGE.testcasesPerProblem test cases, the first a Sample, each weighing as much as its position. Late times run
+ * from 15 days ago to 14 days ahead in an order unlike `position`; every other Problem allows late Submissions at 20%.
  */
 async function createLargeProblems(
   tx: Transaction,
@@ -876,8 +876,10 @@ async function createLargeProblems(
   );
   await tx.execute(
     tx.raw
-      .sql`INSERT INTO "Testcase" ("problemId", position, visibility, "inputDigest", "outputDigest", "updatedAt")
-      SELECT id, 1, 'SAMPLE', ${inputDigest}, ${outputDigest}, now() FROM "Problem" WHERE "classroomId" = ${classroomId}`
+      .sql`INSERT INTO "Testcase" ("problemId", position, visibility, weight, "inputDigest", "outputDigest", "updatedAt")
+      SELECT p.id, n, CASE WHEN n = 1 THEN 'SAMPLE' ELSE 'HIDDEN' END, n, ${inputDigest}, ${outputDigest}, now()
+      FROM "Problem" p CROSS JOIN generate_series(1, ${LARGE.testcasesPerProblem}) n
+      WHERE p."classroomId" = ${classroomId}`
       .affectedCount()
       .build(),
   );
@@ -900,7 +902,7 @@ async function createLargeProblems(
 
 /**
  * LARGE.submissionsPerProblem Submissions per Student and Problem over the last 40 days, so some are late: every
- * seventh a Compile error, the rest Done with a score from 0 to 100.
+ * seventh a Compile error, the rest Done.
  */
 async function createLargeSubmissions(
   tx: Transaction,
@@ -909,11 +911,10 @@ async function createLargeSubmissions(
 ): Promise<void> {
   await tx.execute(
     tx.raw
-      .sql`INSERT INTO "Submission" ("userId", "problemId", "sourceDigest", status, "rawScore", "testsVersion",
-        "createdAt", "updatedAt")
+      .sql`INSERT INTO "Submission" ("userId", "problemId", "sourceDigest", status, "testsVersion", "createdAt",
+        "updatedAt")
       SELECT e."userId", p.id, ${sourceDigest},
         CASE WHEN k % 7 = 0 THEN 'COMPILE_ERROR' ELSE 'DONE' END,
-        CASE WHEN k % 7 = 0 THEN NULL ELSE (e."userId" * 7 + p.id * 13 + k * 29) % 101 END,
         1,
         now() - ((e."userId" + p.id * 11 + k * 37) % (40 * 24)) * interval '1 hour',
         now()
@@ -921,6 +922,30 @@ async function createLargeSubmissions(
       JOIN "Problem" p ON p."classroomId" = e."classroomId"
       CROSS JOIN generate_series(1, ${LARGE.submissionsPerProblem}) k
       WHERE e."classroomId" = ${classroomId}`
+      .affectedCount()
+      .build(),
+  );
+}
+
+/**
+ * A Result on every test case of each Done Submission of the large Classroom, without the program's output. A
+ * Submission passes its first 0 to LARGE.testcasesPerProblem test cases, so scores run from 0 to 100.
+ */
+async function createLargeResults(
+  tx: Transaction,
+  classroomId: ClassroomId,
+): Promise<void> {
+  await tx.execute(
+    tx.raw
+      .sql`INSERT INTO "Result" ("submissionId", "testcaseId", verdict, "timeMs", "memoryKb", "updatedAt")
+      SELECT s.id, t.id,
+        CASE WHEN t.position <= (s."userId" * 7 + s."problemId" * 13 + s.id * 29) % (${LARGE.testcasesPerProblem} + 1)
+          THEN 'ACCEPTED' ELSE 'WRONG_ANSWER' END,
+        4, 3200, now()
+      FROM "Submission" s
+      JOIN "Problem" p ON p.id = s."problemId"
+      JOIN "Testcase" t ON t."problemId" = p.id
+      WHERE p."classroomId" = ${classroomId} AND s.status = 'DONE'`
       .affectedCount()
       .build(),
   );

@@ -3,6 +3,7 @@ import type TestAgent from 'supertest/lib/agent';
 import type { SectionDto } from '@/classrooms/sections/dto';
 import type { GradesDto } from '@/grades/dto';
 import { PrismaService } from '@/prisma/prisma.service';
+import type { SubmissionItemDto } from '@/submissions/dto';
 import { assignProblem } from './support/assign-problem.util';
 import { createProblem } from './support/create-problem.util';
 import { createSubmission } from './support/create-submission.util';
@@ -14,7 +15,9 @@ import {
   MINIMAL_CLASSROOM,
 } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
+import { getSubmission } from './support/get-submission.util';
 import type { E2eApp } from './support/interfaces';
+import { listProblems } from './support/list-problems.util';
 import { setUpClassroom } from './support/set-up-classroom.util';
 
 /** 15 Mandatory points plus 5 Optional ones for 300 Optional pts. */
@@ -25,6 +28,10 @@ const OPTIONAL_CLASSROOM = {
   optionalPoints: 5,
   optionalTarget: 300,
 } as const;
+
+/** Results of a Problem's two test cases. */
+const ALL_PASSED = [Verdict.ACCEPTED, Verdict.ACCEPTED] as const;
+const FIRST_PASSED = [Verdict.ACCEPTED, Verdict.WRONG_ANSWER] as const;
 
 describe('Grades (e2e)', () => {
   let e2e: E2eApp;
@@ -48,21 +55,28 @@ describe('Grades (e2e)', () => {
     {
       title,
       maxScore = 100,
+      weights,
       userId = 0,
       tries = [],
       ...assignment
     }: Partial<ModelRow<'SectionProblem'>> & {
       title: string;
       maxScore?: number;
+      weights?: readonly number[];
       userId?: number;
       tries?: readonly {
         createdAt: Date;
-        rawScore: number;
-        verdicts?: readonly Verdict[];
+        verdicts: readonly Verdict[];
       }[];
     },
   ): Promise<number> => {
-    const { id } = await createProblem(e2e, classroomId, title, maxScore);
+    const { id } = await createProblem(
+      e2e,
+      classroomId,
+      title,
+      maxScore,
+      weights,
+    );
     await assignProblem(e2e, classroomId, section, id, assignment);
     for (const tryFields of tries) {
       await createSubmission(e2e, userId, id, tryFields);
@@ -91,28 +105,24 @@ describe('Grades (e2e)', () => {
         title: 'Optional A',
         problemKind: ProblemKind.OPTIONAL,
         maxScore: 200,
+        weights: [24, 1],
         userId: studentId,
-        tries: [{ createdAt: BEFORE_LATE, rawScore: 192 }],
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
       });
       const inputSecondId = await addProblem(sections[0], classroomId, {
         title: 'Mandatory B',
         position: 2,
         maxScore: 200,
+        weights: [7, 3],
         userId: studentId,
-        tries: [{ createdAt: BEFORE_LATE, rawScore: 140 }],
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
       });
       const inputFirstId = await addProblem(sections[0], classroomId, {
         title: 'Mandatory A',
         lateAfter: LATE_AFTER,
         allowLateSubmissions: true,
         userId: studentId,
-        tries: [
-          {
-            createdAt: BEFORE_LATE,
-            rawScore: 100,
-            verdicts: [Verdict.ACCEPTED, Verdict.ACCEPTED],
-          },
-        ],
+        tries: [{ createdAt: BEFORE_LATE, verdicts: ALL_PASSED }],
       });
       // When the Student opens their grades
       const actualBody = await getGrades(student, classroomId);
@@ -155,14 +165,14 @@ describe('Grades (e2e)', () => {
       });
     });
 
-    it('counts a Problem that has not opened in the Mandatory max, without its title or id', async () => {
+    it('leaves a Mandatory Problem that has not opened out of the share and the items', async () => {
       // Given a solved Problem of 100 pts and one of 50 pts that opens in an hour
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e, OPTIONAL_CLASSROOM);
       await addProblem(sections[0], classroomId, {
         title: 'Opened',
         userId: studentId,
-        tries: [{ createdAt: BEFORE_LATE, rawScore: 100 }],
+        tries: [{ createdAt: BEFORE_LATE, verdicts: ALL_PASSED }],
       });
       await addProblem(sections[0], classroomId, {
         title: 'Secret title',
@@ -172,18 +182,55 @@ describe('Grades (e2e)', () => {
       });
       // When the Student opens their grades
       const actualBody = await getGrades(student, classroomId);
-      // Then the share is 100 / 150 × 15 = 10, and the row gives only its max score
-      expect(actualBody.mandatoryShare).toBe(10);
-      expect(actualBody.items).toMatchObject([
-        { title: 'Opened' },
-        {
-          problemId: null,
-          title: null,
-          maxScore: 50,
-          bestScore: null,
-          status: 'NOT_OPEN',
-        },
-      ]);
+      // Then the share is 100 / 100 × 15 = 15, from the opened Problem alone
+      expect(actualBody.mandatoryShare).toBe(15);
+      expect(actualBody.items).toMatchObject([{ title: 'Opened' }]);
+    });
+
+    it('counts an Optional Best score on neither tab until its Problem opens, then on both', async () => {
+      // Given Optional Best scores of 90 on an opened Problem and 120 on one that opens in an hour, against a target of 300
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e, OPTIONAL_CLASSROOM);
+      await addProblem(sections[0], classroomId, {
+        title: 'Opened',
+        problemKind: ProblemKind.OPTIONAL,
+        weights: [9, 1],
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
+      });
+      await addProblem(sections[0], classroomId, {
+        title: 'Opens later',
+        problemKind: ProblemKind.OPTIONAL,
+        position: 2,
+        maxScore: 200,
+        weights: [3, 2],
+        opensAt: new Date('2026-11-01T10:00:00.000Z'),
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
+      });
+      // When the Student opens both tabs now, and again once it has opened
+      const actualGradesBefore = await getGrades(student, classroomId);
+      const actualProblemsBefore = await listProblems(student, classroomId);
+      e2e.clock.advance(60 * 60 * 1000);
+      const actualGradesAfter = await getGrades(student, classroomId);
+      const actualProblemsAfter = await listProblems(student, classroomId);
+      // Then both count 90 before (90 / 300 × 5 = 1.5) and 210 after (210 / 300 × 5 = 3.5)
+      expect(actualGradesBefore).toMatchObject({
+        optional: { share: 1.5 },
+        items: [{ title: 'Opened' }],
+      });
+      expect(actualProblemsBefore).toMatchObject({
+        optionalScore: 90,
+        items: [{ title: 'Opened' }],
+      });
+      expect(actualGradesAfter).toMatchObject({
+        optional: { share: 3.5 },
+        items: [{ title: 'Opened' }, { title: 'Opens later' }],
+      });
+      expect(actualProblemsAfter).toMatchObject({
+        optionalScore: 210,
+        items: [{ title: 'Opened' }, { title: 'Opens later' }],
+      });
     });
 
     it('caps the bonus at its points and gives no total in Mandatory-and-bonus', async () => {
@@ -199,8 +246,9 @@ describe('Grades (e2e)', () => {
         title: 'Optional A',
         problemKind: ProblemKind.OPTIONAL,
         maxScore: 500,
+        weights: [4, 1],
         userId: studentId,
-        tries: [{ createdAt: BEFORE_LATE, rawScore: 400 }],
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
       });
       // When the Student opens their grades
       const actualBody = await getGrades(student, classroomId);
@@ -233,43 +281,62 @@ describe('Grades (e2e)', () => {
       // Given one Problem per way late work can turn out, in this order
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e);
-      const inputPassed = [Verdict.ACCEPTED, Verdict.ACCEPTED];
-      const inputFailed = [Verdict.ACCEPTED, Verdict.WRONG_ANSWER];
       const inputPenalty = { allowLateSubmissions: true, latePenaltyPct: 20 };
-      for (const [i, { title, rules, tries }] of [
+      for (const [i, { title, rules, weights, tries }] of [
         {
           title: 'Late with a penalty',
           rules: inputPenalty,
-          tries: [
-            { createdAt: AFTER_LATE, rawScore: 100, verdicts: inputPassed },
-          ],
+          tries: [{ createdAt: AFTER_LATE, verdicts: ALL_PASSED }],
         },
         {
+          title: 'Late with a penalty, not solved',
+          rules: inputPenalty,
+          tries: [{ createdAt: AFTER_LATE, verdicts: FIRST_PASSED }],
+        },
+        {
+          // 40 on time, and 50 late, less 20%
           title: 'On time, matched by late work',
           rules: inputPenalty,
+          weights: [4, 5, 1],
           tries: [
-            { createdAt: BEFORE_LATE, rawScore: 40, verdicts: inputFailed },
-            { createdAt: AFTER_LATE, rawScore: 50, verdicts: inputFailed },
+            {
+              createdAt: BEFORE_LATE,
+              verdicts: [
+                Verdict.ACCEPTED,
+                Verdict.WRONG_ANSWER,
+                Verdict.WRONG_ANSWER,
+              ],
+            },
+            {
+              createdAt: AFTER_LATE,
+              verdicts: [
+                Verdict.WRONG_ANSWER,
+                Verdict.ACCEPTED,
+                Verdict.WRONG_ANSWER,
+              ],
+            },
           ],
         },
         {
           title: 'Solved late, late closed',
           rules: {},
-          tries: [
-            { createdAt: AFTER_LATE, rawScore: 100, verdicts: inputPassed },
-          ],
+          tries: [{ createdAt: AFTER_LATE, verdicts: ALL_PASSED }],
         },
         {
           title: 'On time 0, then late, late closed',
           rules: {},
           tries: [
-            { createdAt: BEFORE_LATE, rawScore: 0, verdicts: inputFailed },
-            { createdAt: AFTER_LATE, rawScore: 50, verdicts: inputFailed },
+            {
+              createdAt: BEFORE_LATE,
+              verdicts: [Verdict.WRONG_ANSWER, Verdict.WRONG_ANSWER],
+            },
+            { createdAt: AFTER_LATE, verdicts: FIRST_PASSED },
           ],
         },
       ].entries()) {
         await addProblem(sections[0], classroomId, {
           title,
+          weights,
           position: i + 1,
           lateAfter: LATE_AFTER,
           userId: studentId,
@@ -279,32 +346,42 @@ describe('Grades (e2e)', () => {
       }
       // When the Student opens their grades
       const actualBody = await getGrades(student, classroomId);
-      // Then each row says so, and only 80 + 40 of 400 counts
+      // Then each row says so, and only 80 + 40 + 40 of 500 counts
       expect(actualBody.items).toMatchObject([
-        { bestScore: 80, status: 'LATE_COUNTED' },
+        { bestScore: 80, status: 'SOLVED_LATE_COUNTED' },
+        { bestScore: 40, status: 'TRIED_LATE_COUNTED' },
         { bestScore: 40, status: 'TRIED' },
         { bestScore: 0, status: 'SOLVED_LATE' },
         { bestScore: 0, status: 'LATE_NOT_COUNTED' },
       ]);
-      expect(actualBody.mandatoryShare).toBe(4.5);
+      expect(actualBody.mandatoryShare).toBe(4.8);
     });
 
     it("works out a moved Student's grade with their new Section's assignments", async () => {
-      // Given a Try of 100, late for Section 1 (late closed) but on time for Section 2, where the Problem has not opened
+      // Given two Tries of 100, late for Section 1 (late closed) but on time for Section 2, where one Problem has not opened
       const { classroomId, sections, student, studentId } =
         await setUpClassroom(e2e, MINIMAL_CLASSROOM, 2);
-      const inputProblemId = await addProblem(sections[0], classroomId, {
+      const inputOpenedId = await addProblem(sections[0], classroomId, {
         title: 'In both Sections',
         lateAfter: LATE_AFTER,
         userId: studentId,
-        tries: [{ createdAt: AFTER_LATE, rawScore: 100 }],
+        tries: [{ createdAt: AFTER_LATE, verdicts: ALL_PASSED }],
       });
-      await assignProblem(e2e, classroomId, sections[1], inputProblemId, {
+      await assignProblem(e2e, classroomId, sections[1], inputOpenedId);
+      const inputUnopenedId = await addProblem(sections[0], classroomId, {
+        title: 'Opens later in Section 2',
+        position: 2,
+        lateAfter: LATE_AFTER,
+        userId: studentId,
+        tries: [{ createdAt: AFTER_LATE, verdicts: ALL_PASSED }],
+      });
+      await assignProblem(e2e, classroomId, sections[1], inputUnopenedId, {
+        position: 2,
         opensAt: new Date('2026-11-01T10:00:00.000Z'),
       });
       await addProblem(sections[1], classroomId, {
         title: 'Section 2 only',
-        position: 2,
+        position: 3,
         maxScore: 50,
       });
       // When the Student is moved to Section 2 and opens their grades
@@ -313,12 +390,46 @@ describe('Grades (e2e)', () => {
         .Enrollment.where({ classroomId, userId: studentId })
         .update({ sectionId: sections[1].id });
       const actualBody = await getGrades(student, classroomId, 2);
-      // Then the Try counts in full over Section 2's 150 pts, though its Problem is not open there yet
+      // Then only the Try on the opened Problem counts, in full: 100 / 150 × 15 = 10
       expect(actualBody.mandatoryShare).toBe(10);
       expect(actualBody.items).toMatchObject([
-        { title: null, bestScore: 100, status: 'NOT_OPEN' },
+        { title: 'In both Sections', bestScore: 100, status: 'SOLVED' },
         { title: 'Section 2 only', bestScore: null, status: 'NOT_TRIED' },
       ]);
+    });
+
+    it('scores a judged Submission by the current weights, here and wherever else its score is shown', async () => {
+      // Given a Try that passed the first of two test cases of weight 1
+      const { classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e);
+      const inputProblemId = await addProblem(sections[0], classroomId, {
+        title: 'Reweighted',
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
+      });
+      // When the passed test case's weight becomes 3
+      await e2e.app
+        .get(PrismaService)
+        .Testcase.where({ problemId: inputProblemId, position: 1 })
+        .update({ weight: 3 });
+      // Then the Try is worth 3 / 4 of 100 on both tabs, in the list and on its own page
+      const actualGrades = await getGrades(student, classroomId);
+      const actualProblems = await listProblems(student, classroomId);
+      const { body: actualList } = (await student
+        .get(`/api/problems/${inputProblemId}/submissions`)
+        .expect(200)) as { body: SubmissionItemDto[] };
+      const actualSubmission = await getSubmission(student, actualList[0].id);
+      expect(actualGrades.items).toMatchObject([{ bestScore: 75 }]);
+      expect(actualProblems.items).toMatchObject([{ bestScore: 75 }]);
+      expect(actualList).toMatchObject([{ score: 75 }]);
+      expect(actualSubmission).toMatchObject({
+        score: 75,
+        rawScore: 75,
+        testcases: [
+          { points: 75, result: { earnedPoints: 75 } },
+          { points: 25, result: { earnedPoints: 0 } },
+        ],
+      });
     });
 
     it("refuses another Section's number with FORBIDDEN", async () => {

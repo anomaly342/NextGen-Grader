@@ -52,7 +52,7 @@ const SUBMISSION: Submission = {
       timeLimitMs: null,
       memoryLimitMb: null,
       input: null,
-      expectedOutput: null,
+      output: null,
       result: null,
     },
   ],

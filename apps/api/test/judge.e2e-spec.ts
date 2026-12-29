@@ -77,8 +77,9 @@ const A_PLUS_B_TESTCASES = [
   },
 ] as const;
 
-/** SHA-1 of `3\n`, the Sample's expected output, from `sha1sum`. */
+/** SHA-1 of `3\n` and `30\n`, what a correct source prints on the Sample and on the Hidden one, from `sha1sum`. */
 const SAMPLE_OUTPUT_DIGEST = 'a3db5c13ff90a36963278c6a39e4ee3c22e2a436';
+const HIDDEN_OUTPUT_DIGEST = '97ea7ec8a6bb8ab9049d86bc39b5be2b0800b14b';
 
 describeWithJudge('Judge (e2e)', () => {
   let e2e: E2eApp;
@@ -163,7 +164,7 @@ describeWithJudge('Judge (e2e)', () => {
   ): Promise<
     Pick<
       ModelRow<'Submission'>,
-      'status' | 'rawScore' | 'testsVersion' | 'compilerMessage'
+      'status' | 'testsVersion' | 'compilerMessage'
     > & { results: Pick<ModelRow<'Result'>, 'verdict' | 'outputDigest'>[] }
   > {
     const deadline = Date.now() + JUDGED_TIMEOUT_MS;
@@ -171,7 +172,7 @@ describeWithJudge('Judge (e2e)', () => {
       const submission = await prismaService.Submission.where({
         id: submissionId,
       })
-        .select('status', 'rawScore', 'testsVersion', 'compilerMessage')
+        .select('status', 'testsVersion', 'compilerMessage')
         .include('results', (results) =>
           results
             .select('verdict', 'outputDigest')
@@ -197,39 +198,37 @@ describeWithJudge('Judge (e2e)', () => {
   }
 
   it(
-    'accepts a correct C++ source, keeping only the Sample output',
+    'accepts a correct C++ source, keeping its output on every test case',
     async () => {
       // Given a correct A + B in C++
 
       // When it is judged
       const actualSubmission = await judge(Language.CPP17, CPP_A_PLUS_B);
 
-      // Then both test cases pass, the score is full and only the Sample output is kept
+      // Then both test cases pass and both outputs are kept
       expect(actualSubmission).toMatchObject({
         status: SubmissionStatus.DONE,
-        rawScore: 100,
         testsVersion: 1,
         compilerMessage: null,
       });
       expect(actualSubmission.results).toEqual([
         { verdict: Verdict.ACCEPTED, outputDigest: SAMPLE_OUTPUT_DIGEST },
-        { verdict: Verdict.ACCEPTED, outputDigest: null },
+        { verdict: Verdict.ACCEPTED, outputDigest: HIDDEN_OUTPUT_DIGEST },
       ]);
     },
     JUDGED_TIMEOUT_MS,
   );
 
   it(
-    "scores only the passed test cases' share of the weight",
+    'judges each test case on its own',
     async () => {
       // Given a source that prints 3 whatever the input
 
       // When it is judged
       const actualSubmission = await judge(Language.CPP17, CPP_ALWAYS_THREE);
 
-      // Then the Sample (weight 1 of 4) passes and the Hidden one is a wrong answer
+      // Then the Sample passes and the Hidden one is a wrong answer
       expect(actualSubmission.status).toBe(SubmissionStatus.DONE);
-      expect(actualSubmission.rawScore).toBe(25);
       expect(actualSubmission.results.map(({ verdict }) => verdict)).toEqual([
         Verdict.ACCEPTED,
         Verdict.WRONG_ANSWER,
@@ -250,9 +249,8 @@ describeWithJudge('Judge (e2e)', () => {
       // When it is judged
       const actualSubmission = await judge(Language.CPP17, inputSource);
 
-      // Then each test case gets the verdict and the score is 0
+      // Then each test case gets the verdict
       expect(actualSubmission.status).toBe(SubmissionStatus.DONE);
-      expect(actualSubmission.rawScore).toBe(0);
       expect(actualSubmission.results.map(({ verdict }) => verdict)).toEqual([
         expectedVerdict,
         expectedVerdict,
@@ -269,10 +267,9 @@ describeWithJudge('Judge (e2e)', () => {
       // When it is judged
       const actualSubmission = await judge(Language.CPP17, CPP_SYNTAX_ERROR);
 
-      // Then it is a Compile error with g++'s message, no score and no Results
+      // Then it is a Compile error with g++'s message and no Results
       expect(actualSubmission).toMatchObject({
         status: SubmissionStatus.COMPILE_ERROR,
-        rawScore: null,
         results: [],
       });
       expect(actualSubmission.compilerMessage).toContain('error');
@@ -291,7 +288,7 @@ describeWithJudge('Judge (e2e)', () => {
       // Then it is accepted
       expect(actualSubmission).toMatchObject({
         status: SubmissionStatus.DONE,
-        rawScore: 100,
+        results: [{ verdict: Verdict.ACCEPTED }, { verdict: Verdict.ACCEPTED }],
       });
     },
     JUDGED_TIMEOUT_MS,
@@ -316,12 +313,16 @@ describeWithJudge('Judge (e2e)', () => {
         );
 
         // Then the refusal is not a failure: both are accepted
-        expect(actualSubmissions.map(({ status }) => status)).toEqual([
-          SubmissionStatus.DONE,
-          SubmissionStatus.DONE,
-        ]);
-        expect(actualSubmissions.map(({ rawScore }) => rawScore)).toEqual([
-          100, 100,
+        const expectedSubmission = {
+          status: SubmissionStatus.DONE,
+          results: [
+            { verdict: Verdict.ACCEPTED },
+            { verdict: Verdict.ACCEPTED },
+          ],
+        };
+        expect(actualSubmissions).toMatchObject([
+          expectedSubmission,
+          expectedSubmission,
         ]);
       } finally {
         await inputSecondInstance.close();

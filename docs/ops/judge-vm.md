@@ -109,7 +109,7 @@ New-NetFirewallRule -DisplayName "Postgres for judge VM" -Direction Inbound -Pro
 Check from the VM:
 `psql "postgresql://postgres:postgres@192.168.56.1:5434/nextgen_grader" -c "SELECT count(*) FROM fsobjects"`.
 
-The Workers read test cases and sources from `fsobjects`, and write compiled executables and Sample outputs back to it
+The Workers read test cases and sources from `fsobjects`, and write compiled executables and program outputs back to it
 (new large objects), so their database user needs `SELECT` and `INSERT` on `fsobjects` and the right to create large
 objects. The dev `postgres` user has both; a production setup should give the Workers their own role with only these.
 
@@ -283,8 +283,8 @@ Submission, and later when nothing changes for 3 minutes.
 - **first result**: from queuing to the first test case's verdict, when the Student sees that judging works.
 - **done**: from queuing to the final score. The **worst** is what the last Student in the queue waits.
 - **median / worst** cover the Submissions that got that far. Times are accurate to about 0.2 s.
-- **outcome**: accepted files must end `DONE 100`, the others `DONE 0`. A `JUDGE_ERROR` or `COMPILE_ERROR` means the VM
-  is at fault (section 5): fix it before trusting any time.
+- **outcome**: the test cases passed out of all: accepted files must end `DONE` with every one passed, the others
+  with 0. A `JUDGE_ERROR` or `COMPILE_ERROR` means the VM is at fault (section 5): fix it before trusting any time.
 
 ### When to raise the batch size
 

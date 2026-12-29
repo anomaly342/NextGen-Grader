@@ -25,6 +25,11 @@ memory.
 - **Which Worker is busy or unhealthy is held in each API instance's memory.** Several instances need no shared lock: a
   Worker that is busy for another instance refuses the job, and the instance tries the next Worker. Each instance takes
   as many queued Submissions (BullMQ, in Redis) at once as `JUDGE_VMS` lists Workers.
+- **Every API instance queues all Submissions in progress again, once a minute.** This recovers those whose job was lost
+  in an outage, a crash or an API restart. BullMQ ignores a job that is still there, so several instances need no shared
+  lock.
+- **An API that shuts down does not wait for the Workers.** It stops judging at once, and its Submissions in progress
+  are judged again from the start, about 10 seconds later or when the once-a-minute check queues them.
 - **Live Submission results go over Socket.IO, with its Redis adapter.** Every API instance connects to `REDIS_URL` for
   it, so an event from the instance that judges a Submission reaches a page connected to another one. Two deployments
   may share one Redis server only on different database numbers.

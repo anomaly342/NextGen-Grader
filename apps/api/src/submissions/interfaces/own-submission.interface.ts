@@ -8,7 +8,6 @@ export interface OwnSubmission {
     | 'id'
     | 'status'
     | 'createdAt'
-    | 'rawScore'
     | 'compilerMessage'
     | 'problemId'
     | 'sourceDigest'

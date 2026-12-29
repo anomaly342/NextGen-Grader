@@ -1,4 +1,4 @@
-import type { ProblemProgress } from '@repo/lib/classroom/problem-progress';
+import type { GradeStatus } from '@repo/lib/classroom/grade-status';
 import type { SubmitStatus } from '@repo/lib/classroom/submit-status';
 import type { GradingMode, ModelRow } from '@repo/prisma';
 import { parseAsStringLiteral } from 'nuqs';
@@ -13,9 +13,7 @@ export type ProblemItem = Pick<
     readonly lateAfter: string | null;
     /** null = no Try yet. */
     readonly bestScore: number | null;
-    readonly progress: ProblemProgress;
-    /** "Solved late": every passing Try was late while late Submissions are closed, so they score 0. */
-    readonly isSolvedLate: boolean;
+    readonly status: GradeStatus;
   };
 
 /** The Problems tab's data: the Section's opened assignments and how the Classroom grades them. */
@@ -23,8 +21,8 @@ export interface Problems {
   readonly gradingMode: GradingMode;
   /** null in `ALL_MANDATORY`. */
   readonly optionalTarget: ModelRow<'Classroom'>['optionalTarget'];
-  /** The Optional Best scores added up, capped at `optionalTarget`; null when `optionalTarget` is null. */
-  readonly optionalPoints: number | null;
+  /** The Optional Best scores added up, in full even above `optionalTarget`; null when `optionalTarget` is null. */
+  readonly optionalScore: number | null;
   /** Mandatory first, then Optional, each in the Teacher's order. */
   readonly items: readonly ProblemItem[];
 }

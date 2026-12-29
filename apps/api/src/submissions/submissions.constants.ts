@@ -2,8 +2,12 @@ import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import type { ApiResponseOptions } from '@nestjs/swagger';
 import { errorSchema } from '@/common/swagger/swagger.util';
 
-/** How much of a test case's input or output a Student sees on a Submission. */
-export const MAX_SHOWN_TEXT_BYTES = 4096;
+/**
+ * Lets a User have only one Submission in progress:
+ * `Submission_userId_in_progress` in the contract; Prisma adds the hash.
+ */
+export const IN_PROGRESS_UNIQUE_INDEX =
+  'Submission_userId_in_progress_ca6d2d0c';
 
 /** OpenAPI: the 404 of every `submissions/:id` route. */
 export const SUBMISSION_NOT_FOUND_RESPONSE: ApiResponseOptions = {

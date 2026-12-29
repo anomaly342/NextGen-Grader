@@ -34,13 +34,13 @@ describe('Submissions (e2e)', () => {
     return other;
   };
 
-  /** A Submission as the judge leaves it, with a Result for each verdict in test case order. */
+  /** A Submission as the judge leaves it, with a Result for each verdict in test case order; the program printed `output` on each. */
   const createSubmission = async (
     userId: number,
     problemId: number,
     changes: Partial<ModelRow<'Submission'>>,
     verdicts: readonly (Verdict | null)[] = [],
-    sampleOutput = '3\n',
+    output = '3\n',
   ): Promise<number> => {
     const { id: submissionId } = await prismaService.Submission.create({
       userId,
@@ -60,7 +60,7 @@ describe('Submissions (e2e)', () => {
         verdict,
         timeMs: 12,
         memoryKb: 3277,
-        outputDigest: i === 0 ? await storeText(e2e, sampleOutput) : null,
+        outputDigest: await storeText(e2e, output),
       });
     }
     return submissionId;
@@ -89,7 +89,7 @@ describe('Submissions (e2e)', () => {
       const inputId = await createSubmission(
         studentId,
         problemId,
-        { status: SubmissionStatus.DONE, rawScore: 75 },
+        { status: SubmissionStatus.DONE },
         [Verdict.ACCEPTED, Verdict.WRONG_ANSWER, Verdict.ACCEPTED],
       );
       // When I open it
@@ -130,7 +130,7 @@ describe('Submissions (e2e)', () => {
             timeLimitMs: null,
             memoryLimitMb: null,
             input: { text: '1 2\n', isCut: false },
-            expectedOutput: { text: '3\n', isCut: false },
+            output: { text: '3\n', isCut: false },
             result: {
               verdict: 'ACCEPTED',
               earnedPoints: 25,
@@ -146,7 +146,7 @@ describe('Submissions (e2e)', () => {
             timeLimitMs: null,
             memoryLimitMb: null,
             input: null,
-            expectedOutput: null,
+            output: null,
             result: {
               verdict: 'WRONG_ANSWER',
               earnedPoints: 0,
@@ -162,7 +162,7 @@ describe('Submissions (e2e)', () => {
             timeLimitMs: 3000,
             memoryLimitMb: 512,
             input: null,
-            expectedOutput: null,
+            output: null,
             result: {
               verdict: 'ACCEPTED',
               earnedPoints: 50,
@@ -186,7 +186,7 @@ describe('Submissions (e2e)', () => {
       const inputId = await createSubmission(
         studentId,
         problemId,
-        { status: SubmissionStatus.DONE, rawScore: 0 },
+        { status: SubmissionStatus.DONE },
         [Verdict.WRONG_ANSWER],
         inputText,
       );
@@ -207,7 +207,7 @@ describe('Submissions (e2e)', () => {
       const inputId = await createSubmission(
         studentId,
         problemId,
-        { status: SubmissionStatus.DONE, rawScore: 25 },
+        { status: SubmissionStatus.DONE },
         [Verdict.ACCEPTED],
       );
       await prismaService.Testcase.where({ problemId, position: 1 }).update({
@@ -231,10 +231,12 @@ describe('Submissions (e2e)', () => {
         allowLateSubmissions: true,
         latePenaltyPct: 20,
       });
-      const inputId = await createSubmission(studentId, problemId, {
-        status: SubmissionStatus.DONE,
-        rawScore: 100,
-      });
+      const inputId = await createSubmission(
+        studentId,
+        problemId,
+        { status: SubmissionStatus.DONE },
+        [Verdict.ACCEPTED, Verdict.ACCEPTED, Verdict.ACCEPTED],
+      );
       // When I open it
       const { body: actualBody } = (await student
         .get(`/api/submissions/${inputId}`)

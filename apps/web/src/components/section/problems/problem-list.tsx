@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  GRADE_STATUS,
+  type GradeStatus,
+} from '@repo/lib/classroom/grade-status';
+import {
   getOptionalProgressText,
   type OptionalProgressText,
 } from '@repo/lib/classroom/optional-progress';
 import { formatPoints } from '@repo/lib/classroom/points';
-import type { ProblemProgress } from '@repo/lib/classroom/problem-progress';
 import { formatLateTime, type LateTimeLabel } from '@repo/lib/date/late-time';
 import { LATE_CLOSED_MESSAGE } from '@repo/lib/submission/submission-message';
 import {
@@ -47,19 +50,43 @@ const ORDER_OPTIONS = [
   { order: 'due', label: 'Due soon' },
 ] as const satisfies readonly { order: ProblemOrder; label: string }[];
 
-/** What each progress shows on a row. */
-const PROGRESS_LOOKS = {
-  SOLVED: { label: 'Solved', icon: CircleCheckIcon, className: 'text-success' },
-  TRIED: { label: 'Tried', icon: ContrastIcon, className: 'text-warning' },
+/** How a row shows where the Student stands. */
+interface StatusLook {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly className: string;
+}
+
+const SOLVED_LOOK: StatusLook = {
+  label: 'Solved',
+  icon: CircleCheckIcon,
+  className: 'text-success',
+};
+
+const TRIED_LOOK: StatusLook = {
+  label: 'Tried',
+  icon: ContrastIcon,
+  className: 'text-warning',
+};
+
+/** What each status shows on a row. Late work that counts looks like on-time work: the late time is on the row. */
+const STATUS_LOOKS: Readonly<Record<GradeStatus, StatusLook>> = {
   NOT_TRIED: {
     label: 'Not tried',
     icon: CircleIcon,
     className: 'text-muted-foreground',
   },
-} as const satisfies Record<
-  ProblemProgress,
-  { label: string; icon: LucideIcon; className: string }
->;
+  SOLVED_LATE: {
+    label: 'Solved late',
+    icon: ClockIcon,
+    className: 'text-destructive',
+  },
+  LATE_NOT_COUNTED: TRIED_LOOK,
+  SOLVED_LATE_COUNTED: SOLVED_LOOK,
+  TRIED_LATE_COUNTED: TRIED_LOOK,
+  SOLVED: SOLVED_LOOK,
+  TRIED: TRIED_LOOK,
+};
 
 /** The Optional progress bar: 6px tall, in the Optional accent. */
 const OPTIONAL_PROGRESS_CLASS =
@@ -227,11 +254,11 @@ function OptionalProgressText({ progress }: { progress: OptionalProgress }) {
   );
 }
 
-/** The bar toward the Optional target, under the Optional heading. */
+/** The bar toward the Optional target, under the Optional heading; `Progress` keeps it full above the target. */
 function OptionalProgressBar({ progress }: { progress: OptionalProgress }) {
   return (
     <Progress
-      value={progress.points}
+      value={progress.score}
       max={progress.target}
       aria-label={`${progress.amount} · ${progress.goal}`}
       getAriaValueText={() => progress.amount}
@@ -280,7 +307,7 @@ function ProblemRow({ problem, now }: { problem: ProblemItem; now: Date }) {
         </span>
       </div>
       <div className="grid flex-[1_1_100%] grid-cols-[94px_auto_88px_26px] items-center justify-start gap-x-2 text-[13px] leading-4.5 md:flex-none md:justify-end">
-        <ProgressLabel problem={problem} />
+        <StatusLabel status={problem.status} />
         <span aria-hidden className="text-input">
           ·
         </span>
@@ -290,7 +317,7 @@ function ProblemRow({ problem, now }: { problem: ProblemItem; now: Date }) {
           {problem.bestScore === null ? '—' : formatPoints(problem.bestScore)} /{' '}
           {problem.maxScore} pts
         </span>
-        {problem.isSolvedLate && (
+        {problem.status === GRADE_STATUS.SOLVED_LATE && (
           <Popover>
             <PopoverTrigger
               openOnHover
@@ -311,16 +338,8 @@ function ProblemRow({ problem, now }: { problem: ProblemItem; now: Date }) {
 }
 
 /** Solved, Solved late, Tried or Not tried, with its icon and colour. */
-function ProgressLabel({ problem }: { problem: ProblemItem }) {
-  if (problem.isSolvedLate) {
-    return (
-      <span className="text-destructive inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
-        <ClockIcon aria-hidden className="size-4 shrink-0" />
-        Solved late
-      </span>
-    );
-  }
-  const { label, icon: Icon, className } = PROGRESS_LOOKS[problem.progress];
+function StatusLabel({ status }: { status: GradeStatus }) {
+  const { label, icon: Icon, className } = STATUS_LOOKS[status];
   return (
     <span
       className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${className}`}
@@ -366,21 +385,21 @@ function parseSavedOrder(
 
 /** The Optional progress block's numbers and words. */
 interface OptionalProgress extends OptionalProgressText {
-  /** As the API capped it at `target`. */
-  readonly points: number;
+  /** The Optional score; may be above `target`. */
+  readonly score: number;
   readonly target: number;
 }
 
-/** The Optional progress block from the API's Optional points; null when the Classroom has no Optional target. */
+/** The Optional progress block from the API's Optional score; null when the Classroom has no Optional target. */
 function describeOptionalProgress({
   gradingMode,
   optionalTarget,
-  optionalPoints,
+  optionalScore,
 }: Problems): OptionalProgress | null {
-  if (optionalTarget === null || optionalPoints === null) return null;
+  if (optionalTarget === null || optionalScore === null) return null;
   return {
-    points: optionalPoints,
+    score: optionalScore,
     target: optionalTarget,
-    ...getOptionalProgressText(gradingMode, optionalPoints, optionalTarget),
+    ...getOptionalProgressText(gradingMode, optionalScore, optionalTarget),
   };
 }

@@ -1,10 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  TestcaseVisibility,
-  Verdict,
-  type Language,
-  type ModelRow,
-} from '@repo/prisma';
+import { Verdict, type Language, type ModelRow } from '@repo/prisma';
 import {
   BYTES_PER_KB,
   BYTES_PER_MB,
@@ -65,7 +60,8 @@ export class CmsJobsService {
       time_limit: (testcase.timeLimitMs ?? problem.timeLimitMs) / MS_PER_SECOND,
       memory_limit:
         (testcase.memoryLimitMb ?? problem.memoryLimitMb) * BYTES_PER_MB,
-      get_output: testcase.visibility === TestcaseVisibility.SAMPLE,
+      // A Hidden one's too: it is shown if the test case is made a Sample.
+      get_output: true,
       only_execution: false,
     };
   }

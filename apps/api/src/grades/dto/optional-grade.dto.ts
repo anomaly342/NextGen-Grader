@@ -21,7 +21,7 @@ export class OptionalGradeDto {
     type: 'number',
     example: 3.2,
     description:
-      "The caller's share of `points`: Optional Best scores ÷ `target`, never above `points`. Not rounded.",
+      "The caller's share of `points`: Best scores of the opened Optional Problems ÷ `target`, never above `points`. Not rounded.",
   })
   readonly share!: number;
 }

@@ -1,11 +1,7 @@
 import type { ModelRow } from '@repo/prisma';
 
-/** What judging needs of a test case. */
+/** What running a test case needs. */
 export type JudgedTestcase = Pick<
   ModelRow<'Testcase'>,
-  | 'inputDigest'
-  | 'outputDigest'
-  | 'visibility'
-  | 'timeLimitMs'
-  | 'memoryLimitMb'
+  'inputDigest' | 'outputDigest' | 'timeLimitMs' | 'memoryLimitMb'
 >;

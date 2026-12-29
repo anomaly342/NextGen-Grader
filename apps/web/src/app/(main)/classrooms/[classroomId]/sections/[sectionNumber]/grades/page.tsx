@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Grades · NextGen Grader' };
 
 /**
  * `/classrooms/<id>/sections/<n>/grades`: what the Student's Best scores add
- * up to under the Classroom's grading mode, with every assignment behind it.
+ * up to under the Classroom's grading mode, with the opened assignments behind it.
  */
 export default async function GradesPage({
   params,

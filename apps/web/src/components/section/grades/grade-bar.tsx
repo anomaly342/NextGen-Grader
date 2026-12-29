@@ -1,27 +1,22 @@
-import type { ShareWorking } from '@repo/lib/classroom/grades';
+import type { GradePart } from '@repo/lib/classroom/grades';
+import { ProblemKind } from '@repo/prisma/enums';
 import { TapTooltip } from '@/components/section/grades/tap-tooltip';
 
 /**
  * One part of the grade as a bar: as long as the points it is worth beside the
- * other part, filled by the share earned. Its tooltip works the points out.
+ * other part, filled by the share earned. Its tooltip works the points out. The
+ * Optional bar has its own accent, and its tooltip keeps to the bar's right end.
  */
 export function GradeBar({
-  title,
-  isOptional = false,
-  share,
-  points,
-  working,
+  part,
 }: {
-  title: string;
-  /** Fills with the Optional accent; the tooltip keeps to the bar's right end. */
-  isOptional?: boolean;
-  /** The points earned, as the API works them out. */
-  share: number;
-  /** The most the part is worth. */
-  points: number;
-  /** null when the Section has no Problem in this part. */
-  working: ShareWorking | null;
+  part: Pick<
+    GradePart,
+    'problemKind' | 'title' | 'points' | 'share' | 'working'
+  >;
 }) {
+  const { problemKind, title, points, share, working } = part;
+  const isOptional = problemKind === ProblemKind.OPTIONAL;
   return (
     <div className="relative h-2 min-w-0 basis-0" style={{ flexGrow: points }}>
       <TapTooltip

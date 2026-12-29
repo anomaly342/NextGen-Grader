@@ -15,8 +15,7 @@ function makeProblem(
     lateAfter,
     maxScore: 100,
     bestScore: null,
-    progress: 'NOT_TRIED',
-    isSolvedLate: false,
+    status: 'NOT_TRIED',
   };
 }
 

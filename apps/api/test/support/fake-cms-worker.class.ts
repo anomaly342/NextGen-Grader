@@ -5,7 +5,7 @@ import {
   type Server,
   type Socket,
 } from 'node:net';
-import { CMS_RPC_TERMINATOR } from '@/cms/cms.constants';
+import { CMS_BUSY_REFUSAL, CMS_RPC_TERMINATOR } from '@/cms/cms.constants';
 import type {
   CmsJob,
   CmsJobGroup,
@@ -16,24 +16,48 @@ import type {
 /**
  * Stands in for a CMS Worker: speaks its RPC over TCP, but compiles every
  * source and accepts every test case, in 12 ms and 3277 KB, without running
- * anything. A Sample's output is the expected one, which is already stored.
+ * anything, unless `isBroken`. What it says a program printed is the expected
+ * output, which is already stored.
  */
 export class FakeCmsWorker {
   private readonly server: Server = createServer((socket) => {
     this.sockets.add(socket);
+    socket.on('close', () => this.sockets.delete(socket));
+    // The API may close the connection before a reply is written.
+    socket.on('error', () => undefined);
     this.answerCalls(socket);
   });
   private readonly sockets = new Set<Socket>();
+  /** 0 until the first `listen`, which picks a free one. */
+  private port = 0;
+
+  /** Whether the sandbox fails every job from now on. */
+  isBroken = false;
+
+  /**
+   * What becomes of each job group from now on: the Worker runs it, refuses it
+   * because it is busy, answers with something that is not a reply, drops its
+   * connection, or never replies. A ping is always answered.
+   */
+  jobGroupAnswer: 'RUN' | 'REFUSE' | 'GARBLE' | 'DROP' | 'NONE' = 'RUN';
+
+  /** How many job groups have arrived. */
+  jobGroupCount = 0;
 
   /** `replyDelayMs` keeps each status on screen for that long. */
-  constructor(private readonly replyDelayMs = 0) {}
+  constructor(public replyDelayMs = 0) {}
 
-  /** Starts listening; resolves with the `JUDGE_VMS` value that names it. */
+  /**
+   * Starts listening if it is not, after `close` on the same port as before;
+   * resolves with the `JUDGE_VMS` value that names it.
+   */
   async listen(): Promise<string> {
-    this.server.listen(0, '127.0.0.1');
-    await once(this.server, 'listening');
-    const { port } = this.server.address() as AddressInfo;
-    return `127.0.0.1:${port}:1`;
+    if (!this.server.listening) {
+      this.server.listen(this.port, '127.0.0.1');
+      await once(this.server, 'listening');
+      this.port = (this.server.address() as AddressInfo).port;
+    }
+    return `127.0.0.1:${this.port}:1`;
   }
 
   /** Drops every connection and stops listening. */
@@ -42,33 +66,79 @@ export class FakeCmsWorker {
     this.server.close();
   }
 
-  /** Answers each `execute_job_group` that arrives on `socket`. */
+  /**
+   * Stops listening and never replies again, but leaves its connections open,
+   * as when the judge VM loses power.
+   */
+  losePower(): void {
+    this.jobGroupAnswer = 'NONE';
+    this.server.close();
+  }
+
+  /** Answers each `echo` and `execute_job_group` that arrives on `socket`. */
   private answerCalls(socket: Socket): void {
     let received = '';
     socket.on('data', (chunk) => {
       const messages = (received + chunk.toString()).split(CMS_RPC_TERMINATOR);
       received = messages.pop()!;
       for (const message of messages) {
-        const call = JSON.parse(message) as {
+        const { __id, __method, __data } = JSON.parse(message) as {
           __id: string;
-          __data: { job_group_dict: CmsJobGroup<CmsJob> };
+          __method: string;
+          __data: { string: string; job_group_dict: CmsJobGroup<CmsJob> };
         };
-        const reply: CmsRpcReply = {
-          __id: call.__id,
-          __data: {
-            jobs: call.__data.job_group_dict.jobs.map((job) => this.run(job)),
-          },
-          __error: null,
-        };
-        setTimeout(() => {
-          socket.write(JSON.stringify(reply) + CMS_RPC_TERMINATOR);
-        }, this.replyDelayMs);
+        if (__method === 'echo') {
+          this.reply(socket, { __id, __data: __data.string, __error: null });
+        } else {
+          this.answerJobGroup(socket, __id, __data.job_group_dict.jobs);
+        }
       }
     });
   }
 
-  /** `job` as a Worker returns it after a run that went well. */
+  /** Does with the job group what `jobGroupAnswer` says. */
+  private answerJobGroup(
+    socket: Socket,
+    __id: string,
+    jobs: readonly CmsJob[],
+  ): void {
+    this.jobGroupCount += 1;
+    switch (this.jobGroupAnswer) {
+      case 'RUN':
+        this.reply(socket, {
+          __id,
+          __data: { jobs: jobs.map((job) => this.run(job)) },
+          __error: null,
+        });
+        break;
+      case 'REFUSE':
+        this.reply(socket, {
+          __id,
+          __data: null,
+          __error: `Request ${CMS_BUSY_REFUSAL}`,
+        });
+        break;
+      case 'GARBLE':
+        socket.write(`not a reply${CMS_RPC_TERMINATOR}`);
+        break;
+      case 'DROP':
+        socket.destroy();
+        break;
+      case 'NONE':
+        break;
+    }
+  }
+
+  /** Sends `reply` after `replyDelayMs`. */
+  private reply(socket: Socket, reply: CmsRpcReply): void {
+    setTimeout(() => {
+      socket.write(JSON.stringify(reply) + CMS_RPC_TERMINATOR);
+    }, this.replyDelayMs);
+  }
+
+  /** `job` as a Worker returns it: after a run that went well, unless `isBroken`. */
   private run(job: CmsJob): CmsReturnedJob {
+    const success = !this.isBroken;
     const plus = {
       execution_time: 0.012,
       execution_wall_clock_time: 0.012,
@@ -76,11 +146,11 @@ export class FakeCmsWorker {
       exit_status: 'ok',
     } as const;
     if (job.type === 'compilation') {
-      return { ...job, success: true, compilation_success: true, plus };
+      return { ...job, success, compilation_success: true, plus };
     }
     return {
       ...job,
-      success: true,
+      success,
       outcome: '1.0',
       plus,
       user_output: job.get_output ? job.output : null,
