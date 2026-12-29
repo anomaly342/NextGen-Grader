@@ -8,7 +8,7 @@ import {
   type SubmissionStatusEvent,
 } from '@repo/lib/submission/submission-events';
 import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
-import { db, SubmissionStatus, Verdict, type ModelRow } from '@repo/prisma';
+import { db, SubmissionStatus, type ModelRow } from '@repo/prisma';
 import { getPoints } from '@/common/utils/get-points.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
@@ -156,7 +156,8 @@ export class JudgeService {
 
   /**
    * Compiles the source; on a Compile error saves the compiler's message,
-   * otherwise runs every test case and saves the raw score.
+   * otherwise runs every test case. The score is not saved: it is worked out
+   * from the Results at read time (ADR 0008).
    */
   private async compileAndRun(submission: SubmissionToJudge): Promise<void> {
     const { id, sourceDigest, problem } = submission;
@@ -200,19 +201,8 @@ export class JudgeService {
       testsVersion: problem.testsVersion,
     });
     if (!isStillInProgress) return;
-    const passedWeights = await this.runTestcases(
-      submission,
-      compiled.executables,
-      judging,
-    );
-    await this.saveStatus(id, {
-      status: SubmissionStatus.DONE,
-      rawScore: getPoints(
-        problem.maxScore,
-        passedWeights.reduce((sum, weight) => sum + weight, 0),
-        this.getTotalWeight(problem.testcases),
-      ),
-    });
+    await this.runTestcases(submission, compiled.executables, judging);
+    await this.saveStatus(id, { status: SubmissionStatus.DONE });
   }
 
   /**
@@ -249,15 +239,15 @@ export class JudgeService {
 
   /**
    * Runs the test cases in job groups of the batch size, all at once (the
-   * Workers take them as they come free), and returns the weight of each
-   * passed test case. A failed group throws only once every group has
-   * settled, so no Result is saved after the Submission becomes a Judge error.
+   * Workers take them as they come free). A failed group throws only once every
+   * group has settled, so no Result is saved after the Submission becomes a
+   * Judge error.
    */
   private async runTestcases(
     submission: SubmissionToJudge,
     executables: CmsJobFields['executables'],
     judging: SubmissionJudging,
-  ): Promise<number[]> {
+  ): Promise<void> {
     const { testcases } = submission.problem;
     const { batchSize } = this.judgeConfigService;
     const batches = Array.from(
@@ -269,12 +259,9 @@ export class JudgeService {
         this.runBatch(submission, batch, executables, judging),
       ),
     );
-    const passedWeights: number[] = [];
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected') throw outcome.reason;
-      passedWeights.push(...outcome.value);
     }
-    return passedWeights;
   }
 
   /** Runs one job group of test cases, saving a Result for each and then sending it to the Student. */
@@ -283,7 +270,7 @@ export class JudgeService {
     batch: SubmissionToJudge['problem']['testcases'],
     executables: CmsJobFields['executables'],
     judging: SubmissionJudging,
-  ): Promise<number[]> {
+  ): Promise<void> {
     const { problem } = submission;
     const jobs = batch.map((testcase) =>
       this.cmsJobsService.buildEvaluationJob(
@@ -301,7 +288,11 @@ export class JudgeService {
           EVALUATION_REPLY_MARGIN_MS,
         judging,
       );
-    return Promise.all(
+    const totalWeight = problem.testcases.reduce(
+      (sum, { weight }) => sum + weight,
+      0,
+    );
+    await Promise.all(
       evaluated.map(async (job, i) => {
         const { id: testcaseId, position, visibility, weight } = batch[i];
         const result = this.cmsJobsService.readResult(job);
@@ -310,11 +301,7 @@ export class JudgeService {
           testcaseId,
           ...result,
         });
-        const points = getPoints(
-          problem.maxScore,
-          weight,
-          this.getTotalWeight(problem.testcases),
-        );
+        const points = getPoints(problem.maxScore, weight, totalWeight);
         const studentResult = await this.testcasesService.toStudentResult(
           visibility,
           points,
@@ -329,15 +316,7 @@ export class JudgeService {
             result: studentResult,
           } satisfies SubmissionResultEvent,
         );
-        return result.verdict === Verdict.ACCEPTED ? weight : 0;
       }),
     );
-  }
-
-  /** The weight of every test case added up. */
-  private getTotalWeight(
-    testcases: readonly Pick<ModelRow<'Testcase'>, 'weight'>[],
-  ): number {
-    return testcases.reduce((sum, { weight }) => sum + weight, 0);
   }
 }

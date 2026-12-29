@@ -6,7 +6,8 @@
 //   Optional, one not opened yet, two past their late time with late allowed (one Solved late, one only tried), one with
 //   late not allowed, Sample and Hidden test cases, a Problem with two statement PDFs, and judged Submissions with
 //   Results written directly (no judge needed). In the Python Classroom `test01` is above the Optional target;
-// - one large Classroom (200 Students × 30 Problems × 10 Submissions) for the grade queries' speed check (ADR 0008);
+// - one large Classroom (200 Students × 30 Problems × 10 Submissions, 10 test cases per Problem) for the grade queries'
+//   speed check (ADR 0008);
 // - the dev Student `test01` / `password123` (signs in with the username form, no Google account), in Section 1 of each
 //   language Classroom with Submissions of their own.
 //
@@ -69,7 +70,6 @@ const s3 = new S3Client({
 });
 
 /** The contract's defaults for a Problem, which the seed keeps. */
-const MAX_SCORE = 100;
 const TIME_LIMIT_MS = 1000;
 const MEMORY_LIMIT_KB = 256 * 1024;
 
@@ -107,6 +107,7 @@ const LARGE = {
   students: 200,
   problems: 30,
   mandatoryProblems: 20,
+  testcasesPerProblem: 10,
   submissionsPerProblem: 10,
   sections: 4,
 } as const;
@@ -705,7 +706,7 @@ async function createSubmissions(
   members: readonly SeedMember[],
 ): Promise<void> {
   const testcases = await tx.orm.public.Testcase.where({ problemId })
-    .select('id', 'weight', 'outputDigest')
+    .select('id', 'outputDigest')
     .orderBy((testcase) => testcase.position.asc())
     .all();
   const sources = await storeSources(tx, language, problem);
@@ -761,23 +762,18 @@ async function createSubmission(
   tx: Transaction,
   ids: Pick<ModelRow<'Submission'>, 'userId' | 'problemId' | 'sourceDigest'>,
   submission: SeedSubmission,
-  testcases: readonly Pick<
-    ModelRow<'Testcase'>,
-    'id' | 'weight' | 'outputDigest'
-  >[],
+  testcases: readonly Pick<ModelRow<'Testcase'>, 'id' | 'outputDigest'>[],
 ): Promise<void> {
-  const isDone = submission.status === SubmissionStatus.DONE;
   const { id: submissionId } = await tx.orm.public.Submission.select(
     'id',
   ).create({
     ...ids,
     status: submission.status,
-    rawScore: isDone ? calculateRawScore(submission.passed, testcases) : null,
     compilerMessage: submission.compilerMessage ?? null,
     testsVersion: submission.status === SubmissionStatus.JUDGE_ERROR ? null : 1,
     createdAt: new Date(NOW_MS - submission.hoursAgo * HOUR_MS),
   });
-  if (!isDone) return;
+  if (submission.status !== SubmissionStatus.DONE) return;
   for (const [index, testcase] of testcases.entries()) {
     const verdict =
       index < submission.passed ? Verdict.ACCEPTED : submission.failVerdict;
@@ -797,23 +793,10 @@ async function createSubmission(
   }
 }
 
-/** Raw score when the first `passed` test cases pass: maxScore × passed weight ÷ total weight. */
-function calculateRawScore(
-  passed: number,
-  testcases: readonly Pick<ModelRow<'Testcase'>, 'weight'>[],
-): number {
-  const total = testcases.reduce((sum, { weight }) => sum + weight, 0);
-  const passedWeight = testcases
-    .slice(0, passed)
-    .reduce((sum, { weight }) => sum + weight, 0);
-  return (MAX_SCORE * passedWeight) / total;
-}
-
 /**
  * The large Classroom for the grade queries' speed check (ADR 0008), written in bulk with SQL: LARGE.students
  * Students over LARGE.sections Sections, LARGE.problems Problems assigned to every Section, and
- * LARGE.submissionsPerProblem judged Submissions per Student and Problem. Its Submissions have no Results: scores read
- * only `rawScore` and `createdAt`.
+ * LARGE.submissionsPerProblem judged Submissions per Student and Problem, with their Results.
  */
 async function seedLargeClassroom(
   tx: Transaction,
@@ -838,6 +821,7 @@ async function seedLargeClassroom(
   await createLargeStudents(tx, classroomId);
   await createLargeProblems(tx, classroomId, input, output);
   await createLargeSubmissions(tx, classroomId, source);
+  await createLargeResults(tx, classroomId);
   console.log(
     `  Large Classroom ${classroomId}: ${LARGE.students} Students × ${LARGE.problems} Problems × ` +
       `${LARGE.submissionsPerProblem} Submissions`,
@@ -872,9 +856,9 @@ async function createLargeStudents(
 }
 
 /**
- * LARGE.problems Problems with one Sample test case each, assigned to every Section: the first LARGE.mandatoryProblems
- * Mandatory, the rest Optional. Late times run from 15 days ago to 14 days ahead in an order unlike `position`; every
- * other Problem allows late Submissions at 20%.
+ * LARGE.problems Problems assigned to every Section: the first LARGE.mandatoryProblems Mandatory, the rest Optional. Each
+ * has LARGE.testcasesPerProblem test cases, the first a Sample, each weighing as much as its position. Late times run
+ * from 15 days ago to 14 days ahead in an order unlike `position`; every other Problem allows late Submissions at 20%.
  */
 async function createLargeProblems(
   tx: Transaction,
@@ -892,8 +876,10 @@ async function createLargeProblems(
   );
   await tx.execute(
     tx.raw
-      .sql`INSERT INTO "Testcase" ("problemId", position, visibility, "inputDigest", "outputDigest", "updatedAt")
-      SELECT id, 1, 'SAMPLE', ${inputDigest}, ${outputDigest}, now() FROM "Problem" WHERE "classroomId" = ${classroomId}`
+      .sql`INSERT INTO "Testcase" ("problemId", position, visibility, weight, "inputDigest", "outputDigest", "updatedAt")
+      SELECT p.id, n, CASE WHEN n = 1 THEN 'SAMPLE' ELSE 'HIDDEN' END, n, ${inputDigest}, ${outputDigest}, now()
+      FROM "Problem" p CROSS JOIN generate_series(1, ${LARGE.testcasesPerProblem}) n
+      WHERE p."classroomId" = ${classroomId}`
       .affectedCount()
       .build(),
   );
@@ -916,7 +902,7 @@ async function createLargeProblems(
 
 /**
  * LARGE.submissionsPerProblem Submissions per Student and Problem over the last 40 days, so some are late: every
- * seventh a Compile error, the rest Done with a score from 0 to 100.
+ * seventh a Compile error, the rest Done.
  */
 async function createLargeSubmissions(
   tx: Transaction,
@@ -925,11 +911,10 @@ async function createLargeSubmissions(
 ): Promise<void> {
   await tx.execute(
     tx.raw
-      .sql`INSERT INTO "Submission" ("userId", "problemId", "sourceDigest", status, "rawScore", "testsVersion",
-        "createdAt", "updatedAt")
+      .sql`INSERT INTO "Submission" ("userId", "problemId", "sourceDigest", status, "testsVersion", "createdAt",
+        "updatedAt")
       SELECT e."userId", p.id, ${sourceDigest},
         CASE WHEN k % 7 = 0 THEN 'COMPILE_ERROR' ELSE 'DONE' END,
-        CASE WHEN k % 7 = 0 THEN NULL ELSE (e."userId" * 7 + p.id * 13 + k * 29) % 101 END,
         1,
         now() - ((e."userId" + p.id * 11 + k * 37) % (40 * 24)) * interval '1 hour',
         now()
@@ -937,6 +922,30 @@ async function createLargeSubmissions(
       JOIN "Problem" p ON p."classroomId" = e."classroomId"
       CROSS JOIN generate_series(1, ${LARGE.submissionsPerProblem}) k
       WHERE e."classroomId" = ${classroomId}`
+      .affectedCount()
+      .build(),
+  );
+}
+
+/**
+ * A Result on every test case of each Done Submission of the large Classroom, without the program's output. A
+ * Submission passes its first 0 to LARGE.testcasesPerProblem test cases, so scores run from 0 to 100.
+ */
+async function createLargeResults(
+  tx: Transaction,
+  classroomId: ClassroomId,
+): Promise<void> {
+  await tx.execute(
+    tx.raw
+      .sql`INSERT INTO "Result" ("submissionId", "testcaseId", verdict, "timeMs", "memoryKb", "updatedAt")
+      SELECT s.id, t.id,
+        CASE WHEN t.position <= (s."userId" * 7 + s."problemId" * 13 + s.id * 29) % (${LARGE.testcasesPerProblem} + 1)
+          THEN 'ACCEPTED' ELSE 'WRONG_ANSWER' END,
+        4, 3200, now()
+      FROM "Submission" s
+      JOIN "Problem" p ON p.id = s."problemId"
+      JOIN "Testcase" t ON t."problemId" = p.id
+      WHERE p."classroomId" = ${classroomId} AND s.status = 'DONE'`
       .affectedCount()
       .build(),
   );

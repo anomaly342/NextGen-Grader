@@ -236,7 +236,6 @@ model Submission {
   sourceDigest    String(storage: varchar) // the uploaded file
   source          FsObject         @relation(fields: [sourceDigest], references: [digest], onDelete: Restrict)
   status         SubmissionStatus @default(QUEUED)
-  rawScore        Float? // maxScore × passed weight ÷ total weight, before any late penalty; null unless DONE
   compilerMessage String? // cut short
   testsVersion    Int? // the Problem's testsVersion when judged; null until then
   results         Result[]

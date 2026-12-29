@@ -12,14 +12,16 @@ import {
 } from '@repo/prisma';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClockService } from '@/clock/clock.service';
+import { getPoints } from '@/common/utils/get-points.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { GradesDto } from './dto';
 import type { LateRules, ScoredAssignment } from './interfaces';
 
 /**
  * A Student's scores, and what they add up to under the Classroom's grading
- * mode. The one place Best score, late, Solved and Tried are worked out
- * (ADR 0008): from Submissions, under the Section's assignment as it is now.
+ * mode. The one place scores, late, Solved and Tried are worked out (ADR 0008):
+ * from Submissions and their Results, under the test cases' weights and the
+ * Section's assignment as they are now.
  */
 @Injectable()
 export class GradesService {
@@ -113,9 +115,10 @@ export class GradesService {
       .include('problem', (problem) =>
         problem
           .select('title', 'maxScore')
+          .include('testcases', (testcases) => testcases.select('id', 'weight'))
           .include('submissions', (submissions) =>
             submissions
-              .select('createdAt', 'rawScore')
+              .select('createdAt')
               .where((submission, { fns }) =>
                 fns.and(
                   submission.userId.eq(userId),
@@ -124,12 +127,7 @@ export class GradesService {
                 ),
               )
               .include('results', (results) =>
-                results.combine({
-                  total: results.count(),
-                  notAccepted: results
-                    .where((result) => result.verdict.neq(Verdict.ACCEPTED))
-                    .count(),
-                }),
+                results.select('testcaseId', 'verdict'),
               ),
           ),
       )
@@ -142,9 +140,14 @@ export class GradesService {
     return assignments.map((assignment) => {
       // A required foreign key; the ORM types every N:1 include as nullable.
       const problem = assignment.problem!;
-      const tryOutcomes = problem.submissions.map((submission) =>
-        this.getTryOutcome(assignment, submission),
-      );
+      const tryOutcomes = problem.submissions.map(({ createdAt, results }) => {
+        const rawScore = this.getRawScore(
+          problem.maxScore,
+          problem.testcases,
+          results,
+        );
+        return this.getTryOutcome(assignment, createdAt, rawScore, results);
+      });
       const isSolved = tryOutcomes.some((tryOutcome) => tryOutcome.isPassed);
       const bestScore =
         tryOutcomes.length === 0
@@ -189,11 +192,35 @@ export class GradesService {
     return { mandatoryScore, mandatoryMaxScore, optionalScore };
   }
 
+  /**
+   * A judged Submission's score before the late rules: the current weights of
+   * the test cases it passed, over all the Problem's. A test case without a
+   * Result (added after judging) counts as not passed.
+   */
+  getRawScore(
+    maxScore: ModelRow<'Problem'>['maxScore'],
+    testcases: readonly Pick<ModelRow<'Testcase'>, 'id' | 'weight'>[],
+    results: readonly Pick<ModelRow<'Result'>, 'testcaseId' | 'verdict'>[],
+  ): number {
+    const passedTestcaseIds = new Set(
+      results
+        .filter(({ verdict }) => verdict === Verdict.ACCEPTED)
+        .map(({ testcaseId }) => testcaseId),
+    );
+    let passedWeight = 0;
+    let totalWeight = 0;
+    for (const { id, weight } of testcases) {
+      totalWeight += weight;
+      if (passedTestcaseIds.has(id)) passedWeight += weight;
+    }
+    return getPoints(maxScore, passedWeight, totalWeight);
+  }
+
   /** A Submission's score under the assignment's late rules as they are now (null while it has no raw score), and whether it was late. */
   scoreSubmission(
     assignment: LateRules,
     sentAt: Date,
-    rawScore: ModelRow<'Submission'>['rawScore'],
+    rawScore: number | null,
   ): { score: number | null; isLate: boolean } {
     return {
       score:
@@ -242,23 +269,23 @@ export class GradesService {
    */
   private getTryOutcome(
     assignment: LateRules,
-    submission: Pick<ModelRow<'Submission'>, 'createdAt' | 'rawScore'> & {
-      results: { total: number; notAccepted: number };
-    },
+    sentAt: Date,
+    rawScore: number,
+    results: readonly Pick<ModelRow<'Result'>, 'verdict'>[],
   ): {
     score: number;
     isLate: boolean;
     isLateWhileClosed: boolean;
     isPassed: boolean;
   } {
-    const { createdAt, rawScore, results } = submission;
-    const isLate = this.isLate(assignment.lateAfter, createdAt);
+    const isLate = this.isLate(assignment.lateAfter, sentAt);
     return {
-      // A DONE Submission always has its raw score.
-      score: this.applyLateRules(assignment, createdAt, rawScore ?? 0),
+      score: this.applyLateRules(assignment, sentAt, rawScore),
       isLate,
       isLateWhileClosed: isLate && !assignment.allowLateSubmissions,
-      isPassed: results.total > 0 && results.notAccepted === 0,
+      isPassed:
+        results.length > 0 &&
+        results.every(({ verdict }) => verdict === Verdict.ACCEPTED),
     };
   }
 

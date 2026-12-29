@@ -79,7 +79,6 @@ describe('Judge queue (e2e)', () => {
     const inputId = await createSubmission(e2e, studentId, problemId, {
       createdAt: e2e.clock.now(),
       status: SubmissionStatus.JUDGING,
-      rawScore: null,
       verdicts: [Verdict.WRONG_ANSWER],
     });
     await expectErrorCode(
@@ -139,7 +138,6 @@ describe('Judge queue (e2e)', () => {
     const inputId = await createSubmission(e2e, studentId, problemId, {
       createdAt: e2e.clock.now(),
       status: SubmissionStatus.QUEUED,
-      rawScore: null,
     });
     await postgresClient.query('ALTER TABLE "Testcase" RENAME TO "Unreadable"');
     try {
@@ -211,7 +209,6 @@ describe('Judge queue (e2e)', () => {
     const { student, studentId, problemId } = await setUpProblem(e2e);
     const inputId = await createSubmission(e2e, studentId, problemId, {
       createdAt: e2e.clock.now(),
-      rawScore: 25,
       verdicts: [Verdict.ACCEPTED, Verdict.WRONG_ANSWER, Verdict.RUNTIME_ERROR],
     });
     const expectedSubmission = await getSubmission(student, inputId);
@@ -234,10 +231,23 @@ describe('Judge queue (e2e)', () => {
     }
     expect(actualSubmission.status).toBe('COMPILING');
     // When another API instance finishes it with 25 points
-    await e2e.app
-      .get(PrismaService)
-      .Submission.where({ id: inputId })
-      .update({ status: SubmissionStatus.DONE, rawScore: 25 });
+    const { Testcase, Result, Submission } = e2e.app.get(PrismaService);
+    const inputTestcase = await Testcase.where({
+      problemId,
+      position: 1,
+    })
+      .select('id')
+      .first();
+    await Result.create({
+      submissionId: inputId,
+      testcaseId: inputTestcase!.id,
+      verdict: Verdict.ACCEPTED,
+      timeMs: 10,
+      memoryKb: 1024,
+    });
+    await Submission.where({ id: inputId }).update({
+      status: SubmissionStatus.DONE,
+    });
     const expectedSubmission = await getSubmission(student, inputId);
     await waitForIdleQueue(queue);
     // Then the job changes neither its score nor its Results

@@ -38,16 +38,14 @@ export class TestcasesService {
       .orderBy((testcase) => testcase.position.asc())
       .all();
     const totalWeight = testcases.reduce((sum, { weight }) => sum + weight, 0);
-    return testcases.map(
-      ({ weight, inputDigest, outputDigest, ...testcase }) => ({
-        ...testcase,
-        points: getPoints(maxScore, weight, totalWeight),
-        files:
-          testcase.visibility === TestcaseVisibility.SAMPLE
-            ? { inputDigest, outputDigest }
-            : null,
-      }),
-    );
+    return testcases.map(({ inputDigest, outputDigest, ...testcase }) => ({
+      ...testcase,
+      points: getPoints(maxScore, testcase.weight, totalWeight),
+      files:
+        testcase.visibility === TestcaseVisibility.SAMPLE
+          ? { inputDigest, outputDigest }
+          : null,
+    }));
   }
 
   /**

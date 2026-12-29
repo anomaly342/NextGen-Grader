@@ -186,7 +186,7 @@ export class ProblemsService {
       maxScore,
     );
     return Promise.all(
-      testcases.map(async ({ id: _id, files, ...testcase }) => ({
+      testcases.map(async ({ id: _id, weight: _, files, ...testcase }) => ({
         ...testcase,
         input: files ? await this.readText(files.inputDigest) : null,
         output: files ? await this.readText(files.outputDigest) : null,

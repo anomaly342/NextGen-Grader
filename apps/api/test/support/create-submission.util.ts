@@ -5,8 +5,7 @@ import { storeText } from './store-text.util';
 
 /**
  * A Submission written as the judge leaves it: `verdicts` are the test cases'
- * Results in order (none by default), `rawScore` the score before late rules.
- * Returns its id.
+ * Results in order (none by default). Returns its id.
  */
 export async function createSubmission(
   e2e: E2eApp,
@@ -15,12 +14,10 @@ export async function createSubmission(
   {
     createdAt,
     status = SubmissionStatus.DONE,
-    rawScore,
     verdicts = [],
   }: {
     createdAt: Date;
     status?: SubmissionStatus;
-    rawScore: number | null;
     verdicts?: readonly Verdict[];
   },
 ): Promise<ModelRow<'Submission'>['id']> {
@@ -30,7 +27,6 @@ export async function createSubmission(
     problemId,
     sourceDigest: await storeText(e2e, `// ${createdAt.toISOString()}\n`),
     status,
-    rawScore,
     createdAt,
   });
   const testcases = await prismaService.Testcase.where({ problemId })

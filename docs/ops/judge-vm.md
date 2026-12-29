@@ -283,8 +283,8 @@ Submission, and later when nothing changes for 3 minutes.
 - **first result**: from queuing to the first test case's verdict, when the Student sees that judging works.
 - **done**: from queuing to the final score. The **worst** is what the last Student in the queue waits.
 - **median / worst** cover the Submissions that got that far. Times are accurate to about 0.2 s.
-- **outcome**: accepted files must end `DONE 100`, the others `DONE 0`. A `JUDGE_ERROR` or `COMPILE_ERROR` means the VM
-  is at fault (section 5): fix it before trusting any time.
+- **outcome**: the test cases passed out of all: accepted files must end `DONE` with every one passed, the others
+  with 0. A `JUDGE_ERROR` or `COMPILE_ERROR` means the VM is at fault (section 5): fix it before trusting any time.
 
 ### When to raise the batch size
 

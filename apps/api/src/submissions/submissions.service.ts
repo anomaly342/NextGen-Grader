@@ -7,7 +7,7 @@ import {
 } from '@repo/lib/classroom/source-file';
 import { SUBMIT_STATUS } from '@repo/lib/classroom/submit-status';
 import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
-import { db, Language, type ModelRow } from '@repo/prisma';
+import { db, Language, SubmissionStatus, type ModelRow } from '@repo/prisma';
 import {
   ConflictException,
   Injectable,
@@ -24,7 +24,9 @@ import { JudgeService } from '@/judge/judge.service';
 import { WorkersService } from '@/judge/workers/workers.service';
 import { FsObjectsService } from '@/prisma/fs-objects.service';
 import { PrismaService } from '@/prisma/prisma.service';
+import type { StudentAssignment } from '@/problems/interfaces';
 import { ProblemsService } from '@/problems/problems.service';
+import type { StudentTestcase } from '@/testcases/interfaces';
 import { MAX_SHOWN_TEXT_BYTES } from '@/testcases/testcases.constants';
 import { TestcasesService } from '@/testcases/testcases.service';
 import type {
@@ -64,25 +66,32 @@ export class SubmissionsService {
       userId,
       problemId,
     );
-    const submissions = await this.prismaService.Submission.where({
-      userId,
-      problemId,
-    })
-      .select('id', 'status', 'createdAt', 'rawScore')
-      .orderBy([
-        (submission) => submission.createdAt.desc(),
-        (submission) => submission.id.desc(),
-      ])
-      .limit(limit)
-      .all();
-    return submissions.map(({ rawScore, ...submission }) => ({
-      ...submission,
-      ...this.gradesService.scoreSubmission(
-        assignment,
-        submission.createdAt,
-        rawScore,
+    const [testcases, submissions] = await Promise.all([
+      this.testcasesService.findTestcases(
+        problemId,
+        assignment.problem.maxScore,
       ),
-    }));
+      this.prismaService.Submission.where({ userId, problemId })
+        .select('id', 'status', 'createdAt')
+        .include('results', (results) =>
+          results.select('testcaseId', 'verdict'),
+        )
+        .orderBy([
+          (submission) => submission.createdAt.desc(),
+          (submission) => submission.id.desc(),
+        ])
+        .limit(limit)
+        .all(),
+    ]);
+    return submissions.map(({ results, ...submission }) => {
+      const { rawScore: _, ...score } = this.scoreSubmission(
+        assignment,
+        testcases,
+        submission,
+        results,
+      );
+      return { ...submission, ...score };
+    });
   }
 
   /** Stores the uploaded source file as a QUEUED Submission, queues it for judging and returns its id. */
@@ -163,18 +172,16 @@ export class SubmissionsService {
     const { id, title, maxScore, timeLimitMs, memoryLimitMb } =
       assignment.problem;
     const { closedAt: _, ...classroom } = assignment.classroom;
-    const testcases = await this.findTestcases(
-      submissionId,
-      problemId,
-      maxScore,
-    );
+    const [testcases, results] = await Promise.all([
+      this.testcasesService.findTestcases(problemId, maxScore),
+      this.prismaService.Result.where({ submissionId })
+        .select('testcaseId', 'verdict', 'timeMs', 'memoryKb', 'outputDigest')
+        .all(),
+    ]);
+    const testcaseItems = await this.buildTestcaseItems(testcases, results);
     return {
       ...fields,
-      ...this.gradesService.scoreSubmission(
-        assignment,
-        submission.createdAt,
-        submission.rawScore,
-      ),
+      ...this.scoreSubmission(assignment, testcases, submission, results),
       hasHealthyWorker: this.workersService.hasHealthyWorker(),
       problem: {
         id,
@@ -186,7 +193,7 @@ export class SubmissionsService {
         latePenaltyPct: assignment.latePenaltyPct,
       },
       classroom: { ...classroom, sectionNumber: assignment.section.number },
-      testcases,
+      testcases: testcaseItems,
     };
   }
 
@@ -245,7 +252,6 @@ export class SubmissionsService {
         'id',
         'status',
         'createdAt',
-        'rawScore',
         'compilerMessage',
         'problemId',
         'sourceDigest',
@@ -266,23 +272,40 @@ export class SubmissionsService {
     };
   }
 
-  /** Every test case in order with the Submission's Result on it; only a Sample one carries its files' text. */
-  private async findTestcases(
-    submissionId: ModelRow<'Submission'>['id'],
-    problemId: ModelRow<'Problem'>['id'],
-    maxScore: ModelRow<'Problem'>['maxScore'],
+  /** The Submission's scores before and after the late rules, null unless `DONE`, and whether it was late. */
+  private scoreSubmission(
+    assignment: StudentAssignment,
+    testcases: readonly StudentTestcase[],
+    { status, createdAt }: Pick<ModelRow<'Submission'>, 'status' | 'createdAt'>,
+    results: readonly Pick<ModelRow<'Result'>, 'testcaseId' | 'verdict'>[],
+  ): Pick<SubmissionDto, 'rawScore' | 'score' | 'isLate'> {
+    const rawScore =
+      status === SubmissionStatus.DONE
+        ? this.gradesService.getRawScore(
+            assignment.problem.maxScore,
+            testcases,
+            results,
+          )
+        : null;
+    return {
+      rawScore,
+      ...this.gradesService.scoreSubmission(assignment, createdAt, rawScore),
+    };
+  }
+
+  /** Each of `testcases` with the Submission's Result on it; only a Sample one carries its files' text. */
+  private async buildTestcaseItems(
+    testcases: readonly StudentTestcase[],
+    results: readonly Pick<
+      ModelRow<'Result'>,
+      'testcaseId' | 'verdict' | 'timeMs' | 'memoryKb' | 'outputDigest'
+    >[],
   ): Promise<SubmissionTestcaseDto[]> {
-    const [testcases, results] = await Promise.all([
-      this.testcasesService.findTestcases(problemId, maxScore),
-      this.prismaService.Result.where({ submissionId })
-        .select('testcaseId', 'verdict', 'timeMs', 'memoryKb', 'outputDigest')
-        .all(),
-    ]);
     const resultByTestcaseId = new Map(
       results.map((result) => [result.testcaseId, result]),
     );
     return Promise.all(
-      testcases.map(async ({ id, files, ...testcase }) => {
+      testcases.map(async ({ id, weight: _, files, ...testcase }) => {
         let item: SubmissionTestcaseDto = {
           ...testcase,
           input: null,

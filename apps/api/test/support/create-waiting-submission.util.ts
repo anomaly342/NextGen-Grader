@@ -18,6 +18,5 @@ export async function createWaitingSubmission(
   return createSubmission(e2e, user.id, problemId, {
     createdAt: e2e.clock.now(),
     status: SubmissionStatus.QUEUED,
-    rawScore: null,
   });
 }

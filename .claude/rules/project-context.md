@@ -48,8 +48,9 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
 - **Submission**: a lab Submission belongs to the user and the problem (not to an Enrollment or a SectionProblem); an
   exam Submission belongs to an examinee. **Result** is one row per testcase, with the program's output even when
   Hidden: whatever shows a Student a test case or a Result gets it from `TestcasesService`, which hides that.
-- Best score, Tries and Solved are computed from Submissions (raw score + time) at read time, never stored, because they
-  follow the Student's current Section and its late settings. Elo state (e.g. `cooldownSince`) is the Elo spec's.
+- Every score, Tries and Solved are computed from Submissions (Results + time) at read time by `GradesService`, never
+  stored, because they follow the test cases' current weights and the Student's current Section and its late settings
+  (ADR 0008). Elo state (e.g. `cooldownSince`) is the Elo spec's.
 - **StudentSkill**: Elo `rating` per user, classroom and tag, with `ratedCount`.
 - **Exam / Examinee**: an examinee is a separate exam account (`username`, `passwordHash`) tied to a real `User`.
 - **ChatThread**: lab thread = one per user per classroom; exam thread = exactly one per examinee.

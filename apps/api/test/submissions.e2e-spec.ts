@@ -89,7 +89,7 @@ describe('Submissions (e2e)', () => {
       const inputId = await createSubmission(
         studentId,
         problemId,
-        { status: SubmissionStatus.DONE, rawScore: 75 },
+        { status: SubmissionStatus.DONE },
         [Verdict.ACCEPTED, Verdict.WRONG_ANSWER, Verdict.ACCEPTED],
       );
       // When I open it
@@ -186,7 +186,7 @@ describe('Submissions (e2e)', () => {
       const inputId = await createSubmission(
         studentId,
         problemId,
-        { status: SubmissionStatus.DONE, rawScore: 0 },
+        { status: SubmissionStatus.DONE },
         [Verdict.WRONG_ANSWER],
         inputText,
       );
@@ -207,7 +207,7 @@ describe('Submissions (e2e)', () => {
       const inputId = await createSubmission(
         studentId,
         problemId,
-        { status: SubmissionStatus.DONE, rawScore: 25 },
+        { status: SubmissionStatus.DONE },
         [Verdict.ACCEPTED],
       );
       await prismaService.Testcase.where({ problemId, position: 1 }).update({
@@ -231,10 +231,12 @@ describe('Submissions (e2e)', () => {
         allowLateSubmissions: true,
         latePenaltyPct: 20,
       });
-      const inputId = await createSubmission(studentId, problemId, {
-        status: SubmissionStatus.DONE,
-        rawScore: 100,
-      });
+      const inputId = await createSubmission(
+        studentId,
+        problemId,
+        { status: SubmissionStatus.DONE },
+        [Verdict.ACCEPTED, Verdict.ACCEPTED, Verdict.ACCEPTED],
+      );
       // When I open it
       const { body: actualBody } = (await student
         .get(`/api/submissions/${inputId}`)
