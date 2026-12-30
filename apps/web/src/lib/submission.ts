@@ -17,7 +17,8 @@ export async function getSubmission(submissionId: string): Promise<{
 }> {
   const id = parsePathId(submissionId);
   if (id === null) notFound();
-  const client = new ServerClient((await headers()).get('cookie'));
+  const cookie = (await headers()).get('cookie');
+  const client = new ServerClient(cookie);
   const [submission, source] = await Promise.all([
     fetchSubmission(id),
     client.getSubmissionSource(id),

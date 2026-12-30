@@ -953,11 +953,10 @@ describe('Classrooms (e2e)', () => {
         'other.t@kmutnb.ac.th',
         inputId,
       );
+      const inputColleagueId = await getUserId(inputColleague);
       // When they remove themselves
       await inputColleague
-        .delete(
-          `/api/classrooms/${inputId}/teachers/${await getUserId(inputColleague)}`,
-        )
+        .delete(`/api/classrooms/${inputId}/teachers/${inputColleagueId}`)
         .expect(204);
       // Then they no longer see the Classroom
       await expectErrorCode(
@@ -981,11 +980,12 @@ describe('Classrooms (e2e)', () => {
         'third.t@kmutnb.ac.th',
         inputId,
       );
+      const inputThirdId = await getUserId(inputThird);
       // When the second removes the third
       // Then it is refused and the third still sees the Classroom
       await expectErrorCode(
         inputColleague.delete(
-          `/api/classrooms/${inputId}/teachers/${await getUserId(inputThird)}`,
+          `/api/classrooms/${inputId}/teachers/${inputThirdId}`,
         ),
         403,
         'FORBIDDEN',

@@ -45,6 +45,19 @@ const POWERSHELL_QUOTED_PATTERN = /`[\s\S]|"(?:`[\s\S]|[^"`])*"|'[^']*'/g;
 const GIT_COMMAND_PATTERN =
   /(?:^|[\n;&|({])\s*git(?:\.exe)?((?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*)\s+([\w-]+)([^\n;&|)]*)/gi;
 
+/** `-f`, `-qf` or `--force` in a git command's arguments. */
+const FORCE_FLAG_PATTERN = /\s(?:-\w*f|--force)\b/;
+
+/** Whether `git checkout <args>` names a file after a commit (`HEAD a.ts`). Creating a branch takes two names as well. */
+function isCheckingOutPath(args) {
+  if (/\s(?:-[bBt]|--orphan|--track)\b/.test(args)) return false;
+  const names = args
+    .replace(/\d*[<>]+\s*\S*/g, '')
+    .split(/\s+/)
+    .filter((word) => word !== '' && !word.startsWith('-'));
+  return names.length > 1;
+}
+
 /** Whether `git <subcommand> <args>` rewrites the index or discards changes. */
 function isIndexRewrite(subcommand, args) {
   switch (subcommand.toLowerCase()) {
@@ -53,8 +66,22 @@ function isIndexRewrite(subcommand, args) {
       return true;
     case 'add':
       return /(?:^|\s)(?:-N\b|--intent-to-add\b|-\w*N)/.test(args);
+    case 'rm':
+      return true;
     case 'checkout':
-      return /(?:^|\s)(?:--|\.)(?:\s|$)/.test(args);
+      return (
+        /(?:^|\s)(?:--|\.)(?:\s|$)/.test(args) ||
+        FORCE_FLAG_PATTERN.test(args) ||
+        isCheckingOutPath(args)
+      );
+    case 'switch':
+      return (
+        FORCE_FLAG_PATTERN.test(args) || /\s--discard-changes\b/.test(args)
+      );
+    case 'stash':
+      return !/^\s+(?:list|show)\b/.test(args);
+    case 'clean':
+      return !/\s(?:-\w*n\w*|--dry-run)\b/.test(args);
     default:
       return false;
   }
@@ -179,7 +206,8 @@ if (isChangingDirectory(command, toolName === 'PowerShell')) {
 if (isRewritingGitIndex(command, toolName === 'PowerShell')) {
   block(
     "The index and working tree hold the user's staged and unstaged work: leave them as they are. " +
-      'To see every change, read `git diff HEAD` and list new files with `git ls-files --others --exclude-standard`.',
+      'To see every change, read `git diff HEAD` and list new files with `git ls-files --others --exclude-standard`. ' +
+      'Delete a file with plain `rm`.',
   );
 }
 const writeCheckedCommand = blankQuotedSeparators(

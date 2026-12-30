@@ -23,7 +23,8 @@ export async function getStudentProblem(
 }> {
   const id = parsePathId(problemId);
   if (id === null) notFound();
-  const client = new ServerClient((await headers()).get('cookie'));
+  const cookie = (await headers()).get('cookie');
+  const client = new ServerClient(cookie);
   const [problem, submissions] = await Promise.all([
     fetchProblem(id),
     client.getSubmissions(id, submissionLimit),

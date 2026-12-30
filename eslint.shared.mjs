@@ -100,11 +100,17 @@ export const DOUBLE_ARROW = {
     'Give the outer function a body with an explicit return: () => { return () => { … }; }.',
 };
 
-/** `f(await g())` or `f({ id: await g() })`. `expect(await g())` is fine. */
+/** A call that takes arguments, `new` included. `expect(await g())` is fine. */
+const ARGUMENT_TAKER =
+  ":matches(CallExpression:not([callee.name='expect']), NewExpression)";
+
+/** `f(await g())`, `f({ id: await g() })`, `` f(`/${await g()}`) `` or `f((await g()).get('id'))`. */
 export const NESTED_AWAIT = {
   selector: [
-    "CallExpression:not([callee.name='expect']) > AwaitExpression.arguments",
-    "CallExpression:not([callee.name='expect']) > ObjectExpression.arguments > Property > AwaitExpression.value",
+    `${ARGUMENT_TAKER} > AwaitExpression.arguments`,
+    `${ARGUMENT_TAKER} > ObjectExpression.arguments > Property > AwaitExpression.value`,
+    `${ARGUMENT_TAKER} > TemplateLiteral.arguments > AwaitExpression`,
+    `${ARGUMENT_TAKER} > CallExpression.arguments > MemberExpression.callee > AwaitExpression.object`,
   ].join(', '),
   message:
     'Give the awaited value its own const first: const id = await g(); f(id).',
