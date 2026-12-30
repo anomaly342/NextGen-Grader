@@ -20,7 +20,8 @@ Dolos plagiarism checks (exams only), and LLM problem drafting.
 - During iteration, run scoped checks (e.g. `bunx turbo check-types lint --filter=web`); run `bun run verify` (types,
   lint, tests, and formatting) once before finishing. `verify` has no e2e: after an `apps/api` change also run
   `bun run --cwd apps/api test:e2e:parallel` (needs Docker; every spec in about a minute). While iterating, name the
-  specs to run only those: `… test:e2e:parallel grades problems`
+  specs to run only those: `… test:e2e:parallel grades problems`. For one test, with the containers already up (any
+  parallel run starts them): `bun run --cwd apps/api test:e2e:run enrollments -t "part of its name"`
 
 ## Hard constraints
 

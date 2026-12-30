@@ -54,7 +54,8 @@ in `.claude/rules/` and the linters, so they're not repeated here.
 - An object a function computes (a form validator's result, a mapper's output) reads at a glance. A short ternary for a
   key is fine. When a key's condition takes a second read, build the object with `if`s and one final `return`, and leave
   a key out instead of setting it to `undefined`.
-- Every local name earns its place. A query or value used once to build the next one goes inline. Destructure the fields
+- Every local name earns its place. A query or value used once to build the next one goes inline, except an awaited one:
+  that gets its own `const` before the call that takes it _(checked, `expect(await …)` aside)_. Destructure the fields
   you use (`const { sort, order } = option`) and keep their names; when they clash with another binding, remove the
   binding that is not needed rather than aliasing (`sort: chosenSort`).
 - Complete words, not abbreviations, except standard ones (`API`, `URL`, `i`, `j`, `err`, `ctx`, and `req`, `res`,

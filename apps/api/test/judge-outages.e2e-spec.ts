@@ -151,7 +151,8 @@ describe('Judge outages (e2e)', () => {
     });
     // And it ends with its score once another API has started and the cron job has run
     for (const mockWorker of fakeCmsWorkers) mockWorker.jobGroupAnswer = 'RUN';
-    await runCronJobs(await startJudge());
+    const inputNextJudge = await startJudge();
+    await runCronJobs(inputNextJudge);
     expect(await waitForJudged(student, inputId)).toMatchObject({
       status: 'DONE',
       score: 100,

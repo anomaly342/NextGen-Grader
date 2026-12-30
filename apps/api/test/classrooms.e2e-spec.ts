@@ -837,10 +837,11 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputTeacher = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
+      const inputTeacherId = await getUserId(inputTeacher);
       // When the owner adds them
       const actualResponse = await inputOwner
         .post(`/api/classrooms/${inputId}/teachers`)
-        .send({ userId: await getUserId(inputTeacher) })
+        .send({ userId: inputTeacherId })
         .expect(200);
       // Then the answer has no body and they can open the Classroom
       expect(actualResponse.text).toBe('');
@@ -899,12 +900,13 @@ describe('Classrooms (e2e)', () => {
       // Given a Classroom
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
+      const inputOwnerId = await getUserId(inputOwner);
       // When the owner adds themselves
       // Then it is refused
       await expectErrorCode(
         inputOwner
           .post(`/api/classrooms/${inputId}/teachers`)
-          .send({ userId: await getUserId(inputOwner) }),
+          .send({ userId: inputOwnerId }),
         409,
         'ALREADY_CLASSROOM_TEACHER',
       );
@@ -1071,10 +1073,12 @@ describe('Classrooms (e2e)', () => {
         'other.t@kmutnb.ac.th',
         inputId,
       );
+      const inputColleagueId = await getUserId(inputColleague);
+      const expectedCreatorId = await getUserId(inputOwner);
       // When the owner hands ownership to them
       await inputOwner
         .post(`/api/classrooms/${inputId}/owner`)
-        .send({ userId: await getUserId(inputColleague) })
+        .send({ userId: inputColleagueId })
         .expect(200);
       // Then the creator is still the first owner (no response shows it, so it is read through Prisma)
       const actualClassroom = await e2e.app
@@ -1082,9 +1086,7 @@ describe('Classrooms (e2e)', () => {
         .Classroom.where({ id: inputId })
         .select('createdById')
         .first();
-      expect(actualClassroom).toEqual({
-        createdById: await getUserId(inputOwner),
-      });
+      expect(actualClassroom).toEqual({ createdById: expectedCreatorId });
     });
 
     it('refuses a Teacher who is not a ClassroomTeacher, and the owner stays', async () => {
@@ -1092,21 +1094,21 @@ describe('Classrooms (e2e)', () => {
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputOwner);
       const inputOutsider = await signInTeacher(e2e, 'other.t@kmutnb.ac.th');
+      const inputOutsiderId = await getUserId(inputOutsider);
+      const expectedOwnerId = await getUserId(inputOwner);
       // When the owner hands ownership to them
       // Then it is refused
       await expectErrorCode(
         inputOwner
           .post(`/api/classrooms/${inputId}/owner`)
-          .send({ userId: await getUserId(inputOutsider) }),
+          .send({ userId: inputOutsiderId }),
         422,
         'NOT_A_CLASSROOM_TEACHER',
       );
       const { body: actualClassroom } = (await inputOwner
         .get(`/api/classrooms/${inputId}`)
         .expect(200)) as { body: unknown };
-      expect(actualClassroom).toMatchObject({
-        ownerId: await getUserId(inputOwner),
-      });
+      expect(actualClassroom).toMatchObject({ ownerId: expectedOwnerId });
     });
 
     it('handing over to a ClassroomTeacher who is leaving never leaves an outsider as the owner', async () => {

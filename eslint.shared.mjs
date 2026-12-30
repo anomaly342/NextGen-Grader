@@ -100,6 +100,16 @@ export const DOUBLE_ARROW = {
     'Give the outer function a body with an explicit return: () => { return () => { … }; }.',
 };
 
+/** `f(await g())` or `f({ id: await g() })`. `expect(await g())` is fine. */
+export const NESTED_AWAIT = {
+  selector: [
+    "CallExpression:not([callee.name='expect']) > AwaitExpression.arguments",
+    "CallExpression:not([callee.name='expect']) > ObjectExpression.arguments > Property > AwaitExpression.value",
+  ].join(', '),
+  message:
+    'Give the awaited value its own const first: const id = await g(); f(id).',
+};
+
 /** `{ code: 'SOME_CODE' }` in an error body the API throws. */
 export const ERROR_CODE_PROPERTY = {
   selector: `Property[key.name='code'][value.value=${CODE_LITERAL}]`,

@@ -45,9 +45,21 @@ const REFUSED = [
     'a script that gets the .ts path from a shell variable',
     `F=src/a.ts; node -e "require('fs').writeFileSync(process.argv[1], 'x')" "$F"`,
   ],
+  [
+    'a script file created by a heredoc, then run on a .ts path',
+    `cat > "$TEMP/fix.py" <<'E'\nimport sys\nopen(sys.argv[1], 'w').write('x')\nE\npython "$TEMP/fix.py" src/a.ts && bun run lint`,
+  ],
 ];
 
 const LET_THROUGH = [
+  [
+    'a script file created by a heredoc that only reads, then run on a .ts path',
+    "cat > count.py <<'E'\nimport sys\nprint(len(open(sys.argv[1]).read()))\nE\npython count.py src/a.ts",
+  ],
+  [
+    'a script file that writes, then a test run on a .ts path',
+    "cat > fix.py <<'E'\nopen('notes.md', 'w').write('x')\nE\npython fix.py; bun test src/a.test.ts",
+  ],
   ['grep with ; in its pattern', 'grep -n "a; b" src/x.ts | head'],
   ['sed reading a .ts file', 'sed -n 1,20p src/x.ts'],
   [

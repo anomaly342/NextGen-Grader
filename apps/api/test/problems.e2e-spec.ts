@@ -517,12 +517,16 @@ describe('Problems (e2e)', () => {
         statement: 'Print $a + b$.',
         maxScore: 80,
       });
+      const inputHiddenInputDigest = await storeText(e2e, '10 20\n');
+      const inputHiddenOutputDigest = await storeText(e2e, '30\n');
+      const inputSampleInputDigest = await storeText(e2e, '1 2\n');
+      const inputSampleOutputDigest = await storeText(e2e, '3\n');
       await prismaService.Testcase.create({
         problemId: inputProblem.id,
         position: 2,
         weight: 3,
-        inputDigest: await storeText(e2e, '10 20\n'),
-        outputDigest: await storeText(e2e, '30\n'),
+        inputDigest: inputHiddenInputDigest,
+        outputDigest: inputHiddenOutputDigest,
         timeLimitMs: 2000,
         memoryLimitMb: 512,
       });
@@ -530,8 +534,8 @@ describe('Problems (e2e)', () => {
         problemId: inputProblem.id,
         position: 1,
         visibility: TestcaseVisibility.SAMPLE,
-        inputDigest: await storeText(e2e, '1 2\n'),
-        outputDigest: await storeText(e2e, '3\n'),
+        inputDigest: inputSampleInputDigest,
+        outputDigest: inputSampleOutputDigest,
       });
       await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
         problemKind: ProblemKind.OPTIONAL,
@@ -1062,10 +1066,14 @@ describe('Problems (e2e)', () => {
           inputOtherClassroomId,
           'Not enrolled',
         );
+        const inputElsewhere = await createSection(
+          teacher,
+          inputOtherClassroomId,
+        );
         await assignProblem(
           e2e,
           inputOtherClassroomId,
-          await createSection(teacher, inputOtherClassroomId),
+          inputElsewhere,
           inputOtherClassroom.id,
         );
         // each with a statement PDF, so that its absence is never the reason for a 404

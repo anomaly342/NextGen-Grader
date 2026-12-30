@@ -238,8 +238,9 @@ export class AuthService {
     userId: number,
     password: string,
   ): Promise<void> {
+    const passwordHash = await this.hashingService.hash(password);
     await this.prismaService.User.where({ id: userId }).update({
-      passwordHash: await this.hashingService.hash(password),
+      passwordHash,
     });
   }
 

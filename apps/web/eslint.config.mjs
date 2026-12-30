@@ -5,6 +5,7 @@ import {
   DOUBLE_ARROW,
   ERROR_CODE_COMPARISON,
   NAMED_PROPS_TYPE,
+  NESTED_AWAIT,
   OWN_CSS_IMPORT,
   PRISMA_ENUM_LITERAL,
   REPO_PLUGIN,
@@ -39,6 +40,7 @@ const eslintConfig = defineConfig([
         ERROR_CODE_COMPARISON,
         PRISMA_ENUM_LITERAL,
         DOUBLE_ARROW,
+        NESTED_AWAIT,
       ],
       // eslint-config-next only warns.
       '@typescript-eslint/no-unused-vars': 'error',
@@ -102,6 +104,7 @@ const eslintConfig = defineConfig([
         PRISMA_ENUM_LITERAL,
         DOUBLE_ARROW,
         NAMED_PROPS_TYPE,
+        NESTED_AWAIT,
       ],
     },
   },

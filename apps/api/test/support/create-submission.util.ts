@@ -22,10 +22,11 @@ export async function createSubmission(
   },
 ): Promise<ModelRow<'Submission'>['id']> {
   const prismaService = e2e.app.get(PrismaService);
+  const sourceDigest = await storeText(e2e, `// ${createdAt.toISOString()}\n`);
   const submission = await prismaService.Submission.create({
     userId,
     problemId,
-    sourceDigest: await storeText(e2e, `// ${createdAt.toISOString()}\n`),
+    sourceDigest,
     status,
     createdAt,
   });

@@ -4,6 +4,7 @@ import tseslint from 'typescript-eslint';
 import {
   DOUBLE_ARROW,
   ERROR_CODE_COMPARISON,
+  NESTED_AWAIT,
   PRISMA_ENUM_LITERAL,
   REPO_PLUGIN,
 } from '../../eslint.shared.mjs';
@@ -34,6 +35,7 @@ export default tseslint.config(
         ERROR_CODE_COMPARISON,
         PRISMA_ENUM_LITERAL,
         DOUBLE_ARROW,
+        NESTED_AWAIT,
       ],
     },
   },

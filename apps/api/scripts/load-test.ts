@@ -268,7 +268,8 @@ async function createSubmissions(
   const digests = new Map<SourceKind, ModelRow<'FsObject'>['digest']>();
   for (const kind of SOURCE_KINDS) {
     const bytes = new TextEncoder().encode(SOURCES[language][kind]);
-    digests.set(kind, await fsObjectsService.store(bytes, `load test ${kind}`));
+    const digest = await fsObjectsService.store(bytes, `load test ${kind}`);
+    digests.set(kind, digest);
   }
   return db.transaction(async (tx) => {
     const submissions: TimedSubmission[] = [];

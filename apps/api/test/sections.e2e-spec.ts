@@ -127,12 +127,11 @@ describe('Sections (e2e)', () => {
     it('starts at 1 in every Classroom', async () => {
       // Given a Classroom with a Section
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
-      await createSection(inputTeacher, await createClassroom(inputTeacher));
+      const inputId = await createClassroom(inputTeacher);
+      const inputOtherId = await createClassroom(inputTeacher);
+      await createSection(inputTeacher, inputId);
       // When a Section is created in another Classroom
-      const actualSection = await createSection(
-        inputTeacher,
-        await createClassroom(inputTeacher),
-      );
+      const actualSection = await createSection(inputTeacher, inputOtherId);
       // Then it is Section 1 there
       expect(actualSection.number).toBe(1);
     });
@@ -154,14 +153,13 @@ describe('Sections (e2e)', () => {
     it('retries when the Join code is already used, even in another Classroom', async () => {
       // Given a Section in one Classroom, and a generator about to repeat its code
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputOtherId = await createClassroom(inputTeacher);
       queueJoinCodes('AAAAA');
-      await createSection(inputTeacher, await createClassroom(inputTeacher));
+      await createSection(inputTeacher, inputId);
       queueJoinCodes('AAAAA', 'BBBBB');
       // When a Section is created in another Classroom
-      const actualSection = await createSection(
-        inputTeacher,
-        await createClassroom(inputTeacher),
-      );
+      const actualSection = await createSection(inputTeacher, inputOtherId);
       // Then it gets the fresh code
       expect(actualSection).toMatchObject({ number: 1, joinCode: 'BBBBB' });
     });
@@ -233,7 +231,8 @@ describe('Sections (e2e)', () => {
         .send({ joiningOpen: false })
         .expect(200);
       // And another Classroom with a Section
-      await createSection(inputOwner, await createClassroom(inputOwner));
+      const inputOtherId = await createClassroom(inputOwner);
+      await createSection(inputOwner, inputOtherId);
       // When a ClassroomTeacher lists the Sections
       const actualResponse = await inputOwner
         .get(`/api/classrooms/${inputId}/sections`)
@@ -765,10 +764,10 @@ describe('Sections (e2e)', () => {
     // When the owner deletes the Classroom
     await inputTeacher.delete(`/api/classrooms/${inputId}`).expect(204);
     // Then another Classroom's Section can get that code
+    const inputOtherId = await createClassroom(inputTeacher);
     queueJoinCodes('AAAAA');
-    expect(
-      await createSection(inputTeacher, await createClassroom(inputTeacher)),
-    ).toMatchObject({ joinCode: 'AAAAA' });
+    const actualSection = await createSection(inputTeacher, inputOtherId);
+    expect(actualSection).toMatchObject({ joinCode: 'AAAAA' });
   });
 
   describe('every Section action', () => {

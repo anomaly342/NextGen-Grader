@@ -211,9 +211,8 @@ describe('Submission events (e2e)', () => {
     const expectedOwn = new Promise((resolve) =>
       otherSocket.once('own', resolve),
     );
-    e2e.app
-      .get(SocketsGateway)
-      .emitToUser(await getUserId(inputOther), 'own', {});
+    const inputOtherId = await getUserId(inputOther);
+    e2e.app.get(SocketsGateway).emitToUser(inputOtherId, 'own', {});
     await expectedOwn;
     expect(actualEventNames).toEqual(['own']);
   });
@@ -230,9 +229,10 @@ describe('Submission events (e2e)', () => {
     const actualEvent = new Promise((resolve) =>
       inputSocket.once('own', resolve),
     );
+    const inputStudentId = await getUserId(inputStudent);
     e2e.app
       .get(SocketsGateway)
-      .emitToUser(await getUserId(inputStudent), 'own', { position: 1 });
+      .emitToUser(inputStudentId, 'own', { position: 1 });
     // Then I get it
     expect(await actualEvent).toEqual({ position: 1 });
   });

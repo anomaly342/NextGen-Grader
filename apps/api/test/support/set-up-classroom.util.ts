@@ -24,7 +24,8 @@ export async function setUpClassroom(
   const classroomId = await createClassroom(teacher, inputClassroom);
   const sections: SectionDto[] = [];
   for (let i = 0; i < sectionCount; i += 1) {
-    sections.push(await createSection(teacher, classroomId));
+    const section = await createSection(teacher, classroomId);
+    sections.push(section);
   }
   const student = await signInStudent(e2e, 's6601012345678@email.kmutnb.ac.th');
   await student

@@ -115,9 +115,10 @@ describe('GET /classrooms (e2e)', () => {
     const inputId = await createClassroom(inputOwner);
     await createClassroom(inputOwner);
     const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+    const inputTeacherId = await getUserId(inputTeacher);
     await e2e.app.get(PrismaService).ClassroomTeacher.create({
       classroomId: inputId,
-      userId: await getUserId(inputTeacher),
+      userId: inputTeacherId,
       createdAt: new Date('2026-06-15T03:00:00.000Z'),
     });
     // When they list their Classrooms
@@ -147,12 +148,14 @@ describe('GET /classrooms (e2e)', () => {
     const inputId = await createClassroom(inputTeacher);
     await createSection(inputTeacher, inputId);
     const inputSection = await createSection(inputTeacher, inputId);
-    await createSection(inputTeacher, await createClassroom(inputTeacher));
+    const inputOtherId = await createClassroom(inputTeacher);
+    await createSection(inputTeacher, inputOtherId);
     const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+    const inputStudentId = await getUserId(inputStudent);
     await e2e.app.get(PrismaService).Enrollment.create({
       classroomId: inputId,
       sectionId: inputSection.id,
-      userId: await getUserId(inputStudent),
+      userId: inputStudentId,
       createdAt: new Date('2026-06-20T03:00:00.000Z'),
     });
     // When they list their Classrooms
@@ -258,9 +261,10 @@ describe('GET /classrooms (e2e)', () => {
         3,
       );
       await inputCloser.post('/api/classrooms/3/close').expect(200);
+      const inputCloserId = await getUserId(inputCloser);
       await e2e.app.get(PrismaService).ClassroomTeacher.create({
         classroomId: 5,
-        userId: await getUserId(inputCloser),
+        userId: inputCloserId,
       });
       await inputCloser.post('/api/classrooms/5/close').expect(200);
       // When they list the second page of two without closed Classrooms

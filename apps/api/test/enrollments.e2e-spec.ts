@@ -141,10 +141,8 @@ describe('Enrollments (e2e)', () => {
     it('refuses a Teacher with FORBIDDEN, and a caller who is not signed in', async () => {
       // Given a Section, its ClassroomTeacher and an outsider Teacher
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
-      const inputSection = await createSection(
-        inputTeacher,
-        await createClassroom(inputTeacher),
-      );
+      const inputId = await createClassroom(inputTeacher);
+      const inputSection = await createSection(inputTeacher, inputId);
       const inputOutsider = await signInTeacher(e2e, COLLEAGUE_EMAIL);
       // When either enters its Join code
       // Then the Role is refused
@@ -217,10 +215,8 @@ describe('Enrollments (e2e)', () => {
       const inputId = await createClassroom(inputTeacher);
       const inputSection = await createSection(inputTeacher, inputId);
       const inputSibling = await createSection(inputTeacher, inputId);
-      const inputElsewhere = await createSection(
-        inputTeacher,
-        await createClassroom(inputTeacher),
-      );
+      const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
       await join(inputStudent, inputSection).expect(201);
       // When they enter that Join code again, or Section 2's
@@ -312,11 +308,9 @@ describe('Enrollments (e2e)', () => {
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
-      await join(
-        inputStudent,
-        await createSection(inputTeacher, inputOtherId),
-      ).expect(201);
+      await join(inputStudent, inputElsewhere).expect(201);
       // When they open the other one
       // Then it is hidden
       await expectErrorCode(
@@ -344,9 +338,10 @@ describe('Enrollments (e2e)', () => {
         [1, inputOwner],
         [2, inputColleague],
       ] as const) {
+        const inputTeacherId = await getUserId(inputTeacher);
         await inputOwner
           .post(`/api/classrooms/${inputId}/sections/${inputNumber}/teachers`)
-          .send({ userId: await getUserId(inputTeacher) })
+          .send({ userId: inputTeacherId })
           .expect(200);
       }
       // And a Student enrolled in Section 2
@@ -373,11 +368,9 @@ describe('Enrollments (e2e)', () => {
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
-      await join(
-        inputStudent,
-        await createSection(inputTeacher, inputOtherId),
-      ).expect(201);
+      await join(inputStudent, inputElsewhere).expect(201);
       // When they list the teachers of the other one
       // Then it is hidden
       await expectErrorCode(
@@ -410,11 +403,9 @@ describe('Enrollments (e2e)', () => {
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
-      await join(
-        inputStudent,
-        await createSection(inputTeacher, inputOtherId),
-      ).expect(201);
+      await join(inputStudent, inputElsewhere).expect(201);
       // When they ask for their Section in the other one
       // Then it is hidden
       await expectErrorCode(
@@ -605,9 +596,8 @@ describe('Enrollments (e2e)', () => {
       [CLASSMATE_EMAIL, inputFirst],
       ['s6601012345680@email.kmutnb.ac.th', inputSecond],
     ] as const) {
-      await join(await signInStudent(e2e, inputEmail), inputSection).expect(
-        201,
-      );
+      const inputStudent = await signInStudent(e2e, inputEmail);
+      await join(inputStudent, inputSection).expect(201);
     }
     // When a ClassroomTeacher opens each
     // Then each counts its own Students
@@ -644,10 +634,8 @@ describe('Enrollments (e2e)', () => {
       const inputId = await createClassroom(inputTeacher);
       const inputFirst = await createSection(inputTeacher, inputId);
       const inputSecond = await createSection(inputTeacher, inputId);
-      const inputElsewhere = await createSection(
-        inputTeacher,
-        await createClassroom(inputTeacher),
-      );
+      const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
       const expectedUserIds: Record<string, number> = {};
       for (const [inputName, inputSection] of [
         ['Anan', inputSecond],
@@ -655,9 +643,8 @@ describe('Enrollments (e2e)', () => {
         ['Boon', inputFirst],
         ['Dao', inputElsewhere],
       ] as const) {
-        expectedUserIds[inputName] = await getUserId(
-          await joinAs(inputName, inputSection),
-        );
+        const inputStudent = await joinAs(inputName, inputSection);
+        expectedUserIds[inputName] = await getUserId(inputStudent);
       }
       // When a ClassroomTeacher lists them
       const actualResponse = await inputTeacher
@@ -1018,10 +1005,8 @@ describe('Enrollments (e2e)', () => {
       // Given a Student in the only Section, and another Classroom with a Section 2
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
-      const inputStudent = await joinAs(
-        'Chai',
-        await createSection(inputTeacher, inputId),
-      );
+      const inputSection = await createSection(inputTeacher, inputId);
+      const inputStudent = await joinAs('Chai', inputSection);
       const inputOtherId = await createClassroom(inputTeacher);
       await createSection(inputTeacher, inputOtherId);
       await createSection(inputTeacher, inputOtherId);
@@ -1167,10 +1152,8 @@ describe('Enrollments (e2e)', () => {
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const inputOtherId = await createClassroom(inputTeacher);
-      const inputOutsider = await joinAs(
-        'Chai',
-        await createSection(inputTeacher, inputOtherId),
-      );
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
+      const inputOutsider = await joinAs('Chai', inputElsewhere);
       // When a ClassroomTeacher removes them, themselves or a User who does not exist
       // Then each is refused
       for (const inputUserId of [
@@ -1230,10 +1213,11 @@ describe('Enrollments (e2e)', () => {
         COLLEAGUE_EMAIL,
         inputId,
       );
+      const inputStudentId = await getUserId(inputStudent);
       await inputOwner.post(`/api/classrooms/${inputId}/close`).expect(200);
       // When the second ClassroomTeacher calls it
       // Then it works
-      await send(inputColleague, inputId, await getUserId(inputStudent)).expect(
+      await send(inputColleague, inputId, inputStudentId).expect(
         expectedStatus,
       );
     });

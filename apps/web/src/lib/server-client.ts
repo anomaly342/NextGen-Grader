@@ -51,7 +51,8 @@ export class ServerClient {
     const res = await this.get('/auth/me');
     if (res.status === 401) return null;
     if (!res.ok) throw await ApiError.fromResponse(res);
-    return parseUser(await res.json());
+    const body = await res.json();
+    return parseUser(body);
   }
 
   /**

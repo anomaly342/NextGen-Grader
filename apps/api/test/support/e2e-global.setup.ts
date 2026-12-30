@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { E2E_DATABASE_URL } from './e2e-env.constants';
@@ -33,12 +33,15 @@ async function recreateDatabase(): Promise<void> {
   }
 }
 
-/** Applies every migration to the new e2e database. */
+/** Applies every migration to the new e2e database. Prints the migration log only when it fails. */
 function migrateDatabase(): void {
-  execSync(`bunx prisma db migrate --db "${E2E_DATABASE_URL}" --yes`, {
-    cwd: PRISMA_PACKAGE_DIR,
-    stdio: 'inherit',
-  });
+  const { status, error, stdout, stderr } = spawnSync(
+    `bunx prisma db migrate --db "${E2E_DATABASE_URL}" --yes`,
+    { cwd: PRISMA_PACKAGE_DIR, shell: true, encoding: 'utf8' },
+  );
+  if (status === 0) return;
+  console.error(`${stdout}\n${stderr}`);
+  throw new Error('Migrating the e2e database failed', { cause: error });
 }
 
 /** Jest `globalSetup`: runs once before the e2e suite. */

@@ -131,9 +131,21 @@ function splitStatements(command, isPowerShell) {
 /** `F=src/a.ts`, `$f = 'src/a.ts'`: a later script may write the path it holds. */
 const ASSIGNMENT_PATTERN = /^\s*(?:export\s+|\$)?\w+\s*=/;
 
+/** `cat > "$TEMP/fix.py" <<'E'` or `cat <<'E' > fix.py`: the script file that a heredoc creates. */
+const CREATED_SCRIPT_PATTERN = /^[^\n]*>\s*[^\n>]*?([\w.-]+\.(?:py|[cm]?js))\b/;
+
+/** Names of the script files that the statements create and that write a file when run. */
+function getCreatedWriterNames(statements) {
+  return statements
+    .filter(({ text }) => SCRIPT_WRITE_PATTERN.test(text))
+    .map(({ text }) => text.trimStart().match(CREATED_SCRIPT_PATTERN)?.[1])
+    .filter((name) => name !== undefined);
+}
+
 /** Whether the command runs a script that writes a TypeScript file. Judged per statement: a later `grep x src/a.ts` says nothing about what the script writes. */
 function isRewritingByScript(command, isPowerShell) {
   const statements = splitStatements(command, isPowerShell);
+  const writerNames = getCreatedWriterNames(statements);
   const assignments = statements
     .filter(({ code }) => ASSIGNMENT_PATTERN.test(code))
     .map(({ text }) => text)
@@ -141,7 +153,8 @@ function isRewritingByScript(command, isPowerShell) {
   return statements.some(
     ({ code, text }) =>
       SCRIPT_RUN_PATTERN.test(code) &&
-      SCRIPT_WRITE_PATTERN.test(text) &&
+      (SCRIPT_WRITE_PATTERN.test(text) ||
+        writerNames.some((name) => text.includes(name))) &&
       TS_FILE_PATTERN.test(`${text}\n${assignments}`),
   );
 }

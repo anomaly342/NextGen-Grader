@@ -42,10 +42,11 @@ describe('Submissions (e2e)', () => {
     verdicts: readonly (Verdict | null)[] = [],
     output = '3\n',
   ): Promise<number> => {
+    const sourceDigest = await storeText(e2e, SOURCE);
     const { id: submissionId } = await prismaService.Submission.create({
       userId,
       problemId,
-      sourceDigest: await storeText(e2e, SOURCE),
+      sourceDigest,
       createdAt: new Date('2026-10-20T16:00:00.000Z'),
       ...changes,
     });
@@ -54,13 +55,14 @@ describe('Submissions (e2e)', () => {
       .all();
     for (const [i, verdict] of verdicts.entries()) {
       if (verdict === null) continue;
+      const outputDigest = await storeText(e2e, output);
       await prismaService.Result.create({
         submissionId,
         testcaseId: testcases[i].id,
         verdict,
         timeMs: 12,
         memoryKb: 3277,
-        outputDigest: await storeText(e2e, output),
+        outputDigest,
       });
     }
     return submissionId;
@@ -311,11 +313,8 @@ describe('Submissions (e2e)', () => {
         // Given a classmate's Submission to a Problem I can open too
         const { student, sections, problemId } = await setUpProblem(e2e);
         const inputClassmate = await joinSection(sections[0]);
-        const inputId = await createSubmission(
-          await getUserId(inputClassmate),
-          problemId,
-          {},
-        );
+        const inputClassmateId = await getUserId(inputClassmate);
+        const inputId = await createSubmission(inputClassmateId, problemId, {});
         // When I open it, then it does not exist for me
         await expectErrorCode(
           student.get(`/api/submissions/${inputId}${path}`),

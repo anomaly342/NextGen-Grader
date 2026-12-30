@@ -12,9 +12,9 @@ export async function signInClassroomTeacher(
   name?: string,
 ): Promise<TestAgent> {
   const device = await signInTeacher(e2e, email, name);
-  await e2e.app.get(PrismaService).ClassroomTeacher.create({
-    classroomId,
-    userId: await getUserId(device),
-  });
+  const userId = await getUserId(device);
+  await e2e.app
+    .get(PrismaService)
+    .ClassroomTeacher.create({ classroomId, userId });
   return device;
 }

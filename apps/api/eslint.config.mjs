@@ -7,6 +7,7 @@ import {
   DOUBLE_ARROW,
   ERROR_CODE_COMPARISON,
   ERROR_CODE_PROPERTY,
+  NESTED_AWAIT,
   PRISMA_ENUM_LITERAL,
   REPO_PLUGIN,
 } from '../../eslint.shared.mjs';
@@ -91,7 +92,7 @@ export default tseslint.config(
           classes: ['public-method', 'protected-method', 'private-method'],
         },
       ],
-      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-unsafe-argument': 'warn',
       // `const { passwordHash: _, ...rest } = row` drops a field on purpose.
       '@typescript-eslint/no-unused-vars': [
@@ -111,6 +112,7 @@ export default tseslint.config(
         ERROR_CODE_PROPERTY,
         PRISMA_ENUM_LITERAL,
         DOUBLE_ARROW,
+        NESTED_AWAIT,
         ROLES_ON_CONTROLLER,
         RAW_SQL_OUTSIDE_PRISMA,
       ],
@@ -126,6 +128,7 @@ export default tseslint.config(
         ERROR_CODE_PROPERTY,
         PRISMA_ENUM_LITERAL,
         DOUBLE_ARROW,
+        NESTED_AWAIT,
         ROLES_ON_CONTROLLER,
         CLASSROOM_ROUTE_WITHOUT_ACCESS,
         RAW_SQL_OUTSIDE_PRISMA,
@@ -143,14 +146,26 @@ export default tseslint.config(
         ERROR_CODE_PROPERTY,
         PRISMA_ENUM_LITERAL,
         DOUBLE_ARROW,
+        NESTED_AWAIT,
         ROLES_ON_CONTROLLER,
+      ],
+    },
+  },
+  {
+    files: ['test/**/*.ts', '**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', NESTED_AWAIT],
+      // A test that `void`s a promise can end before the work does, and then fails now and then.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { ignoreVoid: false },
       ],
     },
   },
   {
     files: ['**/*.spec.ts', '**/*.e2e-spec.ts'],
     rules: {
-      'no-restricted-syntax': ['error', TEST_VARIABLE_NAME],
+      'no-restricted-syntax': ['error', NESTED_AWAIT, TEST_VARIABLE_NAME],
     },
   },
 );
