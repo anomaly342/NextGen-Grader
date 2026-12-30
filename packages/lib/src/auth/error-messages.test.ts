@@ -59,6 +59,12 @@ describe('getErrorMessage', () => {
     );
   });
 
+  test('explains why a Classroom cannot become All-mandatory', () => {
+    expect(getErrorMessage('OPTIONAL_PROBLEMS_ASSIGNED')).toBe(
+      'A Classroom with Optional Problems assigned cannot be All-mandatory.',
+    );
+  });
+
   test('falls back to a general message for an unknown or missing code', () => {
     const fallback = 'Something went wrong. Try again.';
     expect(getErrorMessage('SOMETHING_NEW')).toBe(fallback);

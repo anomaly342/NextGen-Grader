@@ -9,6 +9,8 @@ export class ApiError extends Error {
   readonly code: KnownErrorCode | null;
   /** The body's `retryAfterSec` when it is a positive number (sent with `TOO_MANY_ATTEMPTS`), else null. */
   readonly retryAfterSec: number | null;
+  /** The body's `optionalAssignmentCount` when it is a positive number (sent with `OPTIONAL_PROBLEMS_ASSIGNED`), else null. */
+  readonly optionalAssignmentCount: number | null;
 
   constructor(status: number, body: Record<string, unknown> | null) {
     const code = isKnownErrorCode(body?.['code']) ? body['code'] : null;
@@ -17,6 +19,9 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
     this.retryAfterSec = getPositiveNumber(body?.['retryAfterSec']);
+    this.optionalAssignmentCount = getPositiveNumber(
+      body?.['optionalAssignmentCount'],
+    );
   }
 
   /** Builds an ApiError from a failed response, reading its JSON body if it has one. */

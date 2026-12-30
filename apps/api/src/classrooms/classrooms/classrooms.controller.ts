@@ -171,6 +171,15 @@ export class ClassroomsController {
       'Body fails validation (`null` for a required field and `language` included), or `GRADING_SETTINGS_INVALID` when the merged settings do not fit the grading mode.',
     schema: errorSchema(API_ERROR_CODE.GRADING_SETTINGS_INVALID),
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      'The grading mode becomes All-mandatory while Optional Problems are assigned. ' +
+      '`optionalAssignmentCount` counts the Optional assignments over all Sections, the ones not open yet included.',
+    schema: errorSchema(API_ERROR_CODE.OPTIONAL_PROBLEMS_ASSIGNED, {
+      optionalAssignmentCount: { type: 'integer', minimum: 1, example: 3 },
+    }),
+  })
   updateClassroom(
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Body() body: UpdateClassroomDto = {}, // a request with no body edits nothing

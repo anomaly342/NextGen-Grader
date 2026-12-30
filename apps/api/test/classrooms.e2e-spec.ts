@@ -1,13 +1,18 @@
+import { db } from '@repo/prisma';
 import request, { type Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SessionsService } from '@/sessions/sessions.service';
+import { assignProblem } from './support/assign-problem.util';
 import { createClassroom } from './support/create-classroom.util';
+import { createProblem } from './support/create-problem.util';
+import { createSection } from './support/create-section.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
+import { setUpClassroom } from './support/set-up-classroom.util';
 import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';
@@ -22,6 +27,16 @@ const BONUS_CLASSROOM = {
   mandatoryPoints: 20,
   optionalPoints: 5,
   optionalTarget: 300,
+} as const;
+
+/** Long enough for a request to reach the row lock it has to wait for. */
+const LOCK_WAIT_MS = 500;
+
+/** The edit that switches a Classroom to All-mandatory. */
+const ALL_MANDATORY_SETTINGS = {
+  gradingMode: 'ALL_MANDATORY',
+  optionalPoints: null,
+  optionalTarget: null,
 } as const;
 
 describe('Classrooms (e2e)', () => {
@@ -413,11 +428,7 @@ describe('Classrooms (e2e)', () => {
       // When they also clear the optional fields
       await inputTeacher
         .patch(`/api/classrooms/${inputId}`)
-        .send({
-          gradingMode: 'ALL_MANDATORY',
-          optionalPoints: null,
-          optionalTarget: null,
-        })
+        .send(ALL_MANDATORY_SETTINGS)
         .expect(200);
       const { body: actualClassroom } = (await inputTeacher
         .get(`/api/classrooms/${inputId}`)
@@ -428,6 +439,150 @@ describe('Classrooms (e2e)', () => {
         mandatoryPoints: 20,
         optionalPoints: null,
         optionalTarget: null,
+      });
+    });
+
+    it('refuses a switch to All-mandatory while Optional Problems are assigned, says how many, and changes nothing', async () => {
+      // Given a Mandatory-and-bonus Classroom with one Problem Optional in both
+      // Sections, not open yet in the second, and another one Mandatory
+      const { teacher, classroomId, sections } = await setUpClassroom(
+        e2e,
+        BONUS_CLASSROOM,
+        2,
+      );
+      const inputOptional = await createProblem(e2e, classroomId, 'A + B');
+      const inputMandatory = await createProblem(e2e, classroomId, 'A - B');
+      await assignProblem(e2e, classroomId, sections[0], inputOptional.id, {
+        problemKind: 'OPTIONAL',
+      });
+      await assignProblem(e2e, classroomId, sections[1], inputOptional.id, {
+        problemKind: 'OPTIONAL',
+        opensAt: new Date('2026-12-01T00:00:00.000Z'),
+      });
+      await assignProblem(e2e, classroomId, sections[0], inputMandatory.id);
+      // When its ClassroomTeacher switches to All-mandatory
+      const { body: actualError } = (await teacher
+        .patch(`/api/classrooms/${classroomId}`)
+        .send({ name: 'Renamed', ...ALL_MANDATORY_SETTINGS })
+        .expect(409)) as { body: unknown };
+      // Then the answer counts the two Optional assignments
+      expect(actualError).toMatchObject({
+        code: 'OPTIONAL_PROBLEMS_ASSIGNED',
+        optionalAssignmentCount: 2,
+      });
+      // And nothing changed
+      const { body: actualClassroom } = (await teacher
+        .get(`/api/classrooms/${classroomId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject({
+        name: 'Programming Fundamentals',
+        gradingMode: 'MANDATORY_AND_BONUS',
+        mandatoryPoints: 20,
+        optionalPoints: 5,
+        optionalTarget: 300,
+      });
+    });
+
+    it('switches to All-mandatory once no Optional assignment is left, whatever another Classroom has', async () => {
+      // Given a Mandatory-and-bonus Classroom with a Mandatory Problem, whose
+      // only Optional one was unassigned, and another Classroom of the same
+      // Teacher with an Optional one
+      const { teacher, classroomId, sections } = await setUpClassroom(
+        e2e,
+        BONUS_CLASSROOM,
+      );
+      const inputProblem = await createProblem(e2e, classroomId, 'A + B');
+      await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
+      const inputRemoved = await createProblem(e2e, classroomId, 'A * B');
+      await assignProblem(e2e, classroomId, sections[0], inputRemoved.id, {
+        problemKind: 'OPTIONAL',
+      });
+      await e2e.app
+        .get(PrismaService)
+        .SectionProblem.where({ problemId: inputRemoved.id })
+        .delete();
+      const inputOtherId = await createClassroom(teacher, BONUS_CLASSROOM);
+      const inputOtherSection = await createSection(teacher, inputOtherId);
+      const inputOther = await createProblem(e2e, inputOtherId, 'A - B');
+      await assignProblem(e2e, inputOtherId, inputOtherSection, inputOther.id, {
+        problemKind: 'OPTIONAL',
+      });
+      // When its ClassroomTeacher switches to All-mandatory
+      await teacher
+        .patch(`/api/classrooms/${classroomId}`)
+        .send(ALL_MANDATORY_SETTINGS)
+        .expect(200);
+      // Then it is All-mandatory
+      const { body: actualClassroom } = (await teacher
+        .get(`/api/classrooms/${classroomId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject(ALL_MANDATORY_SETTINGS);
+    });
+
+    it('saves any other edit while Optional Problems are assigned', async () => {
+      // Given a Mandatory-and-bonus Classroom with an Optional Problem
+      const { teacher, classroomId, sections } = await setUpClassroom(
+        e2e,
+        BONUS_CLASSROOM,
+      );
+      const inputProblem = await createProblem(e2e, classroomId, 'A + B');
+      await assignProblem(e2e, classroomId, sections[0], inputProblem.id, {
+        problemKind: 'OPTIONAL',
+      });
+      // When its ClassroomTeacher renames it and switches to Mandatory-and-optional
+      const inputEdit = {
+        name: 'Renamed',
+        gradingMode: 'MANDATORY_AND_OPTIONAL',
+        optionalTarget: 400,
+      };
+      await teacher
+        .patch(`/api/classrooms/${classroomId}`)
+        .send(inputEdit)
+        .expect(200);
+      // Then the edit is saved
+      const { body: actualClassroom } = (await teacher
+        .get(`/api/classrooms/${classroomId}`)
+        .expect(200)) as { body: unknown };
+      expect(actualClassroom).toMatchObject(inputEdit);
+    });
+
+    it('counts an Optional assignment saved while the switch waits for the Classroom', async () => {
+      // Given a Mandatory-and-bonus Classroom without Optional assignments
+      const { teacher, classroomId, sections } = await setUpClassroom(
+        e2e,
+        BONUS_CLASSROOM,
+      );
+      const inputProblem = await createProblem(e2e, classroomId, 'A + B');
+      // When a request that locked the Classroom assigns a Problem as Optional
+      // while its ClassroomTeacher switches to All-mandatory
+      const { inputSwitch } = await db.transaction(async (tx) => {
+        await tx.orm.public.Classroom.where({ id: classroomId })
+          .select('id')
+          .forNoKeyUpdate()
+          .first();
+        await tx.orm.public.SectionProblem.create({
+          classroomId,
+          sectionId: sections[0].id,
+          problemId: inputProblem.id,
+          problemKind: 'OPTIONAL',
+          position: 1,
+          opensAt: new Date('2026-10-01T00:00:00.000Z'),
+        });
+        // `.then` sends the request now; without it supertest waits for the `await`.
+        const inputSwitch = teacher
+          .patch(`/api/classrooms/${classroomId}`)
+          .send(ALL_MANDATORY_SETTINGS)
+          .then((response) => response);
+        await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
+        // In an object, because the transaction would wait for a bare promise.
+        return { inputSwitch };
+      });
+      const actualResponse = await inputSwitch;
+      // Then the switch is refused
+      expect(actualResponse.status).toBe(409);
+      expect(actualResponse.body).toMatchObject({
+        code: 'OPTIONAL_PROBLEMS_ASSIGNED',
+        optionalAssignmentCount: 1,
       });
     });
 
@@ -442,11 +597,9 @@ describe('Classrooms (e2e)', () => {
             .patch(`/api/classrooms/${inputId}`)
             .send({ optionalPoints }),
         ),
-        inputTeacher.patch(`/api/classrooms/${inputId}`).send({
-          gradingMode: 'ALL_MANDATORY',
-          optionalPoints: null,
-          optionalTarget: null,
-        }),
+        inputTeacher
+          .patch(`/api/classrooms/${inputId}`)
+          .send(ALL_MANDATORY_SETTINGS),
         ...[10, 11, 12, 13].map((optionalPoints) =>
           inputTeacher
             .patch(`/api/classrooms/${inputId}`)

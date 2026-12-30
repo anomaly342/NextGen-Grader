@@ -121,4 +121,26 @@ describe('ApiError.fromResponse', () => {
       expect(actualError.retryAfterSec).toBeNull();
     });
   });
+
+  describe('optionalAssignmentCount', () => {
+    test('keeps a positive number', async () => {
+      const inputResponse = jsonResponse(409, {
+        code: 'OPTIONAL_PROBLEMS_ASSIGNED',
+        optionalAssignmentCount: 3,
+      });
+
+      const actualError = await ApiError.fromResponse(inputResponse);
+
+      expect(actualError.code).toBe('OPTIONAL_PROBLEMS_ASSIGNED');
+      expect(actualError.optionalAssignmentCount).toBe(3);
+    });
+
+    test('gives null when missing', async () => {
+      const inputResponse = jsonResponse(409, { code: 'JOINING_CLOSED' });
+
+      const actualError = await ApiError.fromResponse(inputResponse);
+
+      expect(actualError.optionalAssignmentCount).toBeNull();
+    });
+  });
 });

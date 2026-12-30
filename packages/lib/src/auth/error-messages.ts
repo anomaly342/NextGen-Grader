@@ -18,6 +18,8 @@ const ERROR_MESSAGES: Readonly<Record<KnownErrorCode, string>> = {
   CLASSROOM_NOT_FOUND: 'Classroom not found.',
   GRADING_SETTINGS_INVALID:
     'These points and targets do not fit the grading mode. Check them and try again.',
+  OPTIONAL_PROBLEMS_ASSIGNED:
+    'A Classroom with Optional Problems assigned cannot be All-mandatory.',
   NOT_A_TEACHER: 'Only a Teacher can be added.',
   NOT_A_CLASSROOM_TEACHER: 'That person does not teach this Classroom.',
   ALREADY_CLASSROOM_TEACHER: 'That person already teaches this Classroom.',

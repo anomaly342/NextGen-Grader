@@ -1,6 +1,12 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { getOptionalAmountError } from '@repo/lib/classroom/classroom-rules';
-import { db, Role, type ModelRow } from '@repo/prisma';
+import {
+  db,
+  GradingMode,
+  ProblemKind,
+  Role,
+  type ModelRow,
+} from '@repo/prisma';
 import {
   BadRequestException,
   ConflictException,
@@ -248,13 +254,15 @@ export class ClassroomsService {
    * Changes the fields sent and leaves the rest.
    * 400 GRADING_SETTINGS_INVALID when the settings, merged with the current ones, do not fit the grading mode.
    * 404 CLASSROOM_NOT_FOUND when another request deleted it after the access check.
+   * 409 OPTIONAL_PROBLEMS_ASSIGNED when it becomes All-mandatory while any Section has an Optional assignment, opened or not.
    */
   async updateClassroom(
     classroomId: ModelRow<'Classroom'>['id'],
     body: UpdateClassroomDto,
   ): Promise<void> {
     await db.transaction(async (tx) => {
-      // Locked so a concurrent edit cannot change the settings between the check and the write.
+      // Locked so a concurrent edit cannot change the settings between the checks and the write.
+      // Assigning a Problem as Optional must take the same lock.
       const current = await tx.orm.public.Classroom.where({ id: classroomId })
         .select('gradingMode', 'optionalPoints', 'optionalTarget')
         .forNoKeyUpdate()
@@ -276,6 +284,25 @@ export class ClassroomsService {
         optionalPoints,
         optionalTarget,
       });
+      if (
+        gradingMode === GradingMode.ALL_MANDATORY &&
+        current.gradingMode !== GradingMode.ALL_MANDATORY
+      ) {
+        const { optionalAssignmentCount } =
+          await tx.orm.public.SectionProblem.where({
+            classroomId,
+            problemKind: ProblemKind.OPTIONAL,
+          }).aggregate((aggregate) => ({
+            optionalAssignmentCount: aggregate.count(),
+          }));
+        if (optionalAssignmentCount) {
+          throw new ConflictException({
+            code: API_ERROR_CODE.OPTIONAL_PROBLEMS_ASSIGNED,
+            message: 'The Classroom has Optional Problems assigned',
+            optionalAssignmentCount,
+          });
+        }
+      }
       await tx.orm.public.Classroom.where({ id: classroomId }).update({
         ...body,
         courseCode: body.courseCode?.trim().toUpperCase(),
