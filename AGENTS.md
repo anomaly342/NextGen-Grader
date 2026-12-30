@@ -33,8 +33,8 @@ Adding or wiring a `packages/*` workspace into an app: `docs/workspace-packages.
 
 ### Issue tracker
 
-Issues live in GitHub Issues for anomaly342/NextGen-Grader, managed with the `gh` CLI. See
-`docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for anomaly342/NextGen-Grader, managed with the `gh` CLI. Every ticket carries an area
+label, `fe` or `be`. Before creating or editing an issue, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

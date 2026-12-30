@@ -5,6 +5,14 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
+- **Area label**: create every ticket with `--label fe` or `--label be`, next to its triage label. The label matches the
+  title's prefix:
+  - `fe`: `[FE] <page route>: <what>`, work in `apps/web`, `apps/exam` or `packages/ui`
+  - `be`: `[BE] <METHOD> <API route>: <what>`, work in `apps/api` or `packages/prisma`
+
+  A `packages/lib` change takes the label of the app the ticket is for. A ticket that needs both apps gets both labels.
+  A spec gets neither. List one area with `gh issue list --label fe`.
+
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**:
   `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
