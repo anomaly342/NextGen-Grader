@@ -1,4 +1,13 @@
-import { PG_INT4_MAX } from '@repo/lib/url/parse-path-id';
+import {
+  ACADEMIC_YEAR_MAX,
+  ACADEMIC_YEAR_MIN,
+  COURSE_CODE_MAX_LENGTH,
+  COURSE_CODE_MIN_LENGTH,
+  COURSE_CODE_PATTERN,
+  GRADING_POINTS_MAX,
+  GRADING_POINTS_MIN,
+  NOT_BLANK_PATTERN,
+} from '@repo/lib/classroom/classroom-rules';
 import {
   GradingMode,
   Language,
@@ -17,14 +26,8 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
-  ACADEMIC_YEAR_MAX,
-  COURSE_CODE_MAX_LENGTH,
-  COURSE_CODE_MIN_LENGTH,
-  COURSE_CODE_PATTERN,
   DEFAULT_GRADING_MODE,
   DEFAULT_MANDATORY_POINTS,
-  GRADING_POINTS_MIN,
-  NOT_BLANK_PATTERN,
 } from '@/classrooms/classrooms/classrooms.constants';
 
 /**
@@ -65,7 +68,7 @@ export class CreateClassroomDto implements Omit<
 
   @ApiProperty({ example: 2569, description: 'Buddhist Era.' })
   @IsInt()
-  @Min(1)
+  @Min(ACADEMIC_YEAR_MIN)
   @Max(ACADEMIC_YEAR_MAX)
   readonly academicYear!: number;
 
@@ -98,7 +101,7 @@ export class CreateClassroomDto implements Omit<
   @ValidateIf(isSent)
   @IsInt()
   @Min(GRADING_POINTS_MIN)
-  @Max(PG_INT4_MAX)
+  @Max(GRADING_POINTS_MAX)
   readonly mandatoryPoints?: number;
 
   @ApiPropertyOptional({
@@ -110,7 +113,7 @@ export class CreateClassroomDto implements Omit<
   @IsOptional()
   @IsInt()
   @Min(GRADING_POINTS_MIN)
-  @Max(PG_INT4_MAX)
+  @Max(GRADING_POINTS_MAX)
   readonly optionalPoints?: number | null;
 
   @ApiPropertyOptional({
@@ -122,6 +125,6 @@ export class CreateClassroomDto implements Omit<
   @IsOptional()
   @IsInt()
   @Min(GRADING_POINTS_MIN)
-  @Max(PG_INT4_MAX)
+  @Max(GRADING_POINTS_MAX)
   readonly optionalTarget?: number | null;
 }

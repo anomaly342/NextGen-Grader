@@ -1,5 +1,6 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
-import { db, GradingMode, Role, type ModelRow } from '@repo/prisma';
+import { getOptionalAmountError } from '@repo/lib/classroom/classroom-rules';
+import { db, Role, type ModelRow } from '@repo/prisma';
 import {
   BadRequestException,
   ConflictException,
@@ -54,17 +55,11 @@ export class ClassroomsService {
     userId: ModelRow<'User'>['id'],
     body: CreateClassroomDto,
   ): Promise<CreatedClassroomDto> {
-    const problem = this.findGradingSettingsProblem({
+    this.checkGradingSettings({
       gradingMode: body.gradingMode ?? DEFAULT_GRADING_MODE,
       optionalPoints: body.optionalPoints ?? null,
       optionalTarget: body.optionalTarget ?? null,
     });
-    if (problem) {
-      throw new BadRequestException({
-        code: API_ERROR_CODE.GRADING_SETTINGS_INVALID,
-        message: problem,
-      });
-    }
     return db.transaction(async (tx) => {
       const classroom = await tx.orm.public.Classroom.select('id').create({
         ...body,
@@ -275,17 +270,11 @@ export class ClassroomsService {
         optionalPoints = current.optionalPoints,
         optionalTarget = current.optionalTarget,
       } = body;
-      const problem = this.findGradingSettingsProblem({
+      this.checkGradingSettings({
         gradingMode,
         optionalPoints,
         optionalTarget,
       });
-      if (problem) {
-        throw new BadRequestException({
-          code: API_ERROR_CODE.GRADING_SETTINGS_INVALID,
-          message: problem,
-        });
-      }
       await tx.orm.public.Classroom.where({ id: classroomId }).update({
         ...body,
         courseCode: body.courseCode?.trim().toUpperCase(),
@@ -656,26 +645,23 @@ export class ClassroomsService {
     return [...orders[sort], ({ classroomId }) => classroomId[order]()];
   }
 
-  /**
-   * Why the grading settings break their grading mode's rule, or null when
-   * they fit. All-mandatory takes no Optional points and no Optional target;
-   * the other two modes need both. Each amount's own range is the DTO's job.
-   */
-  private findGradingSettingsProblem({
+  /** Throws 400 GRADING_SETTINGS_INVALID when the settings do not fit the grading mode. */
+  private checkGradingSettings({
     gradingMode,
     optionalPoints,
     optionalTarget,
   }: Pick<
     ModelRow<'Classroom'>,
     'gradingMode' | 'optionalPoints' | 'optionalTarget'
-  >): string | null {
-    const hasOptionalPoints = optionalPoints !== null;
-    const hasOptionalTarget = optionalTarget !== null;
-    if (gradingMode === GradingMode.ALL_MANDATORY) {
-      if (!hasOptionalPoints && !hasOptionalTarget) return null;
-      return 'All-mandatory takes no Optional points and no Optional target';
+  >): void {
+    const message =
+      getOptionalAmountError(optionalPoints, gradingMode, 'Optional points') ??
+      getOptionalAmountError(optionalTarget, gradingMode, 'Optional target');
+    if (message) {
+      throw new BadRequestException({
+        code: API_ERROR_CODE.GRADING_SETTINGS_INVALID,
+        message,
+      });
     }
-    if (hasOptionalPoints && hasOptionalTarget) return null;
-    return `${gradingMode} needs Optional points and an Optional target`;
   }
 }
