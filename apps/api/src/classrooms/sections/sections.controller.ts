@@ -27,7 +27,7 @@ import { errorSchema } from '@/common/swagger/swagger.util';
 import { SectionDto, UpdateSectionDto } from './dto';
 import { SectionsService } from './sections.service';
 
-/** The Sections of a Classroom: create, open, close joining, regenerate the Join code, list Section teachers and remove. Every route needs a signed-in User who finished Credential setup. */
+/** The Sections of a Classroom: create, list, open, close joining, regenerate the Join code, list Section teachers and remove. Every route needs a signed-in User who finished Credential setup. */
 @ApiTags('Sections')
 @ApiResponse({
   status: 401,
@@ -58,6 +58,22 @@ export class SectionsController {
     @Param('id', ParsePositiveIntPipe) classroomId: number,
   ): Promise<SectionDto> {
     return this.sectionsService.createSection(classroomId);
+  }
+
+  /** A ClassroomTeacher lists every Section with its details. */
+  @Get()
+  @Roles([Role.TEACHER])
+  @ClassroomAccess()
+  @ApiOperation({
+    summary: 'List the Sections',
+    description:
+      'ClassroomTeachers only, open or closed. Every Section by number, not paginated, each with the same fields as on its own route.',
+  })
+  @ApiOkResponse({ type: [SectionDto] })
+  listSections(
+    @Param('id', ParsePositiveIntPipe) classroomId: number,
+  ): Promise<SectionDto[]> {
+    return this.sectionsService.listSections(classroomId);
   }
 
   /** A ClassroomTeacher opens one Section. */

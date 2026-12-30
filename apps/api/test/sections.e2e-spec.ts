@@ -1,3 +1,5 @@
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { Client as PostgresClient } from 'pg';
 import type { Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import type { SectionDto, SectionSummaryDto } from '@/classrooms/sections/dto';
@@ -5,9 +7,11 @@ import { SectionsService } from '@/classrooms/sections/sections.service';
 import { createClassroom } from './support/create-classroom.util';
 import { createSection } from './support/create-section.util';
 import { createE2eApp } from './support/e2e-app.util';
+import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
+import { setUpClassroom } from './support/set-up-classroom.util';
 import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util';
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';
@@ -24,7 +28,7 @@ describe('Sections (e2e)', () => {
   let e2e: E2eApp;
 
   /** Every Section the ClassroomTeacher view lists. */
-  async function listSections(
+  async function listSectionSummaries(
     inputDevice: TestAgent,
     classroomId: number,
   ): Promise<readonly SectionSummaryDto[]> {
@@ -40,7 +44,10 @@ describe('Sections (e2e)', () => {
     classroomId: number,
   ): Promise<readonly SectionDto[]> {
     const sections: SectionDto[] = [];
-    for (const { number } of await listSections(inputDevice, classroomId)) {
+    for (const { number } of await listSectionSummaries(
+      inputDevice,
+      classroomId,
+    )) {
       const { body } = (await inputDevice
         .get(`/api/classrooms/${classroomId}/sections/${number}`)
         .expect(200)) as { body: SectionDto };
@@ -111,7 +118,7 @@ describe('Sections (e2e)', () => {
       const inputSecond = await createSection(inputTeacher, inputId);
       // When the Classroom is opened
       // Then its Sections come by number, without their details
-      expect(await listSections(inputTeacher, inputId)).toEqual([
+      expect(await listSectionSummaries(inputTeacher, inputId)).toEqual([
         { id: inputFirst.id, number: 1 },
         { id: inputSecond.id, number: 2 },
       ]);
@@ -171,6 +178,140 @@ describe('Sections (e2e)', () => {
         .post(`/api/classrooms/${inputId}/sections`)
         .expect(500);
       expect(await getSections(inputTeacher, inputId)).toHaveLength(1);
+    });
+  });
+
+  describe('GET /classrooms/:id/sections', () => {
+    /** Lists a ClassroomTeacher as a Section teacher of that Section. */
+    async function addSectionTeacher(
+      inputDevice: TestAgent,
+      classroomId: number,
+      sectionNumber: number,
+      userId: number,
+    ): Promise<void> {
+      await inputDevice
+        .post(
+          `/api/classrooms/${classroomId}/sections/${sectionNumber}/teachers`,
+        )
+        .send({ userId })
+        .expect(200);
+    }
+
+    /** How many database queries one request for the list sends. */
+    async function countListQueries(
+      inputDevice: TestAgent,
+      classroomId: number,
+    ): Promise<number> {
+      const mockQuery = jest.spyOn(PostgresClient.prototype, 'query');
+      await inputDevice
+        .get(`/api/classrooms/${classroomId}/sections`)
+        .expect(200);
+      const queryCount = mockQuery.mock.calls.length;
+      mockQuery.mockRestore();
+      return queryCount;
+    }
+
+    it('lists every Section by number, each with its details', async () => {
+      // Given a Classroom with two Sections, a Student in Section 1, and two ClassroomTeachers
+      const {
+        teacher: inputOwner,
+        classroomId: inputId,
+        sections: [inputFirst, inputSecond],
+      } = await setUpClassroom(e2e, MINIMAL_CLASSROOM, 2);
+      const inputColleague = await signInClassroomTeacher(
+        e2e,
+        COLLEAGUE_EMAIL,
+        inputId,
+      );
+      const inputOwnerId = await getUserId(inputOwner);
+      const inputColleagueId = await getUserId(inputColleague);
+      // And both listed on Section 1, the colleague first, and joining closed there
+      await addSectionTeacher(inputOwner, inputId, 1, inputColleagueId);
+      await addSectionTeacher(inputOwner, inputId, 1, inputOwnerId);
+      await inputOwner
+        .patch(`/api/classrooms/${inputId}/sections/1`)
+        .send({ joiningOpen: false })
+        .expect(200);
+      // And another Classroom with a Section
+      await createSection(inputOwner, await createClassroom(inputOwner));
+      // When a ClassroomTeacher lists the Sections
+      const actualResponse = await inputOwner
+        .get(`/api/classrooms/${inputId}/sections`)
+        .expect(200);
+      // Then both come by number with exactly these details, and no other Classroom's
+      expect(actualResponse.body).toEqual([
+        {
+          id: inputFirst.id,
+          number: 1,
+          joinCode: inputFirst.joinCode,
+          joiningOpen: false,
+          studentCount: 1,
+          sectionTeachers: [
+            {
+              userId: inputColleagueId,
+              name: expect.any(String) as unknown,
+              email: COLLEAGUE_EMAIL,
+              avatarUrl: expect.any(String) as unknown,
+            },
+            {
+              userId: inputOwnerId,
+              name: expect.any(String) as unknown,
+              email: TEACHER_EMAIL,
+              avatarUrl: expect.any(String) as unknown,
+            },
+          ],
+        },
+        {
+          id: inputSecond.id,
+          number: 2,
+          joinCode: inputSecond.joinCode,
+          joiningOpen: true,
+          studentCount: 0,
+          sectionTeachers: [],
+        },
+      ]);
+    });
+
+    it('a Classroom without Sections gives an empty list', async () => {
+      // Given a Classroom without Sections
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher lists them
+      const actualResponse = await inputTeacher
+        .get(`/api/classrooms/${inputId}/sections`)
+        .expect(200);
+      // Then the list is empty
+      expect(actualResponse.body).toEqual([]);
+    });
+
+    it('sends as many database queries for four Sections as for one', async () => {
+      // Given a Classroom with one Section, which lists its owner
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputUserId = await getUserId(inputTeacher);
+      await createSection(inputTeacher, inputId);
+      await addSectionTeacher(inputTeacher, inputId, 1, inputUserId);
+      // And no cron job that could send its own queries meanwhile
+      for (const inputCronJob of e2e.app
+        .get(SchedulerRegistry)
+        .getCronJobs()
+        .values()) {
+        await inputCronJob.stop();
+      }
+      const expectedCount = await countListQueries(inputTeacher, inputId);
+      // When it has three more
+      for (const inputNumber of [2, 3, 4]) {
+        await createSection(inputTeacher, inputId);
+        await addSectionTeacher(
+          inputTeacher,
+          inputId,
+          inputNumber,
+          inputUserId,
+        );
+      }
+      // Then listing them takes no more queries
+      expect(expectedCount).toBeGreaterThan(0);
+      expect(await countListQueries(inputTeacher, inputId)).toBe(expectedCount);
     });
   });
 
@@ -695,6 +836,12 @@ describe('Sections (e2e)', () => {
         201,
         (device, classroomId) =>
           device.post(`/api/classrooms/${classroomId}/sections`),
+      ],
+      [
+        'listing',
+        200,
+        (device, classroomId) =>
+          device.get(`/api/classrooms/${classroomId}/sections`),
       ],
       ...sectionActions,
     ];

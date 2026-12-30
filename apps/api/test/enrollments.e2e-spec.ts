@@ -446,6 +446,7 @@ describe('Enrollments (e2e)', () => {
       (device, path) => device.post(`${path}/owner`).send({ userId: 1 }),
     ],
     ['creating a Section', (device, path) => device.post(`${path}/sections`)],
+    ['listing the Sections', (device, path) => device.get(`${path}/sections`)],
     ['opening a Section', (device, path) => device.get(`${path}/sections/1`)],
     [
       'closing joining',

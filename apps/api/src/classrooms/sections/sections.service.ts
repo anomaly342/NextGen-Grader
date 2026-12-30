@@ -80,17 +80,22 @@ export class SectionsService {
   }
 
   /**
-   * One Section as a ClassroomTeacher sees it, with its Section teachers in the order they were added.
-   * 404 SECTION_NOT_FOUND when another request removed it after the access check.
+   * The Sections of a Classroom by number, as a ClassroomTeacher sees them, each with
+   * its Section teachers in the order they were added. With `sectionNumber`, only that Section.
    */
-  async getSection(
+  async listSections(
     classroomId: ModelRow<'Classroom'>['id'],
-    sectionNumber: ModelRow<'Section'>['number'],
-  ): Promise<SectionDto> {
-    const section = await this.prismaService.Section.where({
-      classroomId,
-      number: sectionNumber,
-    })
+    sectionNumber?: ModelRow<'Section'>['number'],
+  ): Promise<SectionDto[]> {
+    const sections = await this.prismaService.Section.where(
+      (section, { fns }) => {
+        const conditions = [section.classroomId.eq(classroomId)];
+        if (sectionNumber !== undefined) {
+          conditions.push(section.number.eq(sectionNumber));
+        }
+        return fns.and(...conditions);
+      },
+    )
       .select('id', 'number', 'joinCode', 'joiningOpen')
       .include('teachers', (sectionTeachers) =>
         sectionTeachers
@@ -108,23 +113,37 @@ export class SectionsService {
           ]),
       )
       .include('enrollments', (enrollments) => enrollments.count())
-      .first();
+      .orderBy((section) => section.number.asc())
+      .all();
+    return sections.map(
+      ({ teachers, enrollments: studentCount, ...fields }) => ({
+        ...fields,
+        studentCount,
+        // Neither `classroomTeacher` nor `user` is ever null: both foreign keys are required.
+        sectionTeachers: teachers.map(({ classroomTeacher }) => ({
+          userId: classroomTeacher!.userId,
+          ...classroomTeacher!.user!,
+        })),
+      }),
+    );
+  }
+
+  /**
+   * One Section as a ClassroomTeacher sees it, with its Section teachers in the order they were added.
+   * 404 SECTION_NOT_FOUND when another request removed it after the access check.
+   */
+  async getSection(
+    classroomId: ModelRow<'Classroom'>['id'],
+    sectionNumber: ModelRow<'Section'>['number'],
+  ): Promise<SectionDto> {
+    const section = (await this.listSections(classroomId, sectionNumber)).at(0);
     if (!section) {
       throw new NotFoundException({
         code: API_ERROR_CODE.SECTION_NOT_FOUND,
         message: 'Section not found',
       });
     }
-    const { teachers, enrollments: studentCount, ...fields } = section;
-    return {
-      ...fields,
-      studentCount,
-      // Neither `classroomTeacher` nor `user` is ever null: both foreign keys are required.
-      sectionTeachers: teachers.map(({ classroomTeacher }) => ({
-        userId: classroomTeacher!.userId,
-        ...classroomTeacher!.user!,
-      })),
-    };
+    return section;
   }
 
   /**
