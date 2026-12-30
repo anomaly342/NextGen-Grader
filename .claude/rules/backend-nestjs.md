@@ -100,15 +100,15 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   (close: the Classroom is already closed): select the row before giving the error.
 - Access checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
   when a write depends on stored values that must fit together (grading settings), or when one request writes several
-  rows that another request may write too (moving Students): lock them all first, ordered by `id`, so that the requests
-  wait for each other instead of deadlocking. When a row that a write refers to may be deleted meanwhile, write without
-  a lock and map the foreign-key violation (`isConstraintViolation`) to the error the check gives.
+  rows that another request may write too (moving or removing Students): lock them all first, ordered by `id`, so that
+  the requests wait for each other instead of deadlocking. When a row that a write refers to may be deleted meanwhile,
+  write without a lock and map the foreign-key violation (`isConstraintViolation`) to the error the check gives.
 
 ## Responses
 
-- An edit or action returns no body (200; a delete 204). A create returns only the new id, except creating a Section,
-  which returns the Section because the server generates its number and Join code, and joining, which returns the
-  Classroom id and Section number because the Student knows only the Join code.
+- An edit or action returns no body: 200, or 204 for the `DELETE` method. A create returns only the new id, except
+  creating a Section, which returns the Section because the server generates its number and Join code, and joining,
+  which returns the Classroom id and Section number because the Student knows only the Join code.
 - Return the facts only the API knows (`hasHealthyWorker`, `ownerId`) and let the client derive display values from them
   (whether a Submission is waiting for a Worker, points so far, `isOwner`). `score` and anything that decides access or
   a deadline comes from the API. Leave an id out of a view whose reader must not learn it (`ownerId` in the Student
