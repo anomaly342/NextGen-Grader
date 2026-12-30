@@ -1,4 +1,4 @@
-/** How many Students one request can move. */
+/** How many Students one request can move or remove. */
 export const MAX_STUDENTS_PER_REQUEST = 500;
 
 /** The unique constraint that gives a Student at most one Enrollment per Classroom (ADR 0006). */

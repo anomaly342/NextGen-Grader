@@ -4,7 +4,6 @@ import { Role } from '@repo/prisma';
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Param,
@@ -13,7 +12,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
-  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiResponse,
@@ -34,6 +32,7 @@ import {
   ListClassroomStudentsDto,
   MoveStudentsDto,
   MySectionDto,
+  RemoveStudentsDto,
 } from './dto';
 import { EnrollmentsService } from './enrollments.service';
 
@@ -183,27 +182,29 @@ export class EnrollmentsController {
     );
   }
 
-  /** A ClassroomTeacher removes a Student from the Classroom. */
-  @Delete(':id/students/:userId')
-  @HttpCode(204)
+  /** A ClassroomTeacher removes one or several Students from the Classroom. */
+  @Post(':id/students/remove')
+  @HttpCode(200)
   @Roles([Role.TEACHER])
   @ClassroomAccess()
   @ApiOperation({
-    summary: 'Remove a Student',
+    summary: 'Remove Students',
     description:
-      'ClassroomTeachers only, open or closed. The Student may join again with a Join code.',
+      'ClassroomTeachers only, open or closed. Removes everyone or nobody. Their Submissions are kept, ' +
+      'and they may join again with a Join code.',
   })
-  @ApiNoContentResponse()
+  @ApiOkResponse()
+  @ApiResponse({ status: 400, description: 'Body fails validation.' })
   @ApiResponse({
     status: 404,
     description:
-      '`STUDENT_NOT_FOUND` when the User has no Enrollment in the Classroom.',
+      '`STUDENT_NOT_FOUND` when any of the Users has no Enrollment in the Classroom.',
     schema: errorSchema(API_ERROR_CODE.STUDENT_NOT_FOUND),
   })
-  removeStudent(
+  removeStudents(
     @Param('id', ParsePositiveIntPipe) classroomId: number,
-    @Param('userId', ParsePositiveIntPipe) removedUserId: number,
+    @Body() { userIds }: RemoveStudentsDto,
   ): Promise<void> {
-    return this.enrollmentsService.removeStudent(classroomId, removedUserId);
+    return this.enrollmentsService.removeStudents(classroomId, userIds);
   }
 }

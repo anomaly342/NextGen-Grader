@@ -398,6 +398,36 @@ describe('Grades (e2e)', () => {
       ]);
     });
 
+    it("counts a removed Student's Submissions again once they rejoin", async () => {
+      // Given a Try of 50 of 100
+      const { teacher, classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e);
+      const inputProblemId = await addProblem(sections[0], classroomId, {
+        title: 'Tried before the removal',
+        userId: studentId,
+        tries: [{ createdAt: BEFORE_LATE, verdicts: FIRST_PASSED }],
+      });
+      // When a ClassroomTeacher removes the Student, who then joins again
+      await teacher
+        .post(`/api/classrooms/${classroomId}/students/remove`)
+        .send({ userIds: [studentId] })
+        .expect(200);
+      await student
+        .post('/api/classrooms/join')
+        .send({ joinCode: sections[0].joinCode })
+        .expect(201);
+      // Then the Try is still there and counts: 50 / 100 × 15 = 7.5
+      const actualGrades = await getGrades(student, classroomId);
+      expect(actualGrades.mandatoryShare).toBe(7.5);
+      expect(actualGrades.items).toMatchObject([
+        { bestScore: 50, status: 'TRIED' },
+      ]);
+      const actualList = await student
+        .get(`/api/problems/${inputProblemId}/submissions`)
+        .expect(200);
+      expect(actualList.body).toMatchObject([{ score: 50 }]);
+    });
+
     it('scores a judged Submission by the current weights, here and wherever else its score is shown', async () => {
       // Given a Try that passed the first of two test cases of weight 1
       const { classroomId, sections, student, studentId } =

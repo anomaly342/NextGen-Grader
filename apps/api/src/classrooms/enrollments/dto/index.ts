@@ -7,3 +7,4 @@ export * from './joined-classroom.dto';
 export * from './list-classroom-students.dto';
 export * from './move-students.dto';
 export * from './my-section.dto';
+export * from './remove-students.dto';

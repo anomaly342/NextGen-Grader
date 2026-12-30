@@ -1,6 +1,6 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { normalizeJoinCode } from '@repo/lib/classroom/join-code';
-import { db, type ModelRow } from '@repo/prisma';
+import { db, type Db, type ModelRow } from '@repo/prisma';
 import {
   ConflictException,
   Injectable,
@@ -213,23 +213,11 @@ export class EnrollmentsService {
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<void> {
     await db.transaction(async (tx) => {
-      // Only a filter so far: nothing is sent to Postgres until `.all()` and `.updateAndCount()`.
-      const enrollmentsQuery = tx.orm.public.Enrollment.where({
+      const enrollmentIds = await this.lockEnrollments(
+        tx,
         classroomId,
-      }).where(({ userId }) => userId.in(movedUserIds));
-      // Locked in one order, so that two moves of the same Students wait for each other
-      // instead of deadlocking. It also keeps them all enrolled until the write.
-      const enrollments = await enrollmentsQuery
-        .select('id')
-        .orderBy((enrollment) => enrollment.id.asc())
-        .forNoKeyUpdate()
-        .all();
-      if (enrollments.length < movedUserIds.length) {
-        throw new NotFoundException({
-          code: API_ERROR_CODE.STUDENT_NOT_FOUND,
-          message: 'Student not found',
-        });
-      }
+        movedUserIds,
+      );
       const section = await tx.orm.public.Section.where({
         classroomId,
         number: sectionNumber,
@@ -243,7 +231,9 @@ export class EnrollmentsService {
         });
       }
       try {
-        await enrollmentsQuery.updateAndCount({ sectionId: section.id });
+        await tx.orm.public.Enrollment.where(({ id }) =>
+          id.in(enrollmentIds),
+        ).updateAndCount({ sectionId: section.id });
       } catch (error) {
         // Another request removed the Section after the check.
         if (isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY)) {
@@ -258,22 +248,49 @@ export class EnrollmentsService {
   }
 
   /**
-   * Removes a Student from the Classroom; they may join again.
-   * 404 STUDENT_NOT_FOUND when the removed User has no Enrollment in the Classroom.
+   * Removes every one of `removedUserIds`, which are all different, from the Classroom, or none of them,
+   * even when the Classroom is closed. Their Submissions stay, and they may join again.
+   * 404 STUDENT_NOT_FOUND when any of them has no Enrollment in the Classroom.
    */
-  async removeStudent(
+  async removeStudents(
     classroomId: ModelRow<'Classroom'>['id'],
-    removedUserId: ModelRow<'User'>['id'],
+    removedUserIds: readonly ModelRow<'User'>['id'][],
   ): Promise<void> {
-    const removedCount = await this.prismaService.Enrollment.where({
-      classroomId,
-      userId: removedUserId,
-    }).deleteAndCount();
-    if (!removedCount) {
+    await db.transaction(async (tx) => {
+      const enrollmentIds = await this.lockEnrollments(
+        tx,
+        classroomId,
+        removedUserIds,
+      );
+      await tx.orm.public.Enrollment.where(({ id }) =>
+        id.in(enrollmentIds),
+      ).deleteAndCount();
+    });
+  }
+
+  /**
+   * Locks the Enrollments of `userIds`, which are all different, in the Classroom and returns their ids.
+   * Locked in one order, so that two requests for the same Students wait for each other
+   * instead of deadlocking. It also keeps them all enrolled until the write.
+   * 404 STUDENT_NOT_FOUND when any of them has no Enrollment in the Classroom.
+   */
+  private async lockEnrollments(
+    tx: Pick<Db, 'orm'>,
+    classroomId: ModelRow<'Classroom'>['id'],
+    userIds: readonly ModelRow<'User'>['id'][],
+  ): Promise<readonly ModelRow<'Enrollment'>['id'][]> {
+    const enrollments = await tx.orm.public.Enrollment.where({ classroomId })
+      .where(({ userId }) => userId.in(userIds))
+      .select('id')
+      .orderBy((enrollment) => enrollment.id.asc())
+      .forNoKeyUpdate()
+      .all();
+    if (enrollments.length < userIds.length) {
       throw new NotFoundException({
         code: API_ERROR_CODE.STUDENT_NOT_FOUND,
         message: 'Student not found',
       });
     }
+    return enrollments.map(({ id }) => id);
   }
 }
