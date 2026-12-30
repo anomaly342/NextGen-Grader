@@ -18,6 +18,7 @@ import {
   ENROLLMENT_SECTION_FOREIGN_KEY,
 } from '@/classrooms/enrollments/enrollments.constants';
 import { ClockService } from '@/clock/clock.service';
+import { buildLikePattern } from '@/common/utils/build-like-pattern.util';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { SessionUser } from '@/sessions/interfaces';
@@ -377,8 +378,7 @@ export class ClassroomsService {
       .select('userId')
       .all();
     const currentTeacherIds = currentTeachers.map((teacher) => teacher.userId);
-    // `%`, `_` and `\` are LIKE syntax; escaped, they match themselves.
-    const pattern = `%${searchInput.replace(/[\\%_]/g, '\\$&')}%`;
+    const pattern = buildLikePattern(searchInput);
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
     const candidatesQuery = this.prismaService.User.where({
       role: Role.TEACHER,

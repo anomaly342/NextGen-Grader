@@ -8,14 +8,15 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { PageQueryDto } from '@/classrooms/classrooms/dto';
+import { buildLikePattern } from '@/common/utils/build-like-pattern.util';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type {
   ClassmatesPageDto,
   ClassroomStudentsPageDto,
   JoinedClassroomDto,
+  ListClassroomStudentsDto,
   MySectionDto,
-  SectionStudentsPageDto,
 } from './dto';
 import {
   ENROLLMENT_CLASSROOM_FOREIGN_KEY,
@@ -120,15 +121,32 @@ export class EnrollmentsService {
     return { classroomId, sectionNumber };
   }
 
-  /** One page of every Student of the Classroom, by Section number, then Display name. */
+  /**
+   * One page of the Classroom's Students whose email or Display name contains `searchInput`,
+   * by Section number, then Display name. With `sectionNumber`, only that Section's.
+   */
   async listClassroomStudents(
     classroomId: ModelRow<'Classroom'>['id'],
-    { page, pageSize }: PageQueryDto,
+    { searchInput, sectionNumber, page, pageSize }: ListClassroomStudentsDto,
   ): Promise<ClassroomStudentsPageDto> {
+    const pattern = buildLikePattern(searchInput);
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
-    const enrollmentsQuery = this.prismaService.Enrollment.where({
-      classroomId,
-    });
+    const enrollmentsQuery = this.prismaService.Enrollment.where(
+      (enrollment, { fns }) => {
+        const conditions = [
+          enrollment.classroomId.eq(classroomId),
+          enrollment.user.some(({ email, name }) =>
+            fns.or(email.ilike(pattern), name.ilike(pattern)),
+          ),
+        ];
+        if (sectionNumber !== undefined) {
+          conditions.push(
+            enrollment.section.some(({ number }) => number.eq(sectionNumber)),
+          );
+        }
+        return fns.and(...conditions);
+      },
+    );
     const [enrollments, { total }] = await Promise.all([
       enrollmentsQuery
         .select('userId')
@@ -153,12 +171,12 @@ export class EnrollmentsService {
     return { items, page, pageSize, total };
   }
 
-  /** One page of one Section's Students, by Display name, as its ClassroomTeachers see them. */
-  async listSectionStudents(
+  /** One page of the Student's own Section, by Display name, without emails and User ids. */
+  async listClassmates(
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
     { page, pageSize }: PageQueryDto,
-  ): Promise<SectionStudentsPageDto> {
+  ): Promise<ClassmatesPageDto> {
     // Only a filter so far: nothing is sent to Postgres until `.all()` and `.aggregate()`.
     const enrollmentsQuery = this.prismaService.Enrollment.where({
       classroomId,
@@ -167,8 +185,8 @@ export class EnrollmentsService {
     );
     const [enrollments, { total }] = await Promise.all([
       enrollmentsQuery
-        .select('userId')
-        .include('user', (user) => user.select('name', 'email', 'avatarUrl'))
+        .select('id')
+        .include('user', (user) => user.select('name', 'avatarUrl'))
         .orderBy([
           (enrollment) => enrollment.user.name.asc(),
           (enrollment) => enrollment.id.asc(),
@@ -179,26 +197,8 @@ export class EnrollmentsService {
       enrollmentsQuery.aggregate((aggregate) => ({ total: aggregate.count() })),
     ]);
     // `user` is never null: `userId` is a required foreign key.
-    const items = enrollments.map(({ userId, user }) => ({ userId, ...user! }));
+    const items = enrollments.map(({ user }) => user!);
     return { items, page, pageSize, total };
-  }
-
-  /** One page of the Student's own Section, by Display name, without emails and User ids. */
-  async listClassmates(
-    classroomId: ModelRow<'Classroom'>['id'],
-    sectionNumber: ModelRow<'Section'>['number'],
-    pageQuery: PageQueryDto,
-  ): Promise<ClassmatesPageDto> {
-    const sectionStudentsPage = await this.listSectionStudents(
-      classroomId,
-      sectionNumber,
-      pageQuery,
-    );
-    const classmates = sectionStudentsPage.items.map(({ name, avatarUrl }) => ({
-      name,
-      avatarUrl,
-    }));
-    return { ...sectionStudentsPage, items: classmates };
   }
 
   /**

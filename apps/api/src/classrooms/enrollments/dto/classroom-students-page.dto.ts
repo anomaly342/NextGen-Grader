@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { DEFAULT_PAGE_SIZE } from '@/classrooms/classrooms/classrooms.constants';
 import { ClassroomStudentDto } from './classroom-student.dto';
 
-/** Response of GET /classrooms/:id/students: one page of the Classroom's Students. */
+/** Response of GET /classrooms/:id/students: one page of the Classroom's Students that match the filters. */
 export class ClassroomStudentsPageDto {
   @ApiProperty({
     type: [ClassroomStudentDto],
@@ -19,7 +19,7 @@ export class ClassroomStudentsPageDto {
   @ApiProperty({
     type: 'integer',
     example: 1,
-    description: 'How many Students there are, on every page together.',
+    description: 'How many Students match, on every page together.',
   })
   readonly total!: number;
 }

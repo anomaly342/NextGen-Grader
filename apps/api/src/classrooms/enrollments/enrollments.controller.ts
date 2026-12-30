@@ -14,13 +14,11 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
-  ApiExtraModels,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
-  getSchemaPath,
 } from '@nestjs/swagger';
 import { PageQueryDto } from '@/classrooms/classrooms/dto';
 import { ClassroomAccess } from '@/common/decorators/classroom-access.decorator';
@@ -34,9 +32,9 @@ import {
   ClassroomStudentsPageDto,
   JoinClassroomDto,
   JoinedClassroomDto,
+  ListClassroomStudentsDto,
   MoveStudentDto,
   MySectionDto,
-  SectionStudentsPageDto,
 } from './dto';
 import { EnrollmentsService } from './enrollments.service';
 
@@ -102,63 +100,48 @@ export class EnrollmentsController {
     return this.enrollmentsService.getMySection(sessionUser.id, classroomId);
   }
 
-  /** A ClassroomTeacher lists every Student of the Classroom. */
+  /** A ClassroomTeacher lists the Students of the Classroom, or the ones a search or a Section gives. */
   @Get(':id/students')
   @Roles([Role.TEACHER])
   @ClassroomAccess()
   @ApiOperation({
-    summary: 'List every Student',
+    summary: 'List the Students',
     description:
-      'ClassroomTeachers only, open or closed. Sorted by Section number, then Display name.',
+      'ClassroomTeachers only, open or closed. Every Student without a filter; `searchInput` and `sectionNumber` combine, ' +
+      'and `total` counts the filtered list. Sorted by Section number, then Display name.',
   })
   @ApiOkResponse({ type: ClassroomStudentsPageDto })
   @ApiResponse({ status: 400, description: 'Query fails validation.' })
   listClassroomStudents(
     @Param('id', ParsePositiveIntPipe) classroomId: number,
-    @Query() query: PageQueryDto,
+    @Query() query: ListClassroomStudentsDto,
   ): Promise<ClassroomStudentsPageDto> {
     return this.enrollmentsService.listClassroomStudents(classroomId, query);
   }
 
-  /** A ClassroomTeacher lists one Section's Students, or a Student their own Section's. */
+  /** A Student lists the Students of their own Section. */
   @Get(':id/sections/:sectionNumber/students')
-  @Roles([Role.STUDENT, Role.TEACHER])
+  @Roles([Role.STUDENT])
   @ClassroomAccess()
   @ApiOperation({
-    summary: "List one Section's Students",
+    summary: 'List my classmates',
     description:
-      'For a ClassroomTeacher: any Section. For an enrolled Student: their own Section, with Display name and avatar only. ' +
-      'Open or closed. Sorted by Display name.',
+      'Students only, open or closed, their own Section. Display name and avatar only, sorted by Display name. ' +
+      'A ClassroomTeacher uses `sectionNumber` of `GET /classrooms/:id/students` instead.',
   })
-  @ApiExtraModels(SectionStudentsPageDto, ClassmatesPageDto)
-  @ApiOkResponse({
-    schema: {
-      anyOf: [
-        { $ref: getSchemaPath(SectionStudentsPageDto) },
-        { $ref: getSchemaPath(ClassmatesPageDto) },
-      ],
-    },
-  })
+  @ApiOkResponse({ type: ClassmatesPageDto })
   @ApiResponse({ status: 400, description: 'Query fails validation.' })
   @ApiResponse({
     status: 403,
     description:
-      '`FORBIDDEN` for a Student of another Section, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
+      '`FORBIDDEN` for a Teacher or a Student of another Section, or `CREDENTIAL_SETUP_REQUIRED` before Credential setup.',
     schema: errorSchema(API_ERROR_CODE.FORBIDDEN),
   })
-  listSectionStudents(
-    @CurrentUser() sessionUser: SessionUser,
+  listClassmates(
     @Param('id', ParsePositiveIntPipe) classroomId: number,
     @Param('sectionNumber', ParsePositiveIntPipe) sectionNumber: number,
     @Query() query: PageQueryDto,
-  ): Promise<SectionStudentsPageDto | ClassmatesPageDto> {
-    if (sessionUser.role === Role.TEACHER) {
-      return this.enrollmentsService.listSectionStudents(
-        classroomId,
-        sectionNumber,
-        query,
-      );
-    }
+  ): Promise<ClassmatesPageDto> {
     return this.enrollmentsService.listClassmates(
       classroomId,
       sectionNumber,

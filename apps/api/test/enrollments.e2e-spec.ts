@@ -1,5 +1,6 @@
 import request, { type Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
+import type { ClassroomStudentsPageDto } from '@/classrooms/enrollments/dto';
 import type { SectionDto } from '@/classrooms/sections/dto';
 import { createClassroom } from './support/create-classroom.util';
 import { createSection } from './support/create-section.util';
@@ -622,6 +623,19 @@ describe('Enrollments (e2e)', () => {
   });
 
   describe('GET /classrooms/:id/students', () => {
+    /** The Display names one page of the list holds, in the order returned, and its `total`. */
+    async function listStudentNames(
+      inputDevice: TestAgent,
+      classroomId: number,
+      inputQuery: object,
+    ): Promise<{ names: string[]; total: number }> {
+      const { body } = (await inputDevice
+        .get(`/api/classrooms/${classroomId}/students`)
+        .query(inputQuery)
+        .expect(200)) as { body: ClassroomStudentsPageDto };
+      return { names: body.items.map(({ name }) => name), total: body.total };
+    }
+
     it('lists every Student by Section number, then Display name, one page at a time', async () => {
       // Given two Sections whose Students joined out of order, and a Student of another Classroom
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
@@ -689,59 +703,154 @@ describe('Enrollments (e2e)', () => {
         total: 3,
       });
     });
-  });
 
-  describe('GET /classrooms/:id/sections/:sectionNumber/students', () => {
-    it('shows a ClassroomTeacher only that Section, by Display name, one page at a time', async () => {
-      // Given Section 1 with two Students who joined out of order, and Section 2 with one
+    it('searchInput finds part of an email or Display name, in any case, and empty finds everyone', async () => {
+      // Given two Students whose emails hold their student IDs, not their Display names
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputSection = await createSection(inputTeacher, inputId);
+      const inputAnan = await signInStudent(e2e, STUDENT_EMAIL, 'Anan S.');
+      await join(inputAnan, inputSection).expect(201);
+      const inputBoon = await signInStudent(e2e, CLASSMATE_EMAIL, 'Boon T.');
+      await join(inputBoon, inputSection).expect(201);
+      // When a ClassroomTeacher searches
+      // Then only the matching Students are listed and counted
+      for (const [inputSearch, expectedNames] of [
+        ['NAN s', ['Anan S.']],
+        ['6601012345679', ['Boon T.']],
+        ['S6601012345678@EMAIL', ['Anan S.']],
+        ['nobody', []],
+        ['', ['Anan S.', 'Boon T.']],
+      ] as const) {
+        expect(
+          await listStudentNames(inputTeacher, inputId, {
+            searchInput: inputSearch,
+          }),
+        ).toEqual({ names: expectedNames, total: expectedNames.length });
+      }
+    });
+
+    it.each(['%', '_', '\\'])(
+      'searchInput takes %s literally, not as a wildcard',
+      async (inputCharacter) => {
+        // Given one Student whose Display name has the character and one without
+        const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+        const inputId = await createClassroom(inputTeacher);
+        const inputSection = await createSection(inputTeacher, inputId);
+        const inputWith = await signInStudent(
+          e2e,
+          STUDENT_EMAIL,
+          `A${inputCharacter}B`,
+        );
+        await join(inputWith, inputSection).expect(201);
+        const inputWithout = await signInStudent(e2e, CLASSMATE_EMAIL, 'AxB');
+        await join(inputWithout, inputSection).expect(201);
+        // When a ClassroomTeacher searches for it
+        // Then only the first is found
+        expect(
+          await listStudentNames(inputTeacher, inputId, {
+            searchInput: `a${inputCharacter}b`,
+          }),
+        ).toEqual({ names: [`A${inputCharacter}B`], total: 1 });
+      },
+    );
+
+    it('sectionNumber lists only that Section, and a number the Classroom does not have gives an empty list', async () => {
+      // Given two Sections with Students, and another Classroom that has a Section 3
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const inputFirst = await createSection(inputTeacher, inputId);
       const inputSecond = await createSection(inputTeacher, inputId);
-      const inputChai = await joinAs('Chai', inputFirst);
-      const inputBoon = await joinAs('Boon', inputFirst);
-      await joinAs('Anan', inputSecond);
-      // When a ClassroomTeacher lists Section 1
-      const inputPath = `/api/classrooms/${inputId}/sections/1/students`;
-      const actualResponse = await inputTeacher.get(inputPath).expect(200);
-      // Then the page holds exactly those fields, with the default page size
-      const expectedAvatarUrl = 'https://example.com/avatar.png';
-      expect(actualResponse.body).toEqual({
-        items: [
-          {
-            userId: await getUserId(inputBoon),
-            name: 'Boon',
-            email: 'student.boon@email.kmutnb.ac.th',
-            avatarUrl: expectedAvatarUrl,
-          },
-          {
-            userId: await getUserId(inputChai),
-            name: 'Chai',
-            email: 'student.chai@email.kmutnb.ac.th',
-            avatarUrl: expectedAvatarUrl,
-          },
-        ],
-        page: 1,
-        pageSize: 20,
-        total: 2,
+      await joinAs('Anan', inputFirst);
+      await joinAs('Chai', inputSecond);
+      await joinAs('Boon', inputSecond);
+      const inputOtherId = await createClassroom(inputTeacher);
+      await createSection(inputTeacher, inputOtherId);
+      await createSection(inputTeacher, inputOtherId);
+      const inputOtherThird = await createSection(inputTeacher, inputOtherId);
+      await joinAs('Dao', inputOtherThird);
+      // When a ClassroomTeacher lists Section 2, then Section 3
+      // Then Section 2 comes by Display name, and Section 3 is empty
+      expect(
+        await listStudentNames(inputTeacher, inputId, { sectionNumber: 2 }),
+      ).toEqual({ names: ['Boon', 'Chai'], total: 2 });
+      expect(
+        await listStudentNames(inputTeacher, inputId, { sectionNumber: 3 }),
+      ).toEqual({ names: [], total: 0 });
+    });
+
+    it('both filters combine, page by page in the usual order, in a closed Classroom', async () => {
+      // Given a closed Classroom with three matching Students in two Sections, and one other in each
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputFirst = await createSection(inputTeacher, inputId);
+      const inputSecond = await createSection(inputTeacher, inputId);
+      await joinAs('MatchC', inputSecond);
+      await joinAs('MatchA', inputSecond);
+      await joinAs('MatchB', inputFirst);
+      await joinAs('Anan', inputFirst);
+      await joinAs('Boon', inputSecond);
+      await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
+      // When a ClassroomTeacher searches the whole Classroom, its second page of two, and Section 2
+      // Then each holds its matches in order, and `total` counts every match
+      const inputSearch = { searchInput: 'match' };
+      expect(
+        await listStudentNames(inputTeacher, inputId, inputSearch),
+      ).toEqual({
+        names: ['MatchB', 'MatchA', 'MatchC'],
+        total: 3,
       });
-      // And the second page of one holds the last one
-      const actualPage = await inputTeacher
-        .get(inputPath)
-        .query({ page: 2, pageSize: 1 })
-        .expect(200);
-      expect(actualPage.body).toMatchObject({
-        items: [{ name: 'Chai' }],
-        page: 2,
-        pageSize: 1,
-        total: 2,
-      });
-      // And a number no Section has is refused
-      await expectErrorCode(
-        inputTeacher.get(`/api/classrooms/${inputId}/sections/3/students`),
-        404,
-        'SECTION_NOT_FOUND',
-      );
+      expect(
+        await listStudentNames(inputTeacher, inputId, {
+          ...inputSearch,
+          page: 2,
+          pageSize: 2,
+        }),
+      ).toEqual({ names: ['MatchC'], total: 3 });
+      expect(
+        await listStudentNames(inputTeacher, inputId, {
+          ...inputSearch,
+          sectionNumber: 2,
+        }),
+      ).toEqual({ names: ['MatchA', 'MatchC'], total: 2 });
+    });
+
+    it.each([
+      ['sectionNumber 0', { sectionNumber: 0 }],
+      ['sectionNumber 1.5', { sectionNumber: 1.5 }],
+      ['sectionNumber abc', { sectionNumber: 'abc' }],
+      ['an empty sectionNumber', { sectionNumber: '' }],
+      ['a sectionNumber too large', { sectionNumber: 2_147_483_648 }],
+      ['searchInput given twice', { searchInput: ['a', 'b'] }],
+    ])('refuses %s', async (_label, inputQuery) => {
+      // Given a Classroom
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      // When its ClassroomTeacher lists the Students with it
+      // Then it is refused
+      await inputTeacher
+        .get(`/api/classrooms/${inputId}/students`)
+        .query(inputQuery)
+        .expect(400);
+    });
+  });
+
+  describe('GET /classrooms/:id/sections/:sectionNumber/students', () => {
+    it('refuses a Teacher with FORBIDDEN, the Classroom’s own included', async () => {
+      // Given a Classroom with a Section, and a Teacher of another Classroom
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      await createSection(inputTeacher, inputId);
+      const inputOutsider = await signInTeacher(e2e, COLLEAGUE_EMAIL);
+      // When each lists the Section's Students
+      // Then both are refused by Role
+      for (const inputDevice of [inputTeacher, inputOutsider]) {
+        await expectErrorCode(
+          inputDevice.get(`/api/classrooms/${inputId}/sections/1/students`),
+          403,
+          'FORBIDDEN',
+        );
+      }
     });
 
     it('shows a Student the Display name and avatar of their own Section, even in a closed Classroom, and refuses the others', async () => {
@@ -833,7 +942,8 @@ describe('Enrollments (e2e)', () => {
       );
       // And the other Student stays where they were
       const actualFirst = await inputTeacher
-        .get(`/api/classrooms/${inputId}/sections/1/students`)
+        .get(`/api/classrooms/${inputId}/students`)
+        .query({ sectionNumber: 1 })
         .expect(200);
       expect(actualFirst.body).toMatchObject({ items: [{ name: 'Boon' }] });
     });
@@ -969,7 +1079,6 @@ describe('Enrollments (e2e)', () => {
 
   describe.each<[string, number, (path: string, userId: number) => string]>([
     ['get', 200, (path) => `${path}/students`],
-    ['get', 200, (path) => `${path}/sections/1/students`],
     ['patch', 200, (path, userId) => `${path}/students/${userId}`],
     ['delete', 204, (path, userId) => `${path}/students/${userId}`],
   ])('Students access: %s (%#)', (method, expectedStatus, buildPath) => {

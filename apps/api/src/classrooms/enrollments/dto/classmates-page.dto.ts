@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { DEFAULT_PAGE_SIZE } from '@/classrooms/classrooms/classrooms.constants';
 import { ClassmateDto } from './classmate.dto';
 
-/** Response of GET /classrooms/:id/sections/:sectionNumber/students for an enrolled Student: one page of their own Section. */
+/** Response of GET /classrooms/:id/sections/:sectionNumber/students: one page of the Student's own Section. */
 export class ClassmatesPageDto {
   @ApiProperty({
     type: [ClassmateDto],
