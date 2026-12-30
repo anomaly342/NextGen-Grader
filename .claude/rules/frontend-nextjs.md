@@ -16,9 +16,11 @@ See [ADR 0002](../../docs/adr/0002-two-next-apps-shared-client.md).
   - Student: `/classrooms`, `/classrooms/[classroomId]/sections/<section number>/...`, `/problems/[problemId]`,
     `/problems/[problemId]/submissions`, `/submissions/[submissionId]`. `/classrooms/[classroomId]` and a Section number
     that is not the Student's own redirect to their own Section.
-  - Teacher (no pages yet): `/manage/classrooms`, `/manage/classrooms/...`
-  - Each tree serves one Role. A Teacher on `/classrooms...` is sent to `/account` until the `/manage` pages exist, then
-    to `/manage/classrooms`. From then on a Student on `/manage...` is sent to `/classrooms`.
+  - Teacher (no pages yet): `/teacher/classrooms`, `/teacher/classrooms/new`, `/teacher/classrooms/[classroomId]/<tab>`
+    (`sections`, `students`, `teachers`, `settings`). Tabs belong to the Classroom, not to one Section; a tab that lists
+    several Sections' data filters by Section in the URL.
+  - Each tree serves one Role. A Teacher on `/classrooms...` is sent to `/account` until the `/teacher` pages exist,
+    then to `/teacher/classrooms`. From then on a Student on `/teacher...` is sent to `/classrooms`.
 - `apps/exam` is the exam site. One deployment serves each Classroom-year host (`data2026.grader.com`). Pages: `/login`,
   `/problems/[problemId]`. No Classroom or Teacher routes.
 - Middleware on `apps/web` calls `GET /auth/me` via the server-only client: no session or 401 → `/login?next=<path>`;

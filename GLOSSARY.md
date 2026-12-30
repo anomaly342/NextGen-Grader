@@ -55,8 +55,8 @@ ClassroomTeacher of a Classroom may do the same things in it. A Teacher who is n
 _Avoid_: Instructor, co-teacher, staff
 
 **Classroom owner**: The one ClassroomTeacher of a Classroom who may add and remove other ClassroomTeachers, delete the
-Classroom, and hand ownership to another ClassroomTeacher. The Classroom owner cannot be removed or leave. Students are
-not shown who it is. _Avoid_: Creator, admin, head teacher
+Classroom with everything in it, grades included, and hand ownership to another ClassroomTeacher. The Classroom owner
+cannot be removed or leave. Students are not shown who it is. _Avoid_: Creator, admin, head teacher
 
 **Closed classroom**: A Classroom a ClassroomTeacher has closed. Its ClassroomTeachers keep full control. Its Students
 are read-only: they can still read everything they could before, but cannot do anything that creates data (join, submit,
