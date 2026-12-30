@@ -99,9 +99,10 @@ marked _(checked)_. Style rules applied at review time live in `CODING_STANDARDS
   would have given. When a write's `where` has a condition beyond the id, "no row" can also mean that condition failed
   (close: the Classroom is already closed): select the row before giving the error.
 - Access checks take no row lock: a request that overlaps the caller's removal may still go through. Lock a row only
-  when a write depends on stored values that must fit together (grading settings). When a row that a write refers to may
-  be deleted meanwhile, write without a lock and map the foreign-key violation (`isConstraintViolation`) to the error
-  the check gives.
+  when a write depends on stored values that must fit together (grading settings), or when one request writes several
+  rows that another request may write too (moving Students): lock them all first, ordered by `id`, so that the requests
+  wait for each other instead of deadlocking. When a row that a write refers to may be deleted meanwhile, write without
+  a lock and map the foreign-key violation (`isConstraintViolation`) to the error the check gives.
 
 ## Responses
 

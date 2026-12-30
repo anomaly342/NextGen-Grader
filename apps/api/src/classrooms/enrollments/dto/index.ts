@@ -5,5 +5,5 @@ export * from './classroom-students-page.dto';
 export * from './join-classroom.dto';
 export * from './joined-classroom.dto';
 export * from './list-classroom-students.dto';
-export * from './move-student.dto';
+export * from './move-students.dto';
 export * from './my-section.dto';

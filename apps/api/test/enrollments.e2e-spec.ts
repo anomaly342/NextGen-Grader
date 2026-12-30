@@ -473,9 +473,11 @@ describe('Enrollments (e2e)', () => {
     ],
     ['listing every Student', (device, path) => device.get(`${path}/students`)],
     [
-      'moving a Student',
+      'moving Students',
       (device, path) =>
-        device.patch(`${path}/students/1`).send({ sectionNumber: 1 }),
+        device
+          .post(`${path}/students/move`)
+          .send({ userIds: [1], sectionNumber: 1 }),
     ],
     [
       'removing a Student',
@@ -904,48 +906,112 @@ describe('Enrollments (e2e)', () => {
     });
   });
 
-  describe('PATCH /classrooms/:id/students/:userId', () => {
-    it('moves a Student to another Section, even one closed to joining in a closed Classroom', async () => {
-      // Given a Student in Section 1, joining closed in Section 2, and the Classroom closed
+  describe('POST /classrooms/:id/students/move', () => {
+    it('moves several Students to another Section, even one closed to joining in a closed Classroom', async () => {
+      // Given two Sections with Students, one of them in another Classroom too
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
       const inputFirst = await createSection(inputTeacher, inputId);
-      await createSection(inputTeacher, inputId);
-      const inputStudent = await joinAs('Chai', inputFirst);
-      await joinAs('Boon', inputFirst);
+      const inputSecond = await createSection(inputTeacher, inputId);
+      const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
+      const inputChai = await joinAs('Chai', inputFirst);
+      await join(inputChai, inputElsewhere).expect(201);
+      const inputBoon = await joinAs('Boon', inputFirst);
+      await joinAs('Anan', inputFirst);
+      const inputDao = await joinAs('Dao', inputSecond);
+      // And joining closed in Section 2, and the Classroom closed
       await inputTeacher
         .patch(`/api/classrooms/${inputId}/sections/2`)
         .send({ joiningOpen: false })
         .expect(200);
       await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
-      // When a ClassroomTeacher moves them to Section 2
-      const inputUserId = await getUserId(inputStudent);
+      // When a ClassroomTeacher moves two of Section 1 and one already in Section 2 to Section 2
+      const inputUserIds = [
+        await getUserId(inputDao),
+        await getUserId(inputChai),
+        await getUserId(inputBoon),
+      ];
       const actualResponse = await inputTeacher
-        .patch(`/api/classrooms/${inputId}/students/${inputUserId}`)
-        .send({ sectionNumber: 2 })
+        .post(`/api/classrooms/${inputId}/students/move`)
+        .send({ userIds: inputUserIds, sectionNumber: 2 })
         .expect(200);
-      // Then there is no body, and the Student sees Section 2
+      // Then there is no body, and only those three are in Section 2
       expect(actualResponse.body).toEqual({});
-      const actualView = await inputStudent
+      const actualStudents = await inputTeacher
+        .get(`/api/classrooms/${inputId}/students`)
+        .expect(200);
+      expect(actualStudents.body).toMatchObject({
+        items: [
+          { name: 'Anan', sectionNumber: 1 },
+          { name: 'Boon', sectionNumber: 2 },
+          { name: 'Chai', sectionNumber: 2 },
+          { name: 'Dao', sectionNumber: 2 },
+        ],
+      });
+      // And a moved Student sees Section 2 and not Section 1 anymore
+      const actualView = await inputChai
         .get(`/api/classrooms/${inputId}`)
         .expect(200);
       expect(actualView.body).toMatchObject({ sectionNumber: 2 });
-      // And they list Section 2 and not Section 1 anymore
-      const actualOwn = await inputStudent
+      const actualClassmates = await inputChai
         .get(`/api/classrooms/${inputId}/sections/2/students`)
         .expect(200);
-      expect(actualOwn.body).toMatchObject({ items: [{ name: 'Chai' }] });
+      expect(actualClassmates.body).toMatchObject({
+        items: [{ name: 'Boon' }, { name: 'Chai' }, { name: 'Dao' }],
+      });
       await expectErrorCode(
-        inputStudent.get(`/api/classrooms/${inputId}/sections/1/students`),
+        inputChai.get(`/api/classrooms/${inputId}/sections/1/students`),
         403,
         'FORBIDDEN',
       );
-      // And the other Student stays where they were
-      const actualFirst = await inputTeacher
-        .get(`/api/classrooms/${inputId}/students`)
-        .query({ sectionNumber: 1 })
+      // And their place in the other Classroom is untouched
+      const actualOther = await inputChai
+        .get(`/api/classrooms/${inputOtherId}`)
         .expect(200);
-      expect(actualFirst.body).toMatchObject({ items: [{ name: 'Boon' }] });
+      expect(actualOther.body).toMatchObject({ sectionNumber: 1 });
+    });
+
+    it('moves nobody when one of them has no Enrollment in the Classroom: STUDENT_NOT_FOUND', async () => {
+      // Given a Student in Section 1 of two, and a Student of another Classroom only
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputId = await createClassroom(inputTeacher);
+      const inputFirst = await createSection(inputTeacher, inputId);
+      await createSection(inputTeacher, inputId);
+      const inputStudent = await joinAs('Chai', inputFirst);
+      const inputStudentId = await getUserId(inputStudent);
+      const inputOtherId = await createClassroom(inputTeacher);
+      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
+      await createSection(inputTeacher, inputOtherId);
+      const inputOutsider = await joinAs('Boon', inputElsewhere);
+      // When a ClassroomTeacher moves the Student with that outsider, themselves or a User who does not exist
+      // Then each is refused, whether the Section exists or not
+      for (const inputUserId of [
+        await getUserId(inputOutsider),
+        await getUserId(inputTeacher),
+        999_999,
+      ]) {
+        for (const inputNumber of [2, 3]) {
+          await expectErrorCode(
+            inputTeacher.post(`/api/classrooms/${inputId}/students/move`).send({
+              userIds: [inputStudentId, inputUserId],
+              sectionNumber: inputNumber,
+            }),
+            404,
+            'STUDENT_NOT_FOUND',
+          );
+        }
+      }
+      // And neither Student moved
+      for (const [inputDevice, inputClassroomId] of [
+        [inputStudent, inputId],
+        [inputOutsider, inputOtherId],
+      ] as const) {
+        const actualView = await inputDevice
+          .get(`/api/classrooms/${inputClassroomId}`)
+          .expect(200);
+        expect(actualView.body).toMatchObject({ sectionNumber: 1 });
+      }
     });
 
     it('refuses a number no Section of the Classroom has with 422, and one that is not a number with 400', async () => {
@@ -959,20 +1025,17 @@ describe('Enrollments (e2e)', () => {
       const inputOtherId = await createClassroom(inputTeacher);
       await createSection(inputTeacher, inputOtherId);
       await createSection(inputTeacher, inputOtherId);
-      const inputPath = `/api/classrooms/${inputId}/students/${await getUserId(inputStudent)}`;
+      const inputUserIds = [await getUserId(inputStudent)];
+      const move = (inputNumber: unknown): Test =>
+        inputTeacher
+          .post(`/api/classrooms/${inputId}/students/move`)
+          .send({ userIds: inputUserIds, sectionNumber: inputNumber });
       // When a ClassroomTeacher moves them to Section 2
       // Then it is refused
-      await expectErrorCode(
-        inputTeacher.patch(inputPath).send({ sectionNumber: 2 }),
-        422,
-        'SECTION_NOT_FOUND',
-      );
+      await expectErrorCode(move(2), 422, 'SECTION_NOT_FOUND');
       // And so is a value no Section can have as its number
       for (const inputNumber of ['1', 0, 1.5, null, undefined, 2_147_483_648]) {
-        await inputTeacher
-          .patch(inputPath)
-          .send({ sectionNumber: inputNumber })
-          .expect(400);
+        await move(inputNumber).expect(400);
       }
       // And the Student did not move
       const actualView = await inputStudent
@@ -981,37 +1044,88 @@ describe('Enrollments (e2e)', () => {
       expect(actualView.body).toMatchObject({ sectionNumber: 1 });
     });
 
-    it('refuses a User with no Enrollment in the Classroom with STUDENT_NOT_FOUND', async () => {
-      // Given a Classroom with a Section, and a Student of another Classroom only
+    it('takes 1 to 500 different User ids and refuses anything else with 400', async () => {
+      // Given a Student in Section 1 of two
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
+      const inputFirst = await createSection(inputTeacher, inputId);
       await createSection(inputTeacher, inputId);
-      const inputOtherId = await createClassroom(inputTeacher);
-      const inputElsewhere = await createSection(inputTeacher, inputOtherId);
-      await createSection(inputTeacher, inputOtherId);
-      const inputOutsider = await joinAs('Chai', inputElsewhere);
-      // When a ClassroomTeacher moves them, themselves or a User who does not exist
-      // Then each is refused, whether the Section exists or not
-      for (const inputUserId of [
-        await getUserId(inputOutsider),
-        await getUserId(inputTeacher),
-        999_999,
+      const inputStudent = await joinAs('Chai', inputFirst);
+      const inputUserId = await getUserId(inputStudent);
+      const move = (inputUserIds: unknown): Test =>
+        inputTeacher
+          .post(`/api/classrooms/${inputId}/students/move`)
+          .send({ userIds: inputUserIds, sectionNumber: 2 });
+      const inputTooManyIds = Array.from(
+        { length: 501 },
+        (_, i) => 100_000 + i,
+      );
+      // When a ClassroomTeacher sends another list
+      // Then it is refused
+      for (const inputUserIds of [
+        [],
+        [inputUserId, inputUserId],
+        inputTooManyIds,
+        inputUserId,
+        undefined,
+        null,
+        [String(inputUserId)],
+        [0],
+        [1.5],
+        [null],
+        [2_147_483_648],
       ]) {
-        for (const inputNumber of [1, 2]) {
-          await expectErrorCode(
-            inputTeacher
-              .patch(`/api/classrooms/${inputId}/students/${inputUserId}`)
-              .send({ sectionNumber: inputNumber }),
-            404,
-            'STUDENT_NOT_FOUND',
-          );
-        }
+        await move(inputUserIds).expect(400);
       }
-      // And the other Classroom's Student did not move
-      const actualView = await inputOutsider
-        .get(`/api/classrooms/${inputOtherId}`)
+      // And 500 ids are not too many: these are only not enrolled
+      await expectErrorCode(
+        move(inputTooManyIds.slice(1)),
+        404,
+        'STUDENT_NOT_FOUND',
+      );
+      // And the Student did not move
+      const actualView = await inputStudent
+        .get(`/api/classrooms/${inputId}`)
         .expect(200);
       expect(actualView.body).toMatchObject({ sectionNumber: 1 });
+    });
+
+    it('when a move meets the removal of its Section, exactly one of them succeeds', async () => {
+      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+      const inputUserIds = [await getUserId(inputStudent)];
+      for (let round = 0; round < 10; round++) {
+        // Given a Student in Section 1, and an empty Section 2
+        const inputId = await createClassroom(inputTeacher);
+        const inputFirst = await createSection(inputTeacher, inputId);
+        await createSection(inputTeacher, inputId);
+        await join(inputStudent, inputFirst).expect(201);
+        // When they are moved to Section 2 at the same moment as it is removed
+        const [actualMove, actualRemoval] = await Promise.all([
+          inputTeacher
+            .post(`/api/classrooms/${inputId}/students/move`)
+            .send({ userIds: inputUserIds, sectionNumber: 2 }),
+          inputTeacher.delete(`/api/classrooms/${inputId}/sections/2`),
+        ]);
+        // Then either the move or the removal is refused, never with a 500
+        if (actualMove.status === 200) {
+          expect(actualRemoval.status).toBe(409);
+          expect(actualRemoval.body).toMatchObject({
+            code: 'SECTION_NOT_EMPTY',
+          });
+        } else {
+          expect(actualRemoval.status).toBe(204);
+          expect(actualMove.status).toBe(422);
+          expect(actualMove.body).toMatchObject({ code: 'SECTION_NOT_FOUND' });
+        }
+        // And the Student is where the answer says
+        const actualView = await inputStudent
+          .get(`/api/classrooms/${inputId}`)
+          .expect(200);
+        expect(actualView.body).toMatchObject({
+          sectionNumber: actualMove.status === 200 ? 2 : 1,
+        });
+      }
     });
   });
 
@@ -1077,20 +1191,34 @@ describe('Enrollments (e2e)', () => {
     });
   });
 
-  describe.each<[string, number, (path: string, userId: number) => string]>([
-    ['get', 200, (path) => `${path}/students`],
-    ['patch', 200, (path, userId) => `${path}/students/${userId}`],
-    ['delete', 204, (path, userId) => `${path}/students/${userId}`],
-  ])('Students access: %s (%#)', (method, expectedStatus, buildPath) => {
-    const send = (
-      inputDevice: TestAgent,
-      inputId: number,
-      inputUserId: number,
-    ): Test =>
-      inputDevice[method as 'get' | 'patch' | 'delete'](
-        buildPath(`/api/classrooms/${inputId}`, inputUserId),
-      ).send(method === 'patch' ? { sectionNumber: 1 } : undefined);
-
+  describe.each<
+    [
+      string,
+      number,
+      (device: TestAgent, classroomId: number, userId: number) => Test,
+    ]
+  >([
+    [
+      'listing',
+      200,
+      (device, classroomId) =>
+        device.get(`/api/classrooms/${classroomId}/students`),
+    ],
+    [
+      'moving',
+      200,
+      (device, classroomId, userId) =>
+        device
+          .post(`/api/classrooms/${classroomId}/students/move`)
+          .send({ userIds: [userId], sectionNumber: 1 }),
+    ],
+    [
+      'removing',
+      204,
+      (device, classroomId, userId) =>
+        device.delete(`/api/classrooms/${classroomId}/students/${userId}`),
+    ],
+  ])('Students access: %s', (_label, expectedStatus, send) => {
     it('a ClassroomTeacher who is not the owner may, while the Classroom is closed', async () => {
       // Given a closed Classroom with a Student and a second ClassroomTeacher
       const inputOwner = await signInTeacher(e2e, TEACHER_EMAIL);

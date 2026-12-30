@@ -8,7 +8,6 @@ import {
   Get,
   HttpCode,
   Param,
-  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -33,7 +32,7 @@ import {
   JoinClassroomDto,
   JoinedClassroomDto,
   ListClassroomStudentsDto,
-  MoveStudentDto,
+  MoveStudentsDto,
   MySectionDto,
 } from './dto';
 import { EnrollmentsService } from './enrollments.service';
@@ -149,21 +148,23 @@ export class EnrollmentsController {
     );
   }
 
-  /** A ClassroomTeacher moves a Student to another Section. */
-  @Patch(':id/students/:userId')
+  /** A ClassroomTeacher moves one or several Students to another Section. */
+  @Post(':id/students/move')
+  @HttpCode(200)
   @Roles([Role.TEACHER])
   @ClassroomAccess()
   @ApiOperation({
-    summary: 'Move a Student to another Section',
+    summary: 'Move Students to another Section',
     description:
-      'ClassroomTeachers only, open or closed, even when joining is closed for that Section.',
+      'ClassroomTeachers only, open or closed, even when joining is closed for that Section. Moves everyone or nobody; ' +
+      'a Student already in that Section stays there.',
   })
   @ApiOkResponse()
   @ApiResponse({ status: 400, description: 'Body fails validation.' })
   @ApiResponse({
     status: 404,
     description:
-      '`STUDENT_NOT_FOUND` when the User has no Enrollment in the Classroom.',
+      '`STUDENT_NOT_FOUND` when any of the Users has no Enrollment in the Classroom.',
     schema: errorSchema(API_ERROR_CODE.STUDENT_NOT_FOUND),
   })
   @ApiResponse({
@@ -171,14 +172,13 @@ export class EnrollmentsController {
     description: 'The Classroom has no Section with that number.',
     schema: errorSchema(API_ERROR_CODE.SECTION_NOT_FOUND),
   })
-  moveStudent(
+  moveStudents(
     @Param('id', ParsePositiveIntPipe) classroomId: number,
-    @Param('userId', ParsePositiveIntPipe) movedUserId: number,
-    @Body() { sectionNumber }: MoveStudentDto,
+    @Body() { userIds, sectionNumber }: MoveStudentsDto,
   ): Promise<void> {
-    return this.enrollmentsService.moveStudent(
+    return this.enrollmentsService.moveStudents(
       classroomId,
-      movedUserId,
+      userIds,
       sectionNumber,
     );
   }

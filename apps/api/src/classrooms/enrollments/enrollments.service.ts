@@ -1,6 +1,6 @@
 import { API_ERROR_CODE } from '@repo/lib/api/error-codes';
 import { normalizeJoinCode } from '@repo/lib/classroom/join-code';
-import type { ModelRow } from '@repo/prisma';
+import { db, type ModelRow } from '@repo/prisma';
 import {
   ConflictException,
   Injectable,
@@ -202,60 +202,59 @@ export class EnrollmentsService {
   }
 
   /**
-   * Moves a Student to another Section of the same Classroom, even when joining or the Classroom is closed.
-   * 404 STUDENT_NOT_FOUND when the moved User has no Enrollment in the Classroom.
+   * Moves every one of `movedUserIds`, which are all different, to another Section of the same Classroom,
+   * or none of them, even when joining or the Classroom is closed.
+   * 404 STUDENT_NOT_FOUND when any of them has no Enrollment in the Classroom.
    * 422 SECTION_NOT_FOUND when the Classroom has no Section with that number.
    */
-  async moveStudent(
+  async moveStudents(
     classroomId: ModelRow<'Classroom'>['id'],
-    movedUserId: ModelRow<'User'>['id'],
+    movedUserIds: readonly ModelRow<'User'>['id'][],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<void> {
-    const enrollment = await this.prismaService.Enrollment.where({
-      classroomId,
-      userId: movedUserId,
-    })
-      .select('id')
-      .first();
-    if (!enrollment) {
-      throw new NotFoundException({
-        code: API_ERROR_CODE.STUDENT_NOT_FOUND,
-        message: 'Student not found',
-      });
-    }
-    const section = await this.prismaService.Section.where({
-      classroomId,
-      number: sectionNumber,
-    })
-      .select('id')
-      .first();
-    if (!section) {
-      throw new UnprocessableEntityException({
-        code: API_ERROR_CODE.SECTION_NOT_FOUND,
-        message: 'Section not found',
-      });
-    }
-    try {
-      const movedCount = await this.prismaService.Enrollment.where({
-        id: enrollment.id,
-      }).updateAndCount({ sectionId: section.id });
-      // Another request removed the Student after the check.
-      if (!movedCount) {
+    await db.transaction(async (tx) => {
+      // Only a filter so far: nothing is sent to Postgres until `.all()` and `.updateAndCount()`.
+      const enrollmentsQuery = tx.orm.public.Enrollment.where({
+        classroomId,
+      }).where(({ userId }) => userId.in(movedUserIds));
+      // Locked in one order, so that two moves of the same Students wait for each other
+      // instead of deadlocking. It also keeps them all enrolled until the write.
+      const enrollments = await enrollmentsQuery
+        .select('id')
+        .orderBy((enrollment) => enrollment.id.asc())
+        .forNoKeyUpdate()
+        .all();
+      if (enrollments.length < movedUserIds.length) {
         throw new NotFoundException({
           code: API_ERROR_CODE.STUDENT_NOT_FOUND,
           message: 'Student not found',
         });
       }
-    } catch (error) {
-      // Another request removed the Section after the check.
-      if (isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY)) {
+      const section = await tx.orm.public.Section.where({
+        classroomId,
+        number: sectionNumber,
+      })
+        .select('id')
+        .first();
+      if (!section) {
         throw new UnprocessableEntityException({
           code: API_ERROR_CODE.SECTION_NOT_FOUND,
           message: 'Section not found',
         });
       }
-      throw error;
-    }
+      try {
+        await enrollmentsQuery.updateAndCount({ sectionId: section.id });
+      } catch (error) {
+        // Another request removed the Section after the check.
+        if (isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY)) {
+          throw new UnprocessableEntityException({
+            code: API_ERROR_CODE.SECTION_NOT_FOUND,
+            message: 'Section not found',
+          });
+        }
+        throw error;
+      }
+    });
   }
 
   /**
