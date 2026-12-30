@@ -24,9 +24,12 @@ objects to remove in one transaction, and RustFS cannot take part in it.
 The page guards against a mistake: it shows how many Students, Problems and Submissions will be erased, and Delete stays
 disabled until the owner types the course code.
 
-The foreign keys from Enrollment to Classroom and Section, and from Submission to Problem, stay `onDelete: Restrict`.
-Deleting a Classroom removes those rows explicitly, in one transaction, so no other delete can erase a Student's work by
-cascade.
+The foreign keys from Submission to Problem and to User stay `onDelete: Restrict`. Deleting a Classroom removes its
+Submissions explicitly, in one transaction, so no other delete can erase a Student's work by cascade.
+
+An Enrollment holds no work, so since 2026-12-30 its foreign keys to Classroom, Section and User are `Cascade` (they
+were `Restrict`). A Section with Students still cannot be removed: the API checks for Enrollments while it holds a lock
+on the Section.
 
 ## Considered Options
 

@@ -19,10 +19,6 @@ import {
   CLASSROOM_TEACHER_UNIQUE_CONSTRAINT,
   DEFAULT_GRADING_MODE,
 } from './classrooms.constants';
-import {
-  ENROLLMENT_CLASSROOM_FOREIGN_KEY,
-  ENROLLMENT_SECTION_FOREIGN_KEY,
-} from '@/classrooms/enrollments/enrollments.constants';
 import { ClockService } from '@/clock/clock.service';
 import { buildLikePattern } from '@/common/utils/build-like-pattern.util';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
@@ -359,36 +355,48 @@ export class ClassroomsService {
   }
 
   /**
-   * Deletes the Classroom `userId` owns.
+   * Deletes the Classroom `userId` owns with everything in it, open or closed (ADR 0010).
    * 404 CLASSROOM_NOT_FOUND when another request deleted it, or handed it over, after the access check.
-   * 409 CLASSROOM_NOT_EMPTY when it has Enrollments.
    */
   async deleteClassroom(
     userId: ModelRow<'User'>['id'],
     classroomId: ModelRow<'Classroom'>['id'],
   ): Promise<void> {
-    try {
-      const deletedCount = await this.prismaService.Classroom.where({
+    await db.transaction(async (tx) => {
+      const ownClassroom = tx.orm.public.Classroom.where({
         id: classroomId,
         ownerId: userId,
-      }).deleteAndCount();
-      if (!deletedCount) {
+      });
+      // `forUpdate` on the Classroom and its Problems, unlike `forNoKeyUpdate`, also waits for the Enrollments
+      // and Submissions being saved and holds back new ones, which then fail on their foreign key.
+      const lockedClassroom = await ownClassroom
+        .select('id')
+        .forUpdate()
+        .first();
+      if (!lockedClassroom) {
         throw new NotFoundException({
           code: API_ERROR_CODE.CLASSROOM_NOT_FOUND,
           message: 'Classroom not found',
         });
       }
-    } catch (error) {
-      // The delete cascades to the Sections, so either foreign key may refuse it first.
-      const isNotEmpty =
-        isConstraintViolation(error, ENROLLMENT_CLASSROOM_FOREIGN_KEY) ||
-        isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY);
-      if (!isNotEmpty) throw error;
-      throw new ConflictException({
-        code: API_ERROR_CODE.CLASSROOM_NOT_EMPTY,
-        message: 'The Classroom has Students',
-      });
-    }
+      const problems = await tx.orm.public.Problem.where({ classroomId })
+        .select('id')
+        .orderBy((problem) => problem.id.asc())
+        .forUpdate()
+        .all();
+      // In the order in which moving and removing Students lock them, so that the requests wait for each other
+      // instead of deadlocking.
+      await tx.orm.public.Enrollment.where({ classroomId })
+        .select('id')
+        .orderBy((enrollment) => enrollment.id.asc())
+        .forNoKeyUpdate()
+        .all();
+      // Submissions do not cascade, so that no other delete erases a Student's work; everything else does.
+      await tx.orm.public.Submission.where(({ problemId }) =>
+        problemId.in(problems.map(({ id }) => id)),
+      ).deleteAndCount();
+      await ownClassroom.deleteAndCount();
+    });
   }
 
   /**

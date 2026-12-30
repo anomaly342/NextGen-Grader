@@ -508,7 +508,7 @@ async function findOrCreateUser(
   return id;
 }
 
-/** Deletes every Classroom the seed Teacher owns, with the Submissions and Enrollments that block it. */
+/** Deletes every Classroom the seed Teacher owns, with the Submissions that block it. */
 async function removePreviousSeed(
   tx: Transaction,
   teacherId: UserId,
@@ -516,12 +516,6 @@ async function removePreviousSeed(
   await tx.execute(
     tx.raw.sql`DELETE FROM "Submission" WHERE "problemId" IN (
       SELECT p.id FROM "Problem" p JOIN "Classroom" c ON c.id = p."classroomId" WHERE c."ownerId" = ${teacherId})`
-      .affectedCount()
-      .build(),
-  );
-  await tx.execute(
-    tx.raw.sql`DELETE FROM "Enrollment" WHERE "classroomId" IN (
-      SELECT id FROM "Classroom" WHERE "ownerId" = ${teacherId})`
       .affectedCount()
       .build(),
   );

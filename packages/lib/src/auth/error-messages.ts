@@ -31,7 +31,6 @@ const ERROR_MESSAGES: Readonly<Record<KnownErrorCode, string>> = {
   JOINING_CLOSED: 'Joining is closed for this Section. Ask your teacher.',
   CLASSROOM_CLOSED: 'This Classroom is closed.',
   ALREADY_ENROLLED: 'You are already in this Classroom.',
-  CLASSROOM_NOT_EMPTY: 'A Classroom with Students cannot be deleted.',
   SECTION_NOT_EMPTY: 'A Section with Students cannot be deleted.',
   PROBLEM_NOT_FOUND: 'Problem not found.',
   LATE_SUBMISSIONS_CLOSED: 'Late Submissions are closed for this Problem.',

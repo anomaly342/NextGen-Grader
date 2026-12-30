@@ -520,71 +520,98 @@ describe('Enrollments (e2e)', () => {
   });
 
   it.each(['open', 'closed'])(
-    'deleting an %s Classroom with Students is refused with CLASSROOM_NOT_EMPTY',
+    'deleting an %s Classroom with Students removes it for them, and its Join codes stop working',
     async (inputState) => {
       // Given a Classroom with two Sections, and a Student in one of them
       const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
       const inputId = await createClassroom(inputTeacher);
-      const inputSection = await createSection(inputTeacher, inputId);
-      await createSection(inputTeacher, inputId);
+      const inputSections = [
+        await createSection(inputTeacher, inputId),
+        await createSection(inputTeacher, inputId),
+      ];
       const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
-      await join(inputStudent, inputSection).expect(201);
+      await join(inputStudent, inputSections[0]).expect(201);
       if (inputState === 'closed') {
         await inputTeacher.post(`/api/classrooms/${inputId}/close`).expect(200);
       }
       // When the owner deletes it
-      await expectErrorCode(
-        inputTeacher.delete(`/api/classrooms/${inputId}`),
-        409,
-        'CLASSROOM_NOT_EMPTY',
-      );
-      // Then it still has both Sections and the Student
-      const actualClassroom = await inputTeacher
-        .get(`/api/classrooms/${inputId}`)
-        .expect(200);
-      expect(actualClassroom.body).toMatchObject({
-        sections: [{ number: 1 }, { number: 2 }],
-      });
-      const actualSection = await inputTeacher
-        .get(`/api/classrooms/${inputId}/sections/1`)
-        .expect(200);
-      expect(actualSection.body).toMatchObject({ studentCount: 1 });
+      await inputTeacher.delete(`/api/classrooms/${inputId}`).expect(204);
+      // Then neither of them finds it any more
+      for (const inputDevice of [inputTeacher, inputStudent]) {
+        const actualResponse = await inputDevice
+          .get('/api/classrooms')
+          .expect(200);
+        expect(actualResponse.body).toMatchObject({ items: [], total: 0 });
+      }
+      // And no Section can be joined
+      for (const inputSection of inputSections) {
+        await expectErrorCode(
+          join(inputStudent, inputSection),
+          404,
+          'JOIN_CODE_INVALID',
+        );
+      }
     },
   );
 
-  it.each<[string, string, (classroomId: number) => string]>([
-    [
-      'Section',
-      'SECTION_NOT_EMPTY',
-      (id) => `/api/classrooms/${id}/sections/1`,
-    ],
-    ['Classroom', 'CLASSROOM_NOT_EMPTY', (id) => `/api/classrooms/${id}`],
-  ])(
-    'when a join meets the deletion of its %s, exactly one of them succeeds',
-    async (_label, expectedCode, getPath) => {
-      const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
-      const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
-      for (let round = 0; round < 10; round++) {
-        // Given a Classroom with an empty Section
-        const inputId = await createClassroom(inputTeacher);
-        const inputSection = await createSection(inputTeacher, inputId);
-        // When a Student joins at the same moment as it is deleted
-        const [actualJoin, actualDelete] = await Promise.all([
+  it('when a join meets the deletion of its Section, exactly one of them succeeds', async () => {
+    const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+    const inputStudent = await signInStudent(e2e, STUDENT_EMAIL);
+    for (let round = 0; round < 10; round++) {
+      // Given a Classroom with an empty Section
+      const inputId = await createClassroom(inputTeacher);
+      const inputSection = await createSection(inputTeacher, inputId);
+      // When a Student joins at the same moment as it is deleted
+      const [actualJoin, actualDelete] = await Promise.all([
+        join(inputStudent, inputSection),
+        inputTeacher.delete(`/api/classrooms/${inputId}/sections/1`),
+      ]);
+      // Then either the join or the deletion is refused, never with a 500
+      if (actualJoin.status === 201) {
+        expect(actualDelete.status).toBe(409);
+        expect(actualDelete.body).toMatchObject({ code: 'SECTION_NOT_EMPTY' });
+      } else {
+        expect(actualDelete.status).toBe(204);
+        expect(actualJoin.status).toBe(404);
+        expect(actualJoin.body).toMatchObject({ code: 'JOIN_CODE_INVALID' });
+      }
+    }
+  });
+
+  it('when joins meet the deletion of their Classroom, it is always deleted and no join gets a 500', async () => {
+    const inputTeacher = await signInTeacher(e2e, TEACHER_EMAIL);
+    const inputStudents = [
+      await signInStudent(e2e, STUDENT_EMAIL),
+      await signInStudent(e2e, CLASSMATE_EMAIL),
+    ];
+    for (let round = 0; round < 10; round++) {
+      // Given a Classroom with an empty Section
+      const inputId = await createClassroom(inputTeacher);
+      const inputSection = await createSection(inputTeacher, inputId);
+      // When two Students join at the same moment as it is deleted
+      const [actualDelete, ...actualJoins] = await Promise.all([
+        inputTeacher.delete(`/api/classrooms/${inputId}`),
+        ...inputStudents.map((inputStudent) =>
           join(inputStudent, inputSection),
-          inputTeacher.delete(getPath(inputId)),
-        ]);
-        // Then either the join or the deletion is refused, never with a 500
-        if (actualJoin.status === 201) {
-          expect(actualDelete.status).toBe(409);
-          expect(actualDelete.body).toMatchObject({ code: expectedCode });
-        } else {
-          expect(actualDelete.status).toBe(204);
+        ),
+      ]);
+      // Then it is deleted, whether a join came before or after
+      expect(actualDelete.status).toBe(204);
+      for (const actualJoin of actualJoins) {
+        if (actualJoin.status !== 201) {
           expect(actualJoin.status).toBe(404);
           expect(actualJoin.body).toMatchObject({ code: 'JOIN_CODE_INVALID' });
         }
       }
-    },
-  );
+    }
+    // And no Student is left in any of them
+    for (const inputStudent of inputStudents) {
+      const actualResponse = await inputStudent
+        .get('/api/classrooms')
+        .expect(200);
+      expect(actualResponse.body).toMatchObject({ items: [], total: 0 });
+    }
+  });
 
   it('opening a Section shows how many Students are in it', async () => {
     // Given two Sections, with two Students in Section 1 and one in Section 2

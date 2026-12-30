@@ -1005,6 +1005,30 @@ describe('Problems (e2e)', () => {
         { digest: actualSubmissions[0].sourceDigest },
       ]);
     });
+
+    it('answers PROBLEM_NOT_FOUND when the Classroom is deleted before the Submission is saved', async () => {
+      // Given an opened Problem
+      const { teacher, classroomId, sections, student } =
+        await setUpClassroom(e2e);
+      const inputProblem = await createProblem(e2e, classroomId, 'Lab 20');
+      await assignProblem(e2e, classroomId, sections[0], inputProblem.id);
+      // When the owner deletes the Classroom once the Student's upload has passed every check
+      const inputRealStore = fsObjectsService.store.bind(
+        fsObjectsService,
+      ) as FsObjectsService['store'];
+      const mockStore = jest
+        .spyOn(fsObjectsService, 'store')
+        .mockImplementationOnce(async (...storeArguments) => {
+          await teacher.delete(`/api/classrooms/${classroomId}`).expect(204);
+          return inputRealStore(...storeArguments);
+        });
+      const actualResponse = await upload(student, inputProblem.id);
+      mockStore.mockRestore();
+      // Then the upload is refused, and leaves nothing behind
+      expect(actualResponse.status).toBe(404);
+      expect(actualResponse.body).toMatchObject({ code: 'PROBLEM_NOT_FOUND' });
+      await expectNoSubmissions();
+    });
   });
 
   describe('Access to one Problem', () => {

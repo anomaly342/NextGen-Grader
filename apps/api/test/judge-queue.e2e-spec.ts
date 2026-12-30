@@ -1,10 +1,15 @@
 import { getQueueToken } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import { SubmissionStatus, Verdict } from '@repo/prisma';
 import type { Queue } from 'bullmq';
 import { Client as PostgresClient } from 'pg';
 import { JUDGE_QUEUE_NAME } from '@/judge/judge.constants';
 import { JudgeService } from '@/judge/judge.service';
 import { PrismaService } from '@/prisma/prisma.service';
+import { assignProblem } from './support/assign-problem.util';
+import { createClassroom } from './support/create-classroom.util';
+import { createProblem } from './support/create-problem.util';
+import { createSection } from './support/create-section.util';
 import { createSubmission } from './support/create-submission.util';
 import { createWaitingSubmission } from './support/create-waiting-submission.util';
 import { createE2eApp } from './support/e2e-app.util';
@@ -253,5 +258,45 @@ describe('Judge queue (e2e)', () => {
     // Then the job changes neither its score nor its Results
     expect(expectedSubmission.score).toBe(25);
     expect(await getSubmission(student, inputId)).toEqual(expectedSubmission);
+  });
+
+  it('ends quietly when the Classroom is deleted during the judging, and the Student can submit elsewhere at once', async () => {
+    // Given a Student in two Classrooms, whose Submission a slow judge is running in the first
+    const { teacher, student, classroomId, problemId } =
+      await setUpProblem(e2e);
+    const inputOtherId = await createClassroom(teacher);
+    const inputOtherSection = await createSection(teacher, inputOtherId);
+    await student
+      .post('/api/classrooms/join')
+      .send({ joinCode: inputOtherSection.joinCode })
+      .expect(201);
+    const inputOtherProblem = await createProblem(e2e, inputOtherId, 'A - B');
+    await assignProblem(
+      e2e,
+      inputOtherId,
+      inputOtherSection,
+      inputOtherProblem.id,
+    );
+    fakeCmsWorker.replyDelayMs = 300;
+    const inputId = await uploadSource(student, problemId);
+    let actualSubmission = await getSubmission(student, inputId);
+    while (actualSubmission.status !== SubmissionStatus.JUDGING) {
+      actualSubmission = await getSubmission(student, inputId);
+    }
+    const mockLogError = jest.spyOn(Logger.prototype, 'error');
+    // When the owner deletes the first Classroom, and the Student submits in the other
+    await teacher.delete(`/api/classrooms/${classroomId}`).expect(204);
+    const inputNextId = await uploadSource(student, inputOtherProblem.id);
+    await waitForIdleQueue(queue);
+    const actualErrors = [...mockLogError.mock.calls];
+    mockLogError.mockRestore();
+    // Then the judging of the first is neither reported nor tried again
+    expect(actualErrors).toEqual([]);
+    expect(await queue.getDelayed()).toEqual([]);
+    // And the next one was judged
+    expect(await getSubmission(student, inputNextId)).toMatchObject({
+      status: 'DONE',
+      score: 100,
+    });
   });
 });

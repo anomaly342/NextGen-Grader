@@ -165,7 +165,7 @@ async function main(): Promise<void> {
     printReport(submissions);
   } finally {
     const ids = submissions.map(({ id }) => id);
-    // A job still queued finds its Submission gone and does nothing; one being judged only logs an error in the API.
+    // A job still queued finds its Submission gone and does nothing; one being judged ends without saving anything.
     await prismaService.Submission.where((submission) =>
       submission.id.in(ids),
     ).deleteAll();

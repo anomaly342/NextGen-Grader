@@ -1,5 +1,5 @@
 import { db } from '@repo/prisma';
-import request, { type Test } from 'supertest';
+import request, { type Response, type Test } from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SessionsService } from '@/sessions/sessions.service';
@@ -7,9 +7,11 @@ import { assignProblem } from './support/assign-problem.util';
 import { createClassroom } from './support/create-classroom.util';
 import { createProblem } from './support/create-problem.util';
 import { createSection } from './support/create-section.util';
+import { createSubmission } from './support/create-submission.util';
 import { createE2eApp } from './support/e2e-app.util';
 import { MINIMAL_CLASSROOM } from './support/e2e-data.constants';
 import { expectErrorCode } from './support/expect-error-code.util';
+import { getSubmission } from './support/get-submission.util';
 import { getUserId } from './support/get-user-id.util';
 import type { E2eApp } from './support/interfaces';
 import { setUpClassroom } from './support/set-up-classroom.util';
@@ -17,6 +19,7 @@ import { signInClassroomTeacher } from './support/sign-in-classroom-teacher.util
 import { signInStudent } from './support/sign-in-student.util';
 import { signInTeacher } from './support/sign-in-teacher.util';
 import { signInWithGoogle } from './support/sign-in-with-google.util';
+import { storeText } from './support/store-text.util';
 
 const TEACHER_EMAIL = 'somsak.t@kmutnb.ac.th';
 
@@ -833,6 +836,143 @@ describe('Classrooms (e2e)', () => {
       // When the owner deletes it
       // Then it is allowed
       await inputOwner.delete(`/api/classrooms/${inputId}`).expect(204);
+    });
+
+    it('erases its Problems and every Submission, a removed Student’s too, and nothing of another Classroom', async () => {
+      // Given two Classrooms, each with a Student's judged Submission to its own Problem
+      const { teacher, classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e);
+      const inputOtherId = await createClassroom(teacher);
+      const inputOtherSection = await createSection(teacher, inputOtherId);
+      await student
+        .post('/api/classrooms/join')
+        .send({ joinCode: inputOtherSection.joinCode })
+        .expect(201);
+      const inputProblemIds: number[] = [];
+      const inputSubmissionIds: number[] = [];
+      for (const [inputId, inputSection] of [
+        [classroomId, sections[0]],
+        [inputOtherId, inputOtherSection],
+      ] as const) {
+        const { id: problemId } = await createProblem(e2e, inputId, 'A + B');
+        await assignProblem(e2e, inputId, inputSection, problemId);
+        inputProblemIds.push(problemId);
+        const inputSubmissionId = await createSubmission(
+          e2e,
+          studentId,
+          problemId,
+          {
+            createdAt: new Date('2026-10-20T16:00:00.000Z'),
+            verdicts: ['ACCEPTED', 'WRONG_ANSWER'],
+          },
+        );
+        inputSubmissionIds.push(inputSubmissionId);
+      }
+      const [, inputOtherProblemId] = inputProblemIds;
+      const [inputErasedId, inputKeptId] = inputSubmissionIds;
+      const expectedSubmission = await getSubmission(student, inputKeptId);
+      // And the Student was removed from the first one
+      await teacher
+        .post(`/api/classrooms/${classroomId}/students/remove`)
+        .send({ userIds: [studentId] })
+        .expect(200);
+      // When the owner deletes the first one
+      await teacher.delete(`/api/classrooms/${classroomId}`).expect(204);
+      // Then its Submission is gone, and only the other Classroom's rows are left
+      await expectErrorCode(
+        student.get(`/api/submissions/${inputErasedId}`),
+        404,
+        'SUBMISSION_NOT_FOUND',
+      );
+      const { Problem, Submission, Result } = e2e.app.get(PrismaService);
+      const actualProblems = await Problem.select('id').all();
+      expect(actualProblems).toEqual([{ id: inputOtherProblemId }]);
+      const actualSubmissions = await Submission.select('id').all();
+      expect(actualSubmissions).toEqual([{ id: inputKeptId }]);
+      const actualResults = await Result.select('submissionId').all();
+      expect(actualResults).toEqual([
+        { submissionId: inputKeptId },
+        { submissionId: inputKeptId },
+      ]);
+      // And the Student sees their Submission there as before
+      expect(await getSubmission(student, inputKeptId)).toEqual(
+        expectedSubmission,
+      );
+    });
+
+    it('erases a Submission that was being saved when the delete arrived', async () => {
+      // Given a Classroom with a Problem
+      const { teacher, classroomId, studentId } = await setUpClassroom(e2e);
+      const { id: problemId } = await createProblem(e2e, classroomId, 'A + B');
+      const inputDigest = await storeText(e2e, 'int main() {}\n');
+      // When the owner deletes it while a Submission to it is not committed yet
+      const { inputDelete } = await db.transaction(async (tx) => {
+        await tx.orm.public.Submission.create({
+          userId: studentId,
+          problemId,
+          sourceDigest: inputDigest,
+        });
+        // `.then` sends the request now; without it supertest waits for the `await`.
+        const inputDelete = teacher
+          .delete(`/api/classrooms/${classroomId}`)
+          .then((response) => response);
+        await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
+        // In an object, because the transaction would wait for a bare promise.
+        return { inputDelete };
+      });
+      const actualResponse = await inputDelete;
+      // Then the delete waited for it and erased it too
+      expect(actualResponse.status).toBe(204);
+      expect(await e2e.app.get(PrismaService).Submission.all()).toEqual([]);
+    });
+
+    it('waits for a request that is moving its Students instead of deadlocking with it', async () => {
+      // Given two Students, the first stored after the second because they were moved
+      const { teacher, classroomId, sections, student, studentId } =
+        await setUpClassroom(e2e, MINIMAL_CLASSROOM, 2);
+      const inputClassmate = await signInStudent(
+        e2e,
+        's6601012345679@email.kmutnb.ac.th',
+      );
+      await inputClassmate
+        .post('/api/classrooms/join')
+        .send({ joinCode: sections[0].joinCode })
+        .expect(201);
+      await teacher
+        .post(`/api/classrooms/${classroomId}/students/move`)
+        .send({ userIds: [studentId], sectionNumber: 2 })
+        .expect(200);
+      const inputUserIds = [studentId, await getUserId(inputClassmate)];
+      // When the owner deletes the Classroom while a request locks the Students one after the other
+      const { inputDelete } = await db.transaction(async (tx) => {
+        let inputDelete: Promise<Response> | undefined;
+        for (const inputUserId of inputUserIds) {
+          await tx.orm.public.Enrollment.where({
+            classroomId,
+            userId: inputUserId,
+          })
+            .select('id')
+            .forNoKeyUpdate()
+            .first();
+          // `.then` sends the request now; without it supertest waits for the `await`.
+          inputDelete ??= teacher
+            .delete(`/api/classrooms/${classroomId}`)
+            .then((response) => response);
+          await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
+        }
+        // In an object, because the transaction would wait for a bare promise.
+        return { inputDelete };
+      });
+      const actualResponse = await inputDelete;
+      // Then both succeed, and neither Student has the Classroom any more
+      expect(actualResponse?.status).toBe(204);
+      for (const inputDevice of [student, inputClassmate]) {
+        await expectErrorCode(
+          inputDevice.get(`/api/classrooms/${classroomId}`),
+          404,
+          'CLASSROOM_NOT_FOUND',
+        );
+      }
     });
 
     it('deleting: an outsider Teacher gets 404, a Student 403, and nothing changes', async () => {

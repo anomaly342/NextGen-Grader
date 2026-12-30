@@ -221,21 +221,19 @@ export class ClassroomsController {
     return this.classroomsService.reopenClassroom(classroomId);
   }
 
-  /** The Classroom owner deletes a Classroom. */
+  /** The Classroom owner deletes a Classroom with everything in it. */
   @Delete(':id')
   @HttpCode(204)
   @Roles([Role.TEACHER])
   @ClassroomAccess({ ownerOnly: true })
   @ApiOperation({
-    summary: 'Delete a Classroom',
-    description: 'The Classroom owner only, open or closed.',
+    summary: 'Delete a Classroom with everything in it',
+    description:
+      'The Classroom owner only, open or closed. Erases its Sections, Enrollments, Problems, test cases, Submissions and Results, ' +
+      'and so every grade, in one transaction; nothing brings them back. ' +
+      'Submissions of removed Students and those still being judged are erased too.',
   })
   @ApiNoContentResponse()
-  @ApiResponse({
-    status: 409,
-    description: 'The Classroom has Enrollments.',
-    schema: errorSchema(API_ERROR_CODE.CLASSROOM_NOT_EMPTY),
-  })
   deleteClassroom(
     @CurrentUser() sessionUser: SessionUser,
     @Param('id', ParsePositiveIntPipe) classroomId: number,

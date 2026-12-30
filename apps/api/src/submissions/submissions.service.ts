@@ -36,7 +36,10 @@ import type {
   SubmissionTestcaseDto,
 } from './dto';
 import type { OwnSubmission } from './interfaces';
-import { IN_PROGRESS_UNIQUE_INDEX } from './submissions.constants';
+import {
+  IN_PROGRESS_UNIQUE_INDEX,
+  SUBMISSION_PROBLEM_FOREIGN_KEY,
+} from './submissions.constants';
 
 /** Takes a Student's Submissions, and shows them as the Student who sent them sees them. */
 @Injectable()
@@ -140,6 +143,13 @@ export class SubmissionsService {
             throw new ConflictException({
               code: API_ERROR_CODE.SUBMISSION_IN_PROGRESS,
               message: 'Another Submission is still being judged',
+            });
+          }
+          // The Classroom was deleted since the check above.
+          if (isConstraintViolation(err, SUBMISSION_PROBLEM_FOREIGN_KEY)) {
+            throw new NotFoundException({
+              code: API_ERROR_CODE.PROBLEM_NOT_FOUND,
+              message: 'Problem not found',
             });
           }
           throw err;

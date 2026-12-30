@@ -17,6 +17,7 @@ export async function setUpProblem(
   changes: Partial<ModelRow<'SectionProblem'>> = {},
   sampleInput = '1 2\n',
 ): Promise<{
+  teacher: TestAgent;
   student: TestAgent;
   studentId: number;
   classroomId: number;
@@ -24,7 +25,7 @@ export async function setUpProblem(
   problemId: number;
 }> {
   const prismaService = e2e.app.get(PrismaService);
-  const { classroomId, sections, student, studentId } =
+  const { teacher, classroomId, sections, student, studentId } =
     await setUpClassroom(e2e);
   const { id: problemId } = await prismaService.Problem.create({
     classroomId,
@@ -46,5 +47,5 @@ export async function setUpProblem(
     });
   }
   await assignProblem(e2e, classroomId, sections[0], problemId, changes);
-  return { student, studentId, classroomId, sections, problemId };
+  return { teacher, student, studentId, classroomId, sections, problemId };
 }

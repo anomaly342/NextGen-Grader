@@ -4,7 +4,7 @@ import {
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
 } from '@repo/lib/classroom/join-code';
-import type { ModelRow } from '@repo/prisma';
+import { db, type ModelRow } from '@repo/prisma';
 import {
   ConflictException,
   Injectable,
@@ -12,7 +12,6 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ENROLLMENT_SECTION_FOREIGN_KEY } from '@/classrooms/enrollments/enrollments.constants';
 import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { SectionDto, UpdateSectionDto } from './dto';
@@ -322,26 +321,35 @@ export class SectionsService {
     classroomId: ModelRow<'Classroom'>['id'],
     sectionNumber: ModelRow<'Section'>['number'],
   ): Promise<void> {
-    try {
-      const deletedCount = await this.prismaService.Section.where({
+    await db.transaction(async (tx) => {
+      // `forUpdate`, unlike `forNoKeyUpdate`, also waits for the Students joining or being moved here and holds
+      // back new ones: deleting the Section would erase their Enrollments.
+      const section = await tx.orm.public.Section.where({
         classroomId,
         number: sectionNumber,
-      }).deleteAndCount();
-      if (!deletedCount) {
+      })
+        .select('id')
+        .forUpdate()
+        .first();
+      if (!section) {
         throw new NotFoundException({
           code: API_ERROR_CODE.SECTION_NOT_FOUND,
           message: 'Section not found',
         });
       }
-    } catch (error) {
-      if (isConstraintViolation(error, ENROLLMENT_SECTION_FOREIGN_KEY)) {
+      const enrollment = await tx.orm.public.Enrollment.where({
+        sectionId: section.id,
+      })
+        .select('id')
+        .first();
+      if (enrollment) {
         throw new ConflictException({
           code: API_ERROR_CODE.SECTION_NOT_EMPTY,
           message: 'The Section has Students',
         });
       }
-      throw error;
-    }
+      await tx.orm.public.Section.where({ id: section.id }).deleteAndCount();
+    });
   }
 
   /** A random Join code. It may already be used: callers write it under the unique constraint and retry. */

@@ -10,6 +10,7 @@ import {
 import { IN_PROGRESS_STATUSES } from '@repo/lib/submission/submission-progress';
 import { db, SubmissionStatus, type ModelRow } from '@repo/prisma';
 import { getPoints } from '@/common/utils/get-points.util';
+import { isConstraintViolation } from '@/common/utils/is-constraint-violation.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SocketsGateway } from '@/sockets/sockets.gateway';
 import { TestcasesService } from '@/testcases/testcases.service';
@@ -31,6 +32,7 @@ import {
   JUDGE_JOB_NAME,
   JUDGE_JOB_OPTIONS,
   JUDGE_QUEUE_NAME,
+  RESULT_SUBMISSION_FOREIGN_KEY,
 } from './judge.constants';
 import type { JudgeJobData, SubmissionToJudge } from './interfaces';
 import type { SubmissionJudging } from './workers/interfaces';
@@ -95,7 +97,7 @@ export class JudgeService {
    * Workers fail it, or when anything else fails on its last run; before that,
    * the failure is thrown, so that BullMQ runs the job again. When the API
    * closes, the failure is always thrown: after the last run the cron job
-   * queues the Submission again.
+   * queues the Submission again. A Submission deleted meanwhile is no failure.
    */
   async judge(
     submissionId: ModelRow<'Submission'>['id'],
@@ -106,6 +108,8 @@ export class JudgeService {
       if (submission) await this.compileAndRun(submission);
     } catch (err) {
       if (err instanceof WorkersClosedError) throw err;
+      // The Submission was deleted while it was judged, as when its Classroom is.
+      if (isConstraintViolation(err, RESULT_SUBMISSION_FOREIGN_KEY)) return;
       this.logger.error(
         `Submission ${submissionId}: ${(err as Error).message}`,
       );

@@ -92,7 +92,8 @@ const count = await db.transaction(async (tx) => {
     (await tx.orm.public.User.where({ email: SEED_TEACHER.email })
       .select('id')
       .first()) ?? (await tx.orm.public.User.select('id').create(SEED_TEACHER));
-  await removePreviousSeed(tx, teacher.id);
+  // The previous run's Classrooms, with everything in them.
+  await tx.orm.public.Classroom.where({ ownerId: teacher.id }).deleteAll();
 
   for (const [index, classroom] of CLASSROOMS.entries()) {
     const [
@@ -153,20 +154,6 @@ console.log(
   `Enrolled ${DEV_STUDENT.username} / password123 in ${count} seed Classrooms.`,
 );
 await db.close();
-
-/** Deletes every Classroom the seed Teacher owns, with the Enrollments that block it. */
-async function removePreviousSeed(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  teacherId: number,
-): Promise<void> {
-  const classrooms = await tx.orm.public.Classroom.where({ ownerId: teacherId })
-    .select('id')
-    .all();
-  for (const { id } of classrooms) {
-    await tx.orm.public.Enrollment.where({ classroomId: id }).deleteAll();
-    await tx.orm.public.Classroom.where({ id }).delete();
-  }
-}
 
 /** A random Join code; a clash with an existing one fails the run, so run it again. */
 function createJoinCode(): string {

@@ -3,6 +3,9 @@ export const JUDGE_QUEUE_NAME = 'judge';
 
 export const JUDGE_JOB_NAME = 'judge';
 
+/** The foreign key from a Result to its Submission. */
+export const RESULT_SUBMISSION_FOREIGN_KEY = 'Result_submissionId_fkey';
+
 /**
  * What every judging job has in common. `attempts` is how often a Submission
  * is judged before it is a Judge error, when judging fails for another reason

@@ -145,11 +145,11 @@ model SectionTeacher {
 model Enrollment {
   id          Int       @id @default(autoincrement())
   classroomId Int // always the Section's Classroom: the composite relation holds them together
-  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   sectionId   Int
-  section     Section   @relation(fields: [sectionId, classroomId], references: [id, classroomId], onDelete: Restrict)
+  section     Section   @relation(fields: [sectionId, classroomId], references: [id, classroomId], onDelete: Cascade) // the API refuses to remove a Section with Students
   userId      Int
-  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict) // the Submissions spec decides what deleting a User does
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade) // a User with Submissions still cannot be deleted
 
   updatedAt temporal.UpdatedAt
   createdAt DateTime @default(now()) // doubles as the date this Student joined the Classroom
